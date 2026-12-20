@@ -2,19 +2,24 @@
 
 One project, every place it was published, one report that says where each number comes from. Daniel's ticket of 19 December 2026; design RepGet-Impact-v11 (not v9).
 
-Round 1 (this document) is the base: the data, the RepGet Network numbers, the daily totals and the live public report. Round 2 adds the parts listed at the end.
+Round 1 was the base: the data, the RepGet Network numbers, the daily totals and the live public report. Round 2 added the dashboard, the plans, YouTube and the administrators' pages.
 
 ## Where things are
 
 | What | Where |
 | --- | --- |
-| Tables | `src/lib/db/impact-tables.ts`, migration `0130_repget_impact` |
+| Tables | `src/lib/db/impact-tables.ts`, migrations `0130_repget_impact`, `0133` (publisher briefs, when YouTube was asked) |
 | Arithmetic (pure, shared by page, job and tests) | `src/lib/impact/calc.ts`, `chart.ts`, `csv.ts` |
 | Network posts of a hashtag | `src/lib/impact/network-posts.ts`, `automatic-upvotes.ts` |
 | Shares of Network posts | `src/lib/impact/shares.ts`, `share-beacon.ts`, `src/app/api/impact/share` |
 | Daily totals | `src/lib/impact/snapshots.ts`, `src/inngest/functions/impact.ts` |
 | Reading a public report, the list | `src/lib/impact/report.ts` |
-| Making and changing a project | `src/lib/impact/projects.ts` (no screen yet) |
+| Making a project, plan limits | `src/lib/impact/projects.ts`, `limits.ts`, `free-grow.ts` |
+| Everything the dashboard changes | `src/lib/impact/manage.ts`, called by `manage-actions.ts`; `manage-types.ts` |
+| Dashboard screens | `/dashboard/impact`, `/admin/impact`; `src/components/impact/manage/`; words in `src/lib/i18n/impact-manage/` |
+| YouTube | `src/lib/impact/youtube.ts` |
+| Covers and evidence | `src/lib/impact/pictures.ts`, `src/app/api/impact/upload`, `.../evidence` |
+| Article clicks | `src/components/impact/article-clicks.tsx`, `src/app/api/impact/click` |
 | Pages | `/impact`, `/impact/<project>` and the pages around it, `/network/impact`, all in six languages; `src/components/impact/` |
 | What the pages around a report read | `src/lib/impact/public-pages.ts`, `portfolio-rules.ts`, `page-links.ts` |
 | The built-in sample | `src/lib/impact/sample-report.ts`, from `hora-sample.ts` |
@@ -23,19 +28,20 @@ Round 1 (this document) is the base: the data, the RepGet Network numbers, the d
 
 ## The switch
 
-`platform_controls` key `impact_public`. A missing row is OFF. While it is off, `/impact/...` and `/network/impact` are a 404 for everybody except administrators, who see them with a line saying so. The daily totals run either way, because a chart can only show days that were measured.
+`platform_controls` key `impact_public`. A missing row is OFF. While it is off, `/impact/...` and `/network/impact` are a 404 for everybody except administrators, who see them with a line saying so. The daily totals run either way, because a chart can only show days that were measured. The same switch opens the dashboard and its menu item "Impact"; administrators always have both.
 
 While it is on, these lead to the pages (`src/lib/impact/menu.ts`): the header's Features menu, the footer, the Network's menu and the sitemap. While it is off, none does, for administrators neither: they open `/impact` by its address. The prebuilt public pages carry the menu of their last build, so changing the switch in `/admin/impact` rebuilds them (`revalidatePath("/", "layout")`). Changed by hand in the database, the menus follow only at the next deploy.
 
 ## The data
 
-- **`impact_projects`**: the workspace it belongs to, name, subtitle, "prepared by", address (`slug`), cover, one Network hashtag, period, report reference (`RGI-HORA-2026`), `visibility` (private unless the owner says public), `is_sample`, and the business results of round 2. The period is a text on the report; it does not filter publications.
+- **`impact_projects`**: the workspace it belongs to, name, subtitle, "prepared by", address (`slug`), cover, one Network hashtag, period, report reference (`RGI-HORA-2026`), `visibility` (private unless the owner says public), `is_sample`, and the business results. The period is a text on the report; it does not filter publications.
 - **`impact_publications`**: one post or article. Channel, relationship, publisher, handle, title, address, the post it reposts, five numbers (NULL = not known), who counted (`automatic`, `manual`, `youtube`), evidence and whether it is shared, the day of the numbers, `in_public_report`, `approval`. For a RepGet Network post the row only holds the owner's decision; its numbers are read live and never stored here.
-- **`impact_commitments`**: how many publications were agreed per channel (round 2 shows it).
+- **`impact_commitments`**: how many publications were agreed per channel.
 - **`impact_snapshots`**: the totals of one project on one UTC day.
 - **`impact_post_shares`**: one share of one Network post.
+- **`impact_briefs`**: a text for a publisher with its sources (Backlinks tab). RepGet sends nothing.
 
-Every table has row level security on and no policy, like its neighbours: only the server reads it. Every change goes through `managedProject`, which finds a project only for a member of its workspace (every role; round 2 decides whether some may only look). A public page gets `ReportRow`s: no account, no workspace, evidence only where the owner shares it.
+Every table has row level security on and no policy, like its neighbours: only the server reads it. Every change goes through `inProject` in `manage.ts`: one transaction that holds the project's row and finds it only for a member of its workspace (every role) or an administrator. Anybody else gets the answer an unknown project gets. What an administrator changes in somebody else's workspace is written to the activity log in the same transaction. A public page gets `ReportRow`s: no account, no workspace, evidence only where the owner shares it.
 
 ## Relationships
 
@@ -66,14 +72,14 @@ Every table has row level security on and no policy, like its neighbours: only t
 A project has one hashtag. `#HORAproject`, `#horaproject` and `#HoraProject` are the same; `#horaprojects` is another one. Every visible post with it is found when the report is opened, the newest 500.
 
 - Posts by the project's own profiles count at once: the workspace's profiles, and RepGet's own (team) profiles when their account owns the workspace.
-- Posts by anybody else are **pending**: not in the report, not in a total, until the owner approves them (`decideNetworkPost`). The owner can also hide any post, or change its relationship.
+- Posts by anybody else are **pending**: not in the report, not in a total, until the owner approves them (`decidePosts`). The owner can also hide any post, or change its relationship.
 - A deleted or removed post, a post of a hidden or unlisted profile and a post with a date still to come never count, whatever was decided before.
 - A post linked by hand that its hashtag also finds is one publication, with the live numbers.
 
 What is counted:
 
 - **Views** are `club_post_stats` impressions: each time a post is shown in a list or opened. Bots and the author's own views are left out. The same person seeing it again counts again, because the Network does not store who saw what. The report says this; do not call it people or reach.
-- **Likes** are upvotes without RepGet's automatic ones. One function decides it, `isAutomaticUpvote` in `src/lib/impact/automatic-upvotes.ts`. Assumption: an upvote given as a RepGet team profile is automatic. Migration 0131 marks them in `club_post_upvotes.automatic`; after both are merged the function can read that column. Until then a like a team member gives by hand is missing too: too low, never too high.
+- **Likes** are upvotes without RepGet's automatic ones. One function decides it, `isAutomaticUpvote` in `src/lib/impact/automatic-upvotes.ts`: it reads `club_post_upvotes.automatic` (migration 0131). A like a team member gives by hand counts.
 - **Comments** without deleted and removed ones. **Saves** as they are now.
 - **Shares**: see below.
 
@@ -104,7 +110,9 @@ The chart shows the stored days plus today's live number. A new project shows on
 - Links to other websites are `nofollow`.
 - CSV: the selection on screen, with empty cells for N/A. A cell that looks like a formula is made text.
 
-The wording follows where the numbers come from (`figuresOf`): made up, typed in, counted by RepGet, or both. Keep it that way: a manual number must never read as a RepGet count.
+The wording follows where the numbers come from (`figuresOf`): made up, typed in, counted by RepGet, or mixed, which names YouTube as well. Keep it that way: a manual number must never read as a RepGet count.
+
+A report that is not public opens for the people of its workspace and for administrators ("Preview"), with a line saying so. Everybody else gets the 404.
 
 ### Check a report
 
@@ -122,6 +130,41 @@ What prints is not the open section but `Paper` (`src/components/impact/paper.ts
 
 To look at the pages after a change: print `/impact/sample` with Chrome's `Page.printToPDF` (`preferCSSPageSize: true`), in colour and in grey.
 
+## The dashboard
+
+`/dashboard/impact` lists a workspace's projects; `/dashboard/impact/<id>?tab=` is one project: cover, eleven tabs, dialogs, as in the design's Admin part. `/admin/impact/<id>` is the same screen in English for administrators, with a line naming the workspace.
+
+- **Totals** in the dashboard count every approved publication, also private ones; the Overview says how many of them the public report shows. The report's rows are cut out of the same rows by `publicRowsOf`, so the same selection gives the same numbers (tested).
+- **Waiting posts** (other people's, under the hashtag) and hidden ones are in no total. Ticking "Public" on a waiting post approves it.
+- **New links are private** until somebody ticks them. RepGet Network posts by the project's own profiles are in the report from the start.
+- **Find posts** only finds RepGet Network posts. The design's search on other networks was a simulation; the dialog says those posts are added by link.
+- **The line over time** is the public report's, one total a day. With a filter, or before the second day, the Overview shows bars instead.
+- **Links**: http(s) and public hosts only. Access tokens, signatures and session ids are taken out of a link and the person is told. A link is one publication however it is written (`urlKey`: www, tracking parameters, youtu.be, Shorts).
+- **Evidence** is a link or a screenshot in the private bucket `impact-evidence`. Readers get it only when it is shared, its row is in the report and the report is public. New numbers make it private again until somebody has looked at it.
+- **Link clicks** of articles: opened from the dashboard or from the public report. Not unique readers.
+- Limits: 1,000 publications and 100 briefs a project, 50 links a paste, 300 new publications an hour, 90 changes a minute per person.
+
+## Plans
+
+| Plan | Projects |
+| --- | --- |
+| Starter | 1 |
+| Grow, Grow + Visibility, a free Grow period | 5 |
+| Scale | 20 |
+| none, Free | 0: the page shows what Impact is and leads to the plans |
+
+A trial counts as its plan; every paid website of a workspace adds its own. Samples do not count. RepGet's own workspaces (an administrator owns them, or agency workspaces) have no limit. The limit is checked while creating, under a lock per workspace. Over the limit after a downgrade everything stays as it is, public and editable; only a new project waits.
+
+## YouTube
+
+The official Data API v3 (`videos.list`), key in `YOUTUBE_API_KEY`. Up to 50 videos a request, 1 unit each of the 10,000 a day. Read right after a link is added, every day before the totals are stored, and with "Refresh" (once in 15 minutes per project, 200 videos).
+
+Views, likes and comments come from YouTube; shares and saves are not public and stay the owner's. A number YouTube does not give never replaces one that is there. Without a key, or when YouTube refuses, nothing changes and people enter numbers by hand; the screen says which of the two it is. Each row shows its source and day.
+
+## Administrators
+
+`/admin/impact`: the switch, and every project with search by name, address, owner or workspace. Open works on it like its owner. Feature puts it first in the lists. The sample mark makes the report say its numbers are made up, and takes its Network posts and daily totals out. Take down closes the public report (404) until it is put back; the owner keeps the project and sees why. All of it is in the activity log.
+
 ## Sample project
 
 For a local test database only. The script refuses any other host and does not read `DATABASE_URL`:
@@ -132,10 +175,7 @@ node --experimental-strip-types scripts/impact-sample.mjs [workspace id]
 
 The press articles in it are real; every social number is made up.
 
-## Round 2 builds on this
+## Still to do
 
-- **Workspace screens**: `createImpactProject`, `setImpactVisibility`, `decideNetworkPost` and `projectNetworkPosts` (it returns the pending posts too) are ready for them. Adding links by hand needs an action that uses `publicUrl` and `urlKey` from `links.ts`; the tables already refuse doubles, negative numbers and a repost that is not one.
-- **Delivery & results**: `impact_commitments`, `result_*`, `results_note`.
-- **YouTube numbers**: source `youtube` is known to tables, words and `figuresOf`.
-- **Article clicks**: `workspace_clicks`, `report_clicks`.
-- **Contributor links**: `approval = 'pending'` for what others send.
+- **Contributor links**: `approval = 'pending'` is ready for links that others send; today the invitation is a text to copy.
+- **A PDF layout** for the portfolio, topic and check pages: only the report has one.

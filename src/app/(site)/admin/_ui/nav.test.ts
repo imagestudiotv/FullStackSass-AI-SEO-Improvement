@@ -19,6 +19,7 @@ describe("activeNavItem", () => {
     expect(label("/admin/articles")).toBe("Articles");
     expect(label("/admin/articles/abc")).toBe("Articles");
     expect(label("/admin/blog/new")).toBe("Blog");
+    expect(label("/admin/impact/8f0e")).toBe("Impact");
     expect(label("/admin/payments")).toBe("Payments");
     expect(label("/admin/activity")).toBe("Activity");
     expect(label("/admin/onboarding-help")).toBe("Onboarding help");

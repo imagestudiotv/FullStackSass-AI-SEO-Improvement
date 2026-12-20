@@ -116,7 +116,9 @@ describe("a project's Network posts", () => {
     const fan = await profile(reader.orgId);
     const item = await post(mine, `#${topic}`);
     await test.db.insert(clubPostUpvotes).values([
-      ...team.map((voter) => ({ postId: item.id, userId: reader.userId, voterProfileId: voter.id })),
+      // The daily round's three, and one a team member gave by hand: only the round's are left out (0131).
+      ...team.slice(1).map((voter) => ({ postId: item.id, userId: reader.userId, voterProfileId: voter.id, automatic: true })),
+      { postId: item.id, userId: reader.userId, voterProfileId: team[0].id },
       { postId: item.id, userId: reader.userId, voterProfileId: fan.id },
       // A member without a profile.
       { postId: item.id, userId: owner.userId, voterProfileId: null },
@@ -134,7 +136,7 @@ describe("a project's Network posts", () => {
     await recordPostShare({ postId: item.id, who: "account:a", now: NOW });
     const made = await project(owner, topic);
     const [read] = await projectNetworkPosts(scope(owner, made, topic), undefined, NOW);
-    expect(read.counts).toEqual([42, 2, 1, 1, 1]);
+    expect(read.counts).toEqual([42, 3, 1, 1, 1]);
   });
 
   it("counts RepGet's own profiles as the project's when their account owns the workspace, not when it only works in it", async () => {

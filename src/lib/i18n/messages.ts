@@ -2897,6 +2897,8 @@ export type Messages = {
       plannedArticles: string;
       /** The Network (docs/network.md): its public feed. */
       network: string;
+      /** RepGet Impact (docs/impact.md); a product name, the same in every language. */
+      impact: string;
       backlinkExchange: string;
       websiteHealth: string;
       googleResults: string;
@@ -6260,6 +6262,7 @@ const en: Messages = {
       setUp: "Set up",
       plannedArticles: "Planned Articles",
       network: "Network",
+      impact: "Impact",
       backlinkExchange: "Backlink Exchange",
       websiteHealth: "Website Health",
       googleResults: "Google Results",
@@ -9581,6 +9584,7 @@ const es: Messages = {
       setUp: "Configuración",
       plannedArticles: "Artículos planificados",
       network: "Red",
+      impact: "Impact",
       backlinkExchange: "Red de enlaces",
       websiteHealth: "Salud del sitio",
       googleResults: "Resultados de Google",
@@ -12898,6 +12902,7 @@ const fr: Messages = {
       setUp: "Configuration",
       plannedArticles: "Articles planifiés",
       network: "Réseau",
+      impact: "Impact",
       backlinkExchange: "Réseau de liens",
       websiteHealth: "Santé du site",
       googleResults: "Résultats Google",
@@ -16218,6 +16223,7 @@ const it: Messages = {
       setUp: "Configurazione",
       plannedArticles: "Articoli pianificati",
       network: "Network",
+      impact: "Impact",
       backlinkExchange: "Rete di link",
       websiteHealth: "Salute del sito",
       googleResults: "Risultati Google",
@@ -19538,6 +19544,7 @@ const de: Messages = {
       setUp: "Einrichtung",
       plannedArticles: "Geplante Artikel",
       network: "Netzwerk",
+      impact: "Impact",
       backlinkExchange: "Link-Netzwerk",
       websiteHealth: "Website-Zustand",
       googleResults: "Google-Ergebnisse",
@@ -22843,6 +22850,7 @@ const ro: Messages = {
       setUp: "Configurare",
       plannedArticles: "Articole planificate",
       network: "Rețea",
+      impact: "Impact",
       backlinkExchange: "Rețea de linkuri",
       websiteHealth: "Sănătatea site-ului",
       googleResults: "Rezultate Google",

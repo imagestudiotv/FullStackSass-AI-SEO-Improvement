@@ -1,5 +1,6 @@
 import {
   ChartLine,
+  ChartNoAxesCombined,
   Clapperboard,
   ClipboardList,
   Coins,
@@ -108,6 +109,8 @@ export const navEntries: NavEntry[] = [
    * before Planned Articles (design dashboardSidebar).
    */
   { kind: "link", title: "network", href: "/network", icon: Network, alsoActive: (pathname) => /^(\/(es|fr|it|de|ro))?\/(network(\/|$)|@|post\/)/.test(pathname) },
+  /** RepGet Impact (docs/impact.md): shown while its switch is on, to administrators always. */
+  { kind: "link", title: "impact", href: "/dashboard/impact", icon: ChartNoAxesCombined },
   { kind: "link", title: "plannedArticles", segment: "content", icon: FileText },
   { kind: "link", title: "backlinkExchange", segment: "backlinks", icon: Link2 },
   {

@@ -5,6 +5,7 @@ import {
   Banknote,
   Building2,
   ChartLine,
+  ChartNoAxesCombined,
   Clapperboard,
   Coins,
   FileText,
@@ -213,6 +214,13 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: Users,
         keywords: ["network", "profiles", "nofollow", "dofollow", "posts", "reports", "messages", "explore", "discover"],
         description: "The public Network: profiles, the nofollow switch, reported posts and messages",
+      },
+      {
+        href: "/admin/impact",
+        label: "Impact",
+        icon: ChartNoAxesCombined,
+        keywords: ["repget impact", "reports", "campaigns", "projects", "hashtag", "youtube", "hora"],
+        description: "Every Impact project, its public report and the switch",
       },
       {
         href: "/admin/blog",

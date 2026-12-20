@@ -9,12 +9,13 @@
  * - impact_commitments: how many own publications were agreed per channel.
  * - impact_snapshots: one row of totals per project and UTC day.
  * - impact_post_shares: shares of Network posts, counted since this release.
+ * - impact_briefs: publisher briefs its owner writes and sends by hand (0133).
  *
  * A number that is not known is NULL ("N/A"), never 0.
  */
 
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, date, index, integer, text, timestamp, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, date, index, integer, jsonb, text, timestamp, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { organizationId, pk, timestamps } from "./columns";
 import { user } from "./auth-tables";
@@ -122,6 +123,8 @@ export const impactPublications = pgTable(
     shareEvidence: boolean("share_evidence").default(false).notNull(),
     /** The day the numbers are from. */
     recordedOn: date("recorded_on").notNull(),
+    /** When YouTube was last asked for the numbers, also when it had none (0133; lib/impact/youtube.ts). */
+    checkedAt: timestamp("checked_at"),
     /** "Include in public report" */
     inPublicReport: boolean("in_public_report").default(false).notNull(),
     /** IMPACT_APPROVALS: somebody else's contribution waits ("pending") until the owner says so. */
@@ -148,6 +151,7 @@ export const impactPublications = pgTable(
     uniqueIndex("impact_publications_url_uidx").on(table.projectId, table.urlKey).where(sql`${table.urlKey} is not null`),
     uniqueIndex("impact_publications_network_post_uidx").on(table.projectId, table.networkPostId).where(sql`${table.networkPostId} is not null`),
     index("impact_publications_post_idx").on(table.networkPostId).where(sql`${table.networkPostId} is not null`),
+    index("impact_publications_youtube_idx").on(table.checkedAt).where(sql`${table.channel} = 'youtube' and ${table.url} is not null`),
     index("impact_publications_original_idx").on(table.originalId).where(sql`${table.originalId} is not null`),
     check(
       "impact_publications_channel_check",
@@ -234,4 +238,34 @@ export const impactPostShares = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [uniqueIndex("impact_post_shares_once_uidx").on(table.postId, table.day, table.person)],
+);
+
+/** A publisher brief (the design's Backlinks tab): a story idea with its sources. Written here, sent by its owner; nothing is checked. */
+export const impactBriefs = pgTable(
+  "impact_briefs",
+  {
+    id: pk(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => impactProjects.id, { onDelete: "cascade" }),
+    /** IMPACT_BRIEF_KINDS: a new story, an agreed placement, or a missing link in an article that exists. */
+    kind: text("kind").default("pitch").notNull(),
+    title: text("title").notNull(),
+    /** "Relevant publisher topics" */
+    audience: text("audience").notNull(),
+    targetUrl: text("target_url").notNull(),
+    body: text("body").notNull(),
+    /** Ids of the project's articles it names. One that was removed since is skipped. */
+    sources: jsonb("sources").$type<string[]>().default([]).notNull(),
+    /** "draft" | "ready" | "recorded" (its owner says it is online). */
+    stage: text("stage").default("draft").notNull(),
+    liveUrl: text("live_url"),
+    ...timestamps,
+  },
+  (table) => [
+    index("impact_briefs_project_idx").on(table.projectId, table.createdAt),
+    check("impact_briefs_kind_check", sql`${table.kind} in ('pitch', 'placement', 'follow_up')`),
+    check("impact_briefs_stage_check", sql`${table.stage} in ('draft', 'ready', 'recorded')`),
+    check("impact_briefs_live_check", sql`${table.stage} <> 'recorded' or ${table.liveUrl} is not null`),
+  ],
 );

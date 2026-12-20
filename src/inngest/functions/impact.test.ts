@@ -6,6 +6,8 @@ vi.mock("@/inngest/client", () => ({
 }));
 const snapshotBatch = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/impact/snapshots", () => ({ snapshotBatch }));
+const youtube = vi.hoisted(() => ({ configured: false, refreshVideoBatch: vi.fn() }));
+vi.mock("@/lib/impact/youtube", () => ({ youtubeConfigured: () => youtube.configured, refreshVideoBatch: youtube.refreshVideoBatch }));
 
 import { impactSnapshotsDaily } from "./impact";
 
@@ -14,7 +16,11 @@ const job = impactSnapshotsDaily as unknown as Fn;
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const step = { run: async (id: string, fn: () => unknown) => (id === "day" ? "2026-12-19" : fn()) };
 
-beforeEach(() => snapshotBatch.mockReset());
+beforeEach(() => {
+  snapshotBatch.mockReset();
+  youtube.refreshVideoBatch.mockReset();
+  youtube.configured = false;
+});
 
 describe("impact-snapshots-daily", () => {
   it("runs once a day, one run at a time", () => {
@@ -28,6 +34,23 @@ describe("impact-snapshots-daily", () => {
       { day: "2026-12-19", after: null },
       { day: "2026-12-19", after: "p3" },
     ]);
+  });
+
+  it("reads YouTube's numbers first when there is a key, and writes the totals whatever happens there", async () => {
+    const order: string[] = [];
+    const noted = { run: async (id: string, fn: () => unknown) => (order.push(id), id === "day" ? "2026-12-19" : fn()) };
+    snapshotBatch.mockResolvedValue({ written: 1, failed: [], next: null });
+    await job.handler({ step: noted, logger });
+    expect(order).toEqual(["day", "projects-0"]);
+    expect(youtube.refreshVideoBatch).not.toHaveBeenCalled();
+
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    youtube.configured = true;
+    youtube.refreshVideoBatch.mockResolvedValueOnce({ more: true }).mockRejectedValueOnce(new Error("no answer"));
+    order.length = 0;
+    expect(await job.handler({ step: noted, logger })).toEqual({ day: "2026-12-19", written: 1, failed: [] });
+    expect(order).toEqual(["day", "videos-0", "videos-1", "projects-0"]);
+    error.mockRestore();
   });
 
   it("does nothing before migration 0130, and fails loudly on anything else", async () => {
