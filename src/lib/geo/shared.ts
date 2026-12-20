@@ -157,4 +157,6 @@ export type GeoMethod = {
   region: string | null;
   /** Checks a website may have in seven days, the weekly one included. */
   weeklyChecks: number;
+  /** When it is checked, in place of the weekly schedule: Starter's monthly one (lib/i18n/starter-plan.ts). */
+  schedule?: string;
 };

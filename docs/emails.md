@@ -38,7 +38,7 @@ administrators' own emails and the existing 1,000-views video email.
 | Video passed 500 views | The daily video follow-up sees 500+ (and under 1,000) views; once per video | Tips and reports |
 | Referral reward | Referral credits are added to the referrer (`convertReferral`) | Essential |
 | Weekly summary | Monday 08:00 UTC, workspaces on a plan or a trial that published something that week; only non-zero real figures | Tips and reports |
-| Win-back offer | About 2 days after a subscription the customer LEFT has ended (a trial cancelled or ended without a plan, a paid plan set to cancel, or ended at once from active; never an unpaid plan ended by the provider) - queued by `emailsAfterSubscriptionSync`, sent by the `lifecycle-winback` job after re-checking that it is still ended and the owner has no subscription running anywhere; once per PERSON ever. 20% off the first payment of a restarted Launch/Grow/Scale plan plus 100 credits after that payment (see below). Only while `WINBACK_OFFER_ENABLED=1` | Tips and reports |
+| Win-back offer | About 2 days after a subscription the customer LEFT has ended (a trial cancelled or ended without a plan, a paid plan set to cancel, or ended at once from active; never an unpaid plan ended by the provider) - queued by `emailsAfterSubscriptionSync`, sent by the `lifecycle-winback` job after re-checking that it is still ended and the owner has no subscription running anywhere; once per PERSON ever. 20% off the first payment of a restarted Starter/Launch/Grow/Scale plan plus 100 credits after that payment (see below). Only while `WINBACK_OFFER_ENABLED=1` | Tips and reports |
 
 The trial emails (`trial_started`, `trial_progress`, `trial_ending`) go to every
 trial since 2026-11-13, when the 3-day free trial replaced the free articles
@@ -57,7 +57,7 @@ Billing page.
 `src/lib/billing/winback-offer.ts` (rules), `src/lib/billing/winback.ts` (credits).
 RepGet has no pause feature, so "leave or pause" means a subscription that ended.
 
-- **Discount**: 20% off the first payment of a restarted Launch, Grow or Scale
+- **Discount**: 20% off the first payment of a restarted Starter, Launch, Grow or Scale
   plan, monthly or yearly; never the Grow + Visibility bundle. Applied by the
   server at checkout (`automaticOffer` in `src/lib/billing/checkouts.ts`) for an
   account one of whose owners was **sent** the win-back email; one use per
@@ -66,7 +66,7 @@ RepGet has no pause feature, so "leave or pause" means a subscription that ended
   every payment, docs/plan-catalog.md) and the 20% is not applied (the 100
   credits still are, below); a checkout carrying either has no promotion-code box,
   so no partner code on top. Stripe: coupon `WINBACK20` (20% off, once,
-  Launch/Grow/Scale products), made by `scripts/stripe-setup.mjs`. PayPal: the
+  Launch/Grow/Scale products) and `WINBACK20_STARTER` for Starter, made by `scripts/stripe-setup.mjs`. PayPal: the
   offer plans' intro cycle, priced per subscription at 80%; a plan without
   offer plans is card-only for it.
 - **Credits**: 100 credits when that restarted plan's first payment for money

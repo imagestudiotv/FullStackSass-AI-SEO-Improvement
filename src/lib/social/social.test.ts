@@ -16,7 +16,7 @@ import {
   websites,
 } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
-import { seedWebsite } from "@/test/fixtures";
+import { putOnPlan, seedWebsite } from "@/test/fixtures";
 
 /**
  * Social media (client, 2026-10-27) on a real database: the day's ten
@@ -1604,6 +1604,24 @@ describe("LinkedIn in Social", () => {
       .from(socialSuggestions)
       .where(and(eq(socialSuggestions.websiteId, websiteId), eq(socialSuggestions.platform, "linkedin"), eq(socialSuggestions.status, "new")));
     expect(row).toMatchObject({ kind: "post", imageUrl: "https://cdn.example.com/soft-light.webp" });
+  });
+
+  it("makes no post or Pin from an article on Starter, whose posts are about the business (client, 2026-12-19)", async () => {
+    const { websiteId, orgId } = await linkedinSite();
+    await putOnPlan(test, websiteId);
+    await account(websiteId, "pinterest");
+    await test.db.insert(articles).values({
+      websiteId, title: "Soft light", status: "published", publishedUrl: `https://${orgId}.example/soft-light`,
+      firstLiveAt: new Date(NOW.getTime() - DAY), imageUrl: "https://cdn.example.com/soft-light.webp",
+    });
+    await test.db.insert(socialSuggestions).values(
+      ["2026-10-20", "2026-10-22"].map((day) => ({ websiteId, platform: "linkedin", kind: "post", day, body: `Earlier ${day}.`, status: "posted", postedAt: new Date(`${day}T12:00:00Z`) })),
+    );
+    const write = writer({ posts: [], replies: [] });
+    await suggestForWebsite(websiteId, { now: NOW, random: () => 0.5, search, write });
+    const [, , slots] = vi.mocked(write).mock.calls[0];
+    expect(slots.filter((slot) => slot.platform === "pinterest")).toEqual([]);
+    expect(slots.find((slot) => slot.platform === "linkedin")).toMatchObject({ link: null, imageUrl: null });
   });
 
   it("is one click only: an account with auto-post on gets a suggestion to post, never a scheduled post (owner, 2026-11-28)", async () => {

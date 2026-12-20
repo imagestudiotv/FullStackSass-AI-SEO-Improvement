@@ -14,7 +14,7 @@ import type { Database, Executor, Transaction } from "@/lib/db/types";
 import { REPGET_CODE, repgetCouponFor, repgetDiscountCents, repgetOfferEnabled, type OfferPlan } from "@/lib/billing/repget-offer";
 import {
   WINBACK_CODE,
-  WINBACK_COUPON,
+  winbackCouponFor,
   winbackCovers,
   winbackDiscountCents,
   winbackOfferEnabled,
@@ -1089,7 +1089,7 @@ export async function automaticOffer(
   const off = winbackCovers(plan) ? winbackDiscountCents(plan) : null;
   if (off === null) return null;
   const state = await winbackOfferState(executor, organizationId);
-  return state === "none" || state === "used" ? null : { code: WINBACK_CODE, coupon: WINBACK_COUPON, discountCents: off };
+  return state === "none" || state === "used" ? null : { code: WINBACK_CODE, coupon: winbackCouponFor(plan), discountCents: off };
 }
 
 /** How long a released PayPal approval is still asked about, in case it is approved after all. */

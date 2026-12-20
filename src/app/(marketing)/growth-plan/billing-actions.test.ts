@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   session: null as null | { user: { id: string; email: string; createdAt: Date } },
   existing: [] as { id: string }[],
   verified: false,
+  freeClosed: true,
   getSession: vi.fn(),
   requireOrg: vi.fn(async () => ({ orgId: "org-1", userId: "user-1" })),
   listPlans: vi.fn(),
@@ -59,6 +60,13 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
+vi.mock("@/lib/plans/free-plan", async (original) => ({
+  ...(await original<typeof import("@/lib/plans/free-plan")>()),
+  get FREE_PLAN_CLOSED() {
+    return m.freeClosed;
+  },
+}));
+
 import { prepareGrowthPlanBilling } from "./billing-actions";
 
 const plan = (over: Record<string, unknown>) => ({
@@ -83,6 +91,7 @@ beforeEach(() => {
   m.getSession.mockImplementation(async () => m.session);
   m.existing = [];
   m.verified = false;
+  m.freeClosed = true;
   m.tables = [];
   m.listPlans.mockResolvedValue([
     plan({}),
@@ -138,7 +147,13 @@ describe("prepareGrowthPlanBilling", () => {
     expect(await prepareGrowthPlanBilling("acme.com", "grow")).toEqual({ ok: false, reason: "website", error: "That website is already shared with you." });
   });
 
-  it("Free: the account's details only; no plan rows, no checkout state", async () => {
+  it("refuses Free while it is closed for new customers, before touching any website", async () => {
+    expect(await prepareGrowthPlanBilling("acme.com", "free")).toMatchObject({ ok: false, reason: "plan" });
+    expect(m.addWebsite).not.toHaveBeenCalled();
+  });
+
+  it("Free, were it open: the account's details only; no plan rows, no checkout state", async () => {
+    m.freeClosed = false;
     m.verified = true;
     const result = await prepareGrowthPlanBilling("acme.com", "free");
     expect(result).toMatchObject({ ok: true, kind: "free", websiteId: "site-new", email: "ana@acme.com", emailVerified: true, hasPlan: false });

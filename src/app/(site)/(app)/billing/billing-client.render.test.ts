@@ -24,7 +24,7 @@ import { LOCALES } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import { OFFER_CODE } from "@/lib/i18n/offer-code";
 import { PLAN_CARDS_COPY } from "@/lib/i18n/plan-cards";
-import { pricingPageCopy } from "@/lib/i18n/pricing-page";
+import { planOfferCopy } from "@/lib/i18n/plan-offer";
 import { TRIAL_DAYS } from "@/lib/plans/features";
 
 import { BillingClient } from "./billing-client";
@@ -276,6 +276,7 @@ describe("the Grow + Visibility bundle in Billing", () => {
 
 describe("the comparison and the checkout dialog", () => {
   const CATALOG = [
+    { ...plan("plan_starter", "Starter", "starter", 8200, 0), articleLimit: 8, socialPostLimit: 30, keywordLimit: 100, monthlyCredits: 100, siteLimit: 1 },
     { ...GROW, priceCents: 14900, socialPostLimit: 90, keywordLimit: 300, monthlyCredits: 250, siteLimit: 3 },
     { ...SCALE, priceCents: 34900, articleLimit: 60, socialPostLimit: 180, keywordLimit: 1200, monthlyCredits: 700, siteLimit: 10 },
     { ...plan("plan_bundle", "Grow + Visibility", "grow_visibility", 12900, 10), socialPostLimit: 120, keywordLimit: 400, monthlyCredits: 250, siteLimit: 3 },
@@ -286,17 +287,20 @@ describe("the comparison and the checkout dialog", () => {
       const ordered = orderPlans(CATALOG);
       const rows = planCompareRows(ordered, locale, BILLING_PLANS_COPY[locale], "unlimited");
       const cells = (key: string) => rows.find((row) => row.key === key)!.cells.map((cell) => (cell.kind === "text" ? cell.text.replace(/\D/g, "") : cell.kind));
-      expect(cells("articles")).toEqual(["30", "30", "60"]);
-      expect(cells("posts")).toEqual(["90", "120", "180"]);
-      expect(cells("terms")).toEqual(["300", "400", "1200"]);
-      expect(cells("credits")).toEqual(["250", "250", "700"]);
-      expect(cells("websites")).toEqual(["1", "1", "1"]);
-      expect(cells("custom")).toEqual(["no", "no", "yes"]);
+      expect(cells("articles")).toEqual(["8", "30", "30", "60"]);
+      expect(cells("posts")).toEqual(["30", "90", "120", "180"]);
+      expect(cells("terms")).toEqual(["100", "300", "400", "1200"]);
+      expect(cells("monthlyCredits")).toEqual(["100", "250", "250", "700"]);
+      expect(cells("websites")).toEqual(["1", "1", "1", "1"]);
+      expect(cells("impact")).toEqual(["1", "5", "5", "20"]);
+      // What the app asks Grow for (lib/plans/starter.ts).
+      for (const key of ["repurposing", "clustering", "calendar", "reports"]) expect(cells(key), key).toEqual(["no", "yes", "yes", "yes"]);
+      expect(cells("custom")).toEqual(["no", "no", "no", "yes"]);
       // The visibility perks: not on Grow, in the bundle, Priority on Scale (client, 2026-11-24).
       for (const key of ["blog", "channels", "email"]) {
-        expect(rows.find((row) => row.key === key)!.cells).toEqual([{ kind: "no" }, { kind: "yes" }, { kind: "text", text: pricingPageCopy(locale).compare.statusPriority }]);
+        expect(rows.find((row) => row.key === key)!.cells).toEqual([{ kind: "no" }, { kind: "no" }, { kind: "yes" }, { kind: "text", text: planOfferCopy(locale).compare.priority }]);
       }
-      expect(cells("backlinks")).toEqual(["yes", "yes", "yes"]);
+      expect(cells("partners")).toEqual(["yes", "yes", "yes", "yes"]);
       expect(JSON.stringify(rows)).not.toMatch(/DA ?60/i);
       // Five figures at a glance; the rest with "Show complete comparison".
       expect(rows.filter((row) => !row.extra)).toHaveLength(5);
@@ -304,24 +308,25 @@ describe("the comparison and the checkout dialog", () => {
     }
   });
 
-  it("shows on each card the figures, the credits, the videos and Growth Copilot, all lines of the full list", () => {
+  it("shows on each card the figures, the credits, the videos and what the plan builds on, all lines of the full list", () => {
     for (const locale of LOCALES) {
       const words = getMessages(locale).app.billing;
       for (const [id, view] of Object.entries(planCardsFor(CATALOG, { offerOn: true, trialEligible: false, locale, t: words }))) {
         expect(view.highlights.length, id).toBeGreaterThanOrEqual(7);
         for (const line of view.highlights) expect(view.features).toContain(line);
-        expect(view.highlights.some((line) => line.includes("Growth Copilot"))).toBe(true);
         expect(new Set(view.highlights).size).toBe(view.highlights.length);
-        // Grow's card has no perks block (its title is null); Scale's and the bundle's have their three.
+        const below = { grow: "Starter", scale: "Grow" }[CATALOG.find((row) => row.id === id)!.tier];
+        if (below) expect(view.highlights).toContain(format(planOfferCopy(locale).everything, { plan: below }));
+        // Starter's and Grow's cards have no perks block (its title is null); Scale's and the bundle's have their three.
         const tier = CATALOG.find((row) => row.id === id)!.tier;
-        expect(view.perks, `${locale} ${tier}`).toHaveLength(tier === "grow" ? 0 : 3);
-        expect(view.perksTitle === null, `${locale} ${tier}`).toBe(tier === "grow");
+        expect(view.perks, `${locale} ${tier}`).toHaveLength(["starter", "grow"].includes(tier) ? 0 : 3);
+        expect(view.perksTitle === null, `${locale} ${tier}`).toBe(["starter", "grow"].includes(tier));
       }
     }
   });
 
   it("says in the dialog what one payment is: the year's total for a yearly plan, and PayPal's own terms where it gives no trial", () => {
-    const yearly = { ...CATALOG[0], id: "plan_grow_year", interval: "year", priceCents: 149000, paypalTrialPlanId: null } as PlanRow;
+    const yearly = { ...CATALOG.find((row) => row.tier === "grow")!, id: "plan_grow_year", interval: "year", priceCents: 149000, paypalTrialPlanId: null } as PlanRow;
     const views = planCardsFor([yearly], { offerOn: true, trialEligible: true, locale: "en", t });
     const dialog = (method: "card" | "paypal") =>
       renderToStaticMarkup(

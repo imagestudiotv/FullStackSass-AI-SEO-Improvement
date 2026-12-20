@@ -3,7 +3,7 @@ import { sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles, spendReservations } from "@/lib/db/schema";
 import type { Executor } from "@/lib/billing/spend-quota";
-import { articlePace, DAY_MS, dayIndex, paceWindowStart, utcDayStart, type ArticlePace } from "@/lib/keywords/cadence";
+import { articlePace, DAY_MS, dayIndex, paceWindowStart, spreadDays, utcDayStart, type ArticlePace } from "@/lib/keywords/cadence";
 import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
 import { dailyCapFor } from "@/lib/publishing/daily-cap";
 import { articleAllowanceKey, articleAllowanceRule } from "@/lib/usage";
@@ -107,7 +107,13 @@ export async function paceFor(websiteId: string, now: Date = new Date(), executo
   const day = "since" in window ? dayIndex(window.since, now) : 0;
   // On Free, the 3-article flow's switch (lib/plans/free-flow.ts): one a day, its own rules deciding which day.
   const freeFlow = allowance.free ? await freeFlowEnabled(executor) : false;
-  return { ...articlePace({ free: allowance.free, perMonth: allowance.perMonth, freeFlow }, day), free: allowance.free };
+  return { ...articlePace({ free: allowance.free, perMonth: allowance.perMonth, freeFlow, spread: allowance.starter }, day), free: allowance.free };
+}
+
+/** When this website's allowance month (or its trial) began, for a plan whose month is spread out. */
+async function allowanceSince(websiteId: string, now: Date, executor: Executor): Promise<Date> {
+  const allowance = await articleAllowanceRule(websiteId, executor);
+  return allowance.ok && "since" in allowance.rule.window ? allowance.rule.window.since : utcDayStart(now);
 }
 
 /** How many articles may be started now, with what decided it. */
@@ -120,6 +126,11 @@ export async function startsLeft(
   if (!pace) return { left: 0, pace: null, cap, started: 0 };
   const started = (await articleStarts(websiteId, paceWindowStart(pace, now), now, executor)).count;
   let left = pace.articles - started;
+  if (pace.spread) {
+    // Starter: no more than are due by now this month, however far apart (cadence.ts spreadDue).
+    const month = (await articleStarts(websiteId, await allowanceSince(websiteId, now, executor), now, executor)).count;
+    left = Math.min(left, pace.spread.due - month);
+  }
   if (cap !== null) {
     const today = pace.days === 1 ? started : await articlesStartedToday(websiteId, now, executor);
     left = Math.min(left, cap - today);
@@ -129,14 +140,27 @@ export async function startsLeft(
 
 /**
  * The first UTC day the pace allows another article: today, unless Free's
- * last one was started less than a week ago. What the Free calendar's dates
- * are laid out from.
+ * last one was started less than a week ago, or Starter's next is not due yet.
+ * What their calendars' dates are laid out from.
  */
 export async function nextStartDay(websiteId: string, pace: ArticlePace, now: Date = new Date(), executor: Executor = db): Promise<Date> {
   const today = utcDayStart(now);
   if (pace.days === 1) return today;
+  if (pace.spread) return (await upcomingDays(websiteId, pace, now, executor))![0]!;
   const { last } = await articleStarts(websiteId, paceWindowStart(pace, now), now, executor);
   return last ? new Date(utcDayStart(last).getTime() + pace.days * DAY_MS) : today;
+}
+
+/** Enough of Starter's days for two months of topics; a calendar holds one month's. */
+const UPCOMING_DAYS = 16;
+
+/** The days Starter's next articles come on (cadence.ts spreadDays); null for a plan that is not spread over its month. */
+export async function upcomingDays(websiteId: string, pace: ArticlePace, now: Date = new Date(), executor: Executor = db): Promise<Date[] | null> {
+  if (!pace.spread) return null;
+  const since = await allowanceSince(websiteId, now, executor);
+  const started = (await articleStarts(websiteId, since, now, executor)).count;
+  const { last } = await articleStarts(websiteId, paceWindowStart(pace, now), now, executor);
+  return spreadDays(pace.spread, { since, started, last }, now, UPCOMING_DAYS);
 }
 
 /**

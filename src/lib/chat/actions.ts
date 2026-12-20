@@ -13,7 +13,7 @@ import { chatActions, chatMessages, chatThreads } from "@/lib/db/schema";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
-import { PRICING, track } from "@/lib/usage";
+import { isStarterWebsite, PRICING, track } from "@/lib/usage";
 import { requireEditor } from "@/lib/websites/require-editor";
 
 import { ACTION_SPECS } from "./actions-catalog";
@@ -71,6 +71,7 @@ async function guard(websiteId: string): Promise<{ ok: true; ctx: ChatContext } 
       locale,
       level,
       freeFlow: level === "free" && (await freeFlowEnabled()),
+      starter: level !== "free" && (await isStarterWebsite(websiteId)),
     },
   };
 }

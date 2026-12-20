@@ -29,6 +29,12 @@ FAQ, feature page, sign-in panel, method section, Copilot) is worded from the sa
 | `GEO_GEMINI_MODEL` | `gemini-flash-lite-latest` | Gemini model (Google Search grounding) |
 | `GEO_WEEKLY_CHECKS_PER_WEBSITE` | `3` | Checks per website in any 7 days, the Monday one included |
 
+## Starter: once a month
+
+A website on Starter (2026-12-19) gets one check in a UTC calendar month, with 10 questions (`src/lib/plans/starter.ts`).
+The first Monday run of the month takes it, or the customer's button if it comes first; after that the button waits for
+the next month. The 3 checks in 7 days above do not apply to it. A check costs about half of the figures below, once a month.
+
 ## Three set-ups and what they cost
 
 These are estimates, not measurements. Each answer's real price is recorded in `usage_events`

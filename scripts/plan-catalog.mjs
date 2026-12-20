@@ -33,6 +33,22 @@
  * ids do not change - so the rows subscribers hold change too, which the
  * policy above avoids: review-reports/2026-11-21/ticket/plan-limits-production.md
  * explains it, and scripts/ops/plan-limits-2026-11-21.mjs is the production step.
+ *
+ * STARTER (client, 2026-12-19, RepGet-Pricing-v4.html: EUR 49, list EUR 82)
+ * IS A NEW ROW OF VERSION 2, NOT A VERSION 3. The other three plans of that
+ * design are the ones already on sale - same prices, coupons, articles, posts,
+ * search terms and credits - so a version 3 would have made new Stripe prices
+ * and PayPal plans at the same amounts and left every subscriber on a "removed"
+ * row, for nothing. Adding a row touches nobody's subscription. Version 1 had a
+ * "starter" tier too, withdrawn long ago: its row, if a database still has it,
+ * is another plan, so what is Starter's own is asked with isStarterPlan
+ * (src/lib/plans/starter.ts), which reads the catalog version.
+ *
+ * ONE WEBSITE PER PLAN (client, 2026-12-19) needs no new rows either. A
+ * subscription has been one website's since migration 0021 and nothing reads
+ * site_limit, so every plan already covers one website, and existing customers
+ * keep all the websites and subscriptions they have. Grow, Scale and Grow +
+ * Visibility therefore keep the number their rows hold; only Starter says 1.
  */
 export const CATALOG_VERSION = 2;
 
@@ -42,14 +58,17 @@ export const CURRENCY = "eur";
 export const ANNUAL_MONTHS = 10;
 
 /**
- * ARTICLE LIMITS ARE A DAILY CADENCE: scheduled-articles.ts queues
- * `ceil(articleLimit / 30)` a day, so 30 is one a day and 60 is two.
+ * ARTICLE LIMITS ARE A DAILY CADENCE (src/lib/keywords/cadence.ts): 30 is one
+ * a day and 60 is two. Starter's 8 are spread over the month, one every 3 or 4
+ * days.
  *
  * SOCIAL POSTS ARE NOT A SECOND METER. Each post costs credits (Admin ->
  * Credits, 1 by the client's price), and socialPostLimit says how many a plan
  * offers; monthlyCredits must cover it (lib/plans/catalog.test.ts).
  */
 export const TIERS = [
+  { tier: "starter", name: "Starter", monthlyCents: 8200, articleLimit: 8, socialPostLimit: 30, keywordLimit: 100, siteLimit: 1, monthlyCredits: 100, sortOrder: 0 },
+  // Launch is not sold (src/lib/plans/free-plan.ts RETIRED_FROM_SALE_TIERS): its rows stay for its subscribers.
   { tier: "launch", name: "Launch", monthlyCents: 9900, articleLimit: 30, socialPostLimit: 60, keywordLimit: 300, siteLimit: 3, monthlyCredits: 250, sortOrder: 0 },
   { tier: "grow", name: "Grow", monthlyCents: 14900, articleLimit: 30, socialPostLimit: 90, keywordLimit: 300, siteLimit: 3, monthlyCredits: 250, sortOrder: 1 },
   { tier: "scale", name: "Scale", monthlyCents: 34900, articleLimit: 60, socialPostLimit: 180, keywordLimit: 1200, siteLimit: 10, monthlyCredits: 700, sortOrder: 2 },
@@ -106,6 +125,8 @@ export function activationProblems(rows, { requireStripe = true } = {}) {
       row.price_cents === want.priceCents &&
       row.article_limit === want.articleLimit &&
       row.social_post_limit === want.socialPostLimit &&
+      row.keyword_limit === want.keywordLimit &&
+      row.monthly_credits === want.monthlyCredits &&
       row.currency === CURRENCY;
     if (!same) problems.push(`${key}: differs from scripts/plan-catalog.mjs - run db:seed`);
     if (requireStripe && !row.stripe_price_id) problems.push(`${key}: no Stripe price - run stripe:setup`);
@@ -118,10 +139,13 @@ export function activationProblems(rows, { requireStripe = true } = {}) {
  * which a test keeps equal to this): fixed amounts off EVERY payment,
  * `forever`, each limited to its tier's product, so each charge is the price
  * the pricing page shows - EUR 59 / 89 / 209 a month, 590 / 890 / 2,090 a year
- * (owner and client, 2026-11-11). scripts/stripe-setup.mjs creates any that
+ * (owner and client, 2026-11-11), and Starter's EUR 49 a month, 490 a year
+ * (client, 2026-12-19). scripts/stripe-setup.mjs creates any that
  * are missing and never changes one that exists.
  */
 export const REPGET_STRIPE_COUPONS = [
+  { id: "LP40_STARTER_M", tier: "starter", interval: "month", amountOffCents: 3300 },
+  { id: "LP40_STARTER_Y", tier: "starter", interval: "year", amountOffCents: 33000 },
   { id: "LP40_LAUNCH_M", tier: "launch", interval: "month", amountOffCents: 4000 },
   { id: "LP40_GROW_M", tier: "grow", interval: "month", amountOffCents: 6000 },
   { id: "LP40_SCALE_M", tier: "scale", interval: "month", amountOffCents: 14000 },
@@ -132,6 +156,17 @@ export const REPGET_STRIPE_COUPONS = [
 
 /** What Stripe Checkout shows on the discount line: the code the client advertises (2026-11-12). */
 export const REPGET_COUPON_NAME = "REPGET (40% off)";
+
+/**
+ * The win-back offer's coupons (src/lib/billing/winback-offer.ts, which a test
+ * keeps equal to this): 20% off the first payment, once, limited to the
+ * products of `tiers`. Starter has one of its own because Stripe cannot add a
+ * product to a coupon that exists.
+ */
+export const WINBACK_STRIPE_COUPONS = [
+  { id: "WINBACK20", percentOff: 20, tiers: ["launch", "grow", "scale"] },
+  { id: "WINBACK20_STARTER", percentOff: 20, tiers: ["starter"] },
+];
 
 /**
  * The Grow + Visibility bundle at Stripe (client, 2026-11-12: "In this cases

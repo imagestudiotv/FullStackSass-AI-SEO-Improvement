@@ -2,13 +2,14 @@ import type { PlanRow } from "@/lib/billing-shared";
 import type { BillingPlansCopy } from "@/lib/i18n/billing-plans";
 import type { Locale } from "@/lib/i18n/config";
 import { formatNumber } from "@/lib/i18n/format";
-import { pricingPageCopy } from "@/lib/i18n/pricing-page";
+import { planOfferCopy } from "@/lib/i18n/plan-offer";
 import { isDirectPurchaseTier } from "@/lib/plans/features";
+import { COMPARE_KEYS, compareValue } from "@/lib/plans/offer";
 
 /**
  * Billing's comparison table: the pricing page's own rows and words
- * (marketing/pricing compareRows), for the plans on sale here. Every count is
- * the plan row's; a row the pricing page does not make a claim in is not here.
+ * (lib/plans/offer.ts, lib/i18n/plan-offer.ts), for the plans on sale here,
+ * with the credits and the videos that only this screen lists.
  */
 export type CompareCell = { kind: "text"; text: string } | { kind: "yes" } | { kind: "no" };
 
@@ -22,49 +23,42 @@ export type CompareRow = {
 };
 
 /**
- * The cards' order (Daniel's design): Grow, Grow + Visibility, Scale. The
- * bundle goes in the middle of whatever the tiers are, after the first one;
- * tiers keep their own order.
+ * The cards' order (Daniel's designs): Starter, Grow, Grow + Visibility,
+ * Scale. The bundle goes right after Grow, the plan it builds on; tiers keep
+ * their own order.
  */
 export function orderPlans<T extends Pick<PlanRow, "tier" | "sortOrder">>(plans: T[]): T[] {
   const tiers = plans.filter((plan) => !isDirectPurchaseTier(plan.tier)).sort((a, b) => a.sortOrder - b.sortOrder);
   const bundles = plans.filter((plan) => isDirectPurchaseTier(plan.tier)).sort((a, b) => a.sortOrder - b.sortOrder);
-  return [...tiers.slice(0, 1), ...bundles, ...tiers.slice(1)];
+  const after = tiers.findIndex((plan) => plan.tier === "grow") + 1 || 1;
+  return [...tiers.slice(0, after), ...bundles, ...tiers.slice(after)];
 }
 
-export function planCompareRows(plans: PlanRow[], locale: Locale, copy: BillingPlansCopy, unlimited: string): CompareRow[] {
-  const words = pricingPageCopy(locale).compare;
-  const count = (n: number): CompareCell => ({ kind: "text", text: n < 0 ? unlimited : formatNumber(n, locale) });
-  const yes: CompareCell = { kind: "yes" };
-  const no: CompareCell = { kind: "no" };
-  // The visibility perks: Priority on Scale, included in the bundle, none on Launch or Grow (client, 2026-11-24).
-  const perk = (plan: PlanRow): CompareCell =>
-    plan.tier === "scale" ? { kind: "text", text: words.statusPriority } : isDirectPurchaseTier(plan.tier) ? yes : no;
-  const row = (key: string, label: string, cell: (plan: PlanRow) => CompareCell, extra = true, help?: string): CompareRow => ({
-    key,
-    label,
-    help,
-    cells: plans.map(cell),
-    extra,
-  });
+/** Shown before "Show all": the figures. */
+const FIRST = ["articles", "posts", "terms", "monthlyCredits", "websites"];
 
-  return [
-    row("articles", words.articles, (plan) => count(plan.articleLimit), false),
-    row("posts", words.posts, (plan) => count(plan.socialPostLimit ?? 0), false),
-    row("terms", words.terms, (plan) => count(plan.keywordLimit), false),
-    row("credits", copy.monthlyCredits, (plan) => count(plan.monthlyCredits), false),
-    // One website per subscription, on every plan (lib/plans/features.ts): siteLimit is not what a plan sells.
-    row("websites", words.websites, () => count(1), false),
-    row("copilot", words.copilot.strong, () => yes, true, words.copilot.small),
-    row("social", words.social.strong, () => yes, true, words.social.small),
-    row("videos", copy.videos, () => yes),
-    row("cms", words.cms, () => yes),
-    row("audits", words.audits, () => yes),
-    row("visibility", words.visibility, () => yes),
-    row("backlinks", words.backlinks, () => yes),
-    row("blog", words.blog.strong, perk, true, words.blog.small),
-    row("channels", words.channels.strong, perk, true, words.channels.small),
-    row("email", words.email.strong, perk, true, words.email.small),
-    row("custom", words.custom, (plan) => (plan.tier === "scale" ? yes : no)),
-  ];
+export function planCompareRows(plans: PlanRow[], locale: Locale, copy: BillingPlansCopy, unlimited: string): CompareRow[] {
+  const words = planOfferCopy(locale).compare;
+  const limits: Record<string, (plan: PlanRow) => number> = {
+    articles: (plan) => plan.articleLimit,
+    posts: (plan) => plan.socialPostLimit ?? 0,
+    terms: (plan) => plan.keywordLimit,
+  };
+  const rows = COMPARE_KEYS.map(
+    (key): CompareRow => ({
+      key,
+      label: words.rows[key].label,
+      help: words.rows[key].sub,
+      cells: plans.map((plan): CompareCell => {
+        if (limits[key] && limits[key](plan) < 0) return { kind: "text", text: unlimited };
+        const value = compareValue(key, plan, locale);
+        return value.kind === "priority" ? { kind: "text", text: words.priority } : value;
+      }),
+      extra: !FIRST.includes(key),
+    }),
+  );
+  const own = (key: string, label: string, cell: (plan: PlanRow) => CompareCell): CompareRow => ({ key, label, cells: plans.map(cell), extra: !FIRST.includes(key) });
+  rows.splice(3, 0, own("monthlyCredits", copy.monthlyCredits, (plan) => ({ kind: "text", text: plan.monthlyCredits < 0 ? unlimited : formatNumber(plan.monthlyCredits, locale) })));
+  rows.splice(rows.findIndex((row) => row.key === "social") + 1, 0, own("videos", copy.videos, () => ({ kind: "yes" })));
+  return rows;
 }

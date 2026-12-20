@@ -17,12 +17,28 @@
  *
  * Nothing here touches live mode by itself - that is decided entirely by
  * whether STRIPE_SECRET_KEY is sk_test_... or sk_live_...
+ *
+ * --dry-run READS ONLY: it looks at Stripe and the database, and prints every
+ * product, price, coupon and portal configuration it WOULD create or change.
+ * Run it first, always:
+ *
+ *   npm run stripe:setup -- --live --dry-run
+ *   npm run stripe:setup -- --live
  */
 import nextEnv from "@next/env";
 import postgres from "postgres";
 import Stripe from "stripe";
 
-import { BUNDLE_STRIPE_COUPONS, CATALOG_VERSION, CURRENCY, REPGET_COUPON_NAME, REPGET_STRIPE_COUPONS, stripeAmountFor } from "./plan-catalog.mjs";
+import {
+  BUNDLE_STRIPE_COUPONS,
+  CATALOG_VERSION,
+  CURRENCY,
+  REPGET_COUPON_NAME,
+  REPGET_STRIPE_COUPONS,
+  stripeAmountFor,
+  WINBACK_STRIPE_COUPONS,
+} from "./plan-catalog.mjs";
+import { readOnlySql, readOnlyStripe } from "./dry-run.mjs";
 
 nextEnv.loadEnvConfig(process.cwd());
 
@@ -39,8 +55,15 @@ if (!DIRECT_URL) {
   process.exit(1);
 }
 
-const live = STRIPE_SECRET_KEY.startsWith("sk_live_");
-if (live && process.argv[2] !== "--live") {
+// A misspelt flag must not turn a dry run into a real one.
+const unknown = process.argv.slice(2).filter((arg) => arg !== "--live" && arg !== "--dry-run");
+if (unknown.length > 0) {
+  console.error(`Unknown argument(s): ${unknown.join(" ")}. Nothing was changed.`);
+  process.exit(2);
+}
+const DRY = process.argv.includes("--dry-run");
+const live = /^(sk|rk)_live_/.test(STRIPE_SECRET_KEY);
+if (live && !process.argv.includes("--live")) {
   console.error(
     "Refusing to run against a LIVE key without --live.\n" +
       "Use a test key (sk_test_...) while building.",
@@ -48,13 +71,17 @@ if (live && process.argv[2] !== "--live") {
   process.exit(1);
 }
 
-console.log(`Mode: ${live ? "LIVE" : "TEST"}\n`);
+const target = new URL(DIRECT_URL);
+console.log(`Mode: ${live ? "LIVE" : "TEST"}${DRY ? ", DRY RUN: nothing is created or changed" : ""}`);
+console.log(`Database: ${target.hostname}${target.port ? `:${target.port}` : ""}${target.pathname}  <- price ids are written HERE\n`);
 
 // Pinned to match src/lib/stripe/client.ts.
-const stripe = new Stripe(STRIPE_SECRET_KEY, {
+const stripeClient = new Stripe(STRIPE_SECRET_KEY, {
   apiVersion: "2026-08-26.dahlia",
 });
-const sql = postgres(DIRECT_URL, { connect_timeout: 30 });
+const stripe = DRY ? readOnlyStripe(stripeClient) : stripeClient;
+const sqlClient = postgres(DIRECT_URL, { connect_timeout: 30 });
+const sql = DRY ? readOnlySql(sqlClient) : sqlClient;
 
 const plans = await sql`
   select id, name, tier, interval, currency, price_cents, stripe_price_id
@@ -204,19 +231,20 @@ for (const want of [...REPGET_STRIPE_COUPONS.map((coupon) => ({ ...coupon, name:
 /* -------------------------------------------------------------------------- */
 
 /*
-  The win-back offer's coupon (src/lib/billing/winback-offer.ts WINBACK_COUPON):
-  20% off the first payment, once, limited to the Launch, Grow and Scale
-  products - never the Grow + Visibility bundle. A percentage, so one coupon
-  fits every price and interval. Created when missing, NEVER changed (Stripe
-  coupons cannot be edited): a mismatch is only reported. The app applies it
-  only once WINBACK_OFFER_ENABLED=1.
+  The win-back offer's coupons (src/lib/billing/winback-offer.ts): 20% off the
+  first payment, once, limited to their plans' products - never the Grow +
+  Visibility bundle. A percentage, so one coupon fits every price and
+  interval. Created when missing, NEVER changed (Stripe coupons cannot be
+  edited; Starter therefore has its own): a mismatch is only reported. The app
+  applies them only once WINBACK_OFFER_ENABLED=1.
 */
-const WINBACK = { id: "WINBACK20", percentOff: 20, tiers: ["launch", "grow", "scale"] };
-console.log("\nWin-back coupon\n");
-const winbackProducts = WINBACK.tiers.map((tier) => productByTier.get(tier)?.id).filter(Boolean);
-if (winbackProducts.length !== WINBACK.tiers.length) {
-  console.log(`${WINBACK.id}: not every one of ${WINBACK.tiers.join(", ")} has a product in this run - skipped`);
-} else {
+console.log("\nWin-back coupons\n");
+for (const WINBACK of WINBACK_STRIPE_COUPONS) {
+  const winbackProducts = WINBACK.tiers.map((tier) => productByTier.get(tier)?.id).filter(Boolean);
+  if (winbackProducts.length !== WINBACK.tiers.length) {
+    console.log(`${WINBACK.id}: not every one of ${WINBACK.tiers.join(", ")} has a product in this run - skipped`);
+    continue;
+  }
   let existing = null;
   try {
     existing = await stripe.coupons.retrieve(WINBACK.id, { expand: ["applies_to"] });
@@ -441,6 +469,35 @@ if (noPlanChange) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* The default portal's plan list                                              */
+/* -------------------------------------------------------------------------- */
+
+/*
+  Change plan in Billing is confirmed in the portal, and Stripe confirms only a
+  price the DEFAULT configuration lists. Only read here: the owner adds a new
+  plan's prices in the Dashboard (Settings -> Billing -> Customer portal).
+  Without Starter there, nobody can change to or from it by card.
+*/
+console.log("\nDefault Customer portal: plans a customer may change to\n");
+const defaultPortal = portalConfigs.data.find((config) => config.is_default);
+if (!defaultPortal) {
+  console.log("No default portal configuration in this mode: save the Customer portal settings in the Dashboard once, then re-run.");
+} else {
+  const full = await stripe.billingPortal.configurations.retrieve(defaultPortal.id, { expand: ["features.subscription_update.products"] });
+  const update = full.features.subscription_update;
+  const listed = new Set((update.products ?? []).flatMap((item) => item.prices));
+  if (!update.enabled) console.log("Plan changes are switched OFF in it: switch on \"Customers can switch plans\" in the Dashboard.");
+  const bundles = new Set(BUNDLE_STRIPE_COUPONS.map((coupon) => coupon.tier));
+  for (const row of final) {
+    if (bundles.has(row.tier) || row.tier === "launch") continue;
+    console.log(`${row.name}: ${row.stripe_price_id && listed.has(row.stripe_price_id) ? "listed" : "NOT LISTED - add this price in the Dashboard, or nobody can change to it by card"}`);
+  }
+  for (const row of final) {
+    if (bundles.has(row.tier) && listed.has(row.stripe_price_id)) console.log(`${row.name}: LISTED, AND MUST NOT BE: the portal would sell it at its list price. Remove it in the Dashboard.`);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
 /* Portal for Grow + Visibility                                                */
 /* -------------------------------------------------------------------------- */
 
@@ -478,5 +535,7 @@ for (const coupon of BUNDLE_STRIPE_COUPONS) {
     console.log(`created: ${created.id}, with price ${row.stripe_price_id}`);
   }
 }
+
+if (DRY) console.log("\nDRY RUN: nothing was created or changed. Lines above that say \"created\" or \"renamed\" are what a real run would do.");
 
 await sql.end();

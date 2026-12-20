@@ -8,6 +8,8 @@ import { FREE_PLAN } from "@/lib/plans/free-plan";
 import { isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 import { GRANT_TIER } from "@/lib/plans/grant-rules";
 import { activeGrant } from "@/lib/plans/grants";
+import { STARTER_PLAN } from "@/lib/plans/starter";
+import { isStarterWebsite } from "@/lib/usage";
 
 /**
  * How many AI-visibility questions a website may track.
@@ -26,6 +28,7 @@ import { activeGrant } from "@/lib/plans/grants";
 export async function maxPromptsFor(websiteId: string): Promise<number> {
   // The Free plan's snapshot asks a few questions (lib/plans/free-plan.ts).
   if (await isFreePlanWebsite(websiteId)) return FREE_PLAN.visibilityQuestions;
+  if (await isStarterWebsite(websiteId)) return STARTER_PLAN.visibilityQuestions;
   const [row] = await db
     .select({ tier: plans.tier, status: subscriptions.status })
     .from(subscriptions)

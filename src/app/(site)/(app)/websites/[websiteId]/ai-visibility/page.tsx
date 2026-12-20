@@ -10,6 +10,9 @@ import { engineName, enginesInUse, runsPerQuestion } from "@/lib/geo/engines";
 import { marketOf, questionsToRewrite } from "@/lib/geo/market";
 import { nextCheckAt } from "@/lib/geo/next-check";
 import type { GeoMethod } from "@/lib/geo/shared";
+import { StarterNotice } from "@/components/starter-plan/starter-notice";
+import { STARTER_COPY } from "@/lib/i18n/starter-plan";
+import { isStarterWebsite } from "@/lib/usage";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { requireWebsitePage } from "@/lib/tenant";
 
@@ -64,6 +67,9 @@ export default async function WebsiteAiVisibilityPage({
     searchParams,
   ]);
 
+  // Starter: one check a month, the Monday run included (lib/geo/check-limits.ts starterCheckRule).
+  const starter = await isStarterWebsite(site.id);
+
   const blockedReason = !canEdit
     ? null
     : !isAiConfigured()
@@ -96,9 +102,10 @@ export default async function WebsiteAiVisibilityPage({
     language: market.language,
     region: market.region,
     weeklyChecks: weeklyChecks(),
+    ...(starter ? { schedule: STARTER_COPY[locale].visibilitySchedule } : {}),
   };
 
-  return (
+  const panel = (
     <GeoPanel
       websiteId={site.id}
       overview={overview}
@@ -111,9 +118,16 @@ export default async function WebsiteAiVisibilityPage({
       locale={locale}
       method={method}
       rewrite={questionsToRewrite(overview.prompts, site.language)}
-      t={t.app.geo}
+      t={starter ? { ...t.app.geo, nextUpToDate: STARTER_COPY[locale].visibilityUpToDate } : t.app.geo}
       tCommon={t.app.common}
       tw={t.app.workspace}
     />
+  );
+  if (!starter) return panel;
+  return (
+    <>
+      <StarterNotice locale={locale} reason="visibility" websiteId={site.id} className="mb-4" />
+      {panel}
+    </>
   );
 }

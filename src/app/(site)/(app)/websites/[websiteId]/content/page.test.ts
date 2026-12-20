@@ -22,12 +22,16 @@ vi.mock("@/lib/i18n/app-locale", async () => {
 });
 vi.mock("@/lib/articles/actions", () => ({ listArticles: async () => [] }));
 const plan = vi.hoisted(() => ({ calendar: vi.fn(async (): Promise<unknown[]> => []) }));
-vi.mock("@/lib/keywords/actions", () => ({ listKeywords: async () => [], listCalendar: plan.calendar }));
+const terms = vi.hoisted(() => ({ list: vi.fn(async (): Promise<unknown[]> => []) }));
+vi.mock("@/lib/keywords/actions", () => ({ listKeywords: terms.list, listCalendar: plan.calendar }));
 vi.mock("@/lib/keywords/replan", () => ({ articlesToPlan: async () => ({ usedUp: false }) }));
 vi.mock("@/lib/keywords/research-state", () => ({ researchInFlight: () => false }));
 vi.mock("@/lib/articles/research-types", () => ({ researchMode: () => "on" }));
 vi.mock("@/lib/plans/free-publish-hold", () => ({ freePublishHold: async () => ({ held: false }) }));
 vi.mock("../research-tabs", () => ({ ResearchTabs: () => null }));
+/* Whether the website is on Starter (lib/usage.ts). */
+const starter = vi.hoisted(() => ({ is: vi.fn(async () => false) }));
+vi.mock("@/lib/usage", () => ({ isStarterWebsite: starter.is }));
 
 /* The "Free 3-article flow" switch (lib/plans/free-flow-server.ts): off unless a test turns it on. */
 const flow = vi.hoisted(() => ({
@@ -124,6 +128,25 @@ describe("Planned Articles - the publishing centre (client design, 2026-12-04)",
       counts: { approved: 0, review: 0, warning: 0, scheduled: 0, published: 0, planned: 0, writing: 0 },
       byArticle: {},
     });
+  });
+});
+
+describe("Planned Articles on Starter (client, 2026-12-19)", () => {
+  it("is the list without the calendar, whatever the switch, says so, and sends no topic names", async () => {
+    starter.is.mockResolvedValueOnce(true);
+    terms.list.mockResolvedValueOnce([{ id: "k1", term: "roof repair", clusterName: "Roofs" }]);
+    const props = await tabsProps();
+    expect(props.starter).toBe(true);
+    expect(props.v3).toMatchObject({ free: null });
+    expect(props.keywords).toEqual([{ id: "k1", term: "roof repair", clusterName: null }]);
+  });
+
+  it("changes nothing for any other plan", async () => {
+    terms.list.mockResolvedValueOnce([{ id: "k1", term: "roof repair", clusterName: "Roofs" }]);
+    const props = await tabsProps();
+    expect(props.starter).toBe(false);
+    expect(props.v3).toBeNull();
+    expect(props.keywords).toEqual([{ id: "k1", term: "roof repair", clusterName: "Roofs" }]);
   });
 });
 

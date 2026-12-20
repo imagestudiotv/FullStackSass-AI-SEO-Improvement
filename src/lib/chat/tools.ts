@@ -23,6 +23,7 @@ import { customerStatus } from "@/lib/video/customer-view";
 import { savedVideosWhere, todaysIdeasWhere } from "@/lib/video/lists";
 import { DAILY_BATCH_SIZE, EXTRA_BATCH_SIZE, MAX_IDEAS_PER_DAY } from "@/lib/video/formats";
 import { FREE_FLOW_MAX_ARTICLES } from "@/lib/plans/free-flow";
+import { STARTER_PLAN } from "@/lib/plans/starter";
 
 import type { ChatPage } from "./config";
 
@@ -47,14 +48,20 @@ export type ChatContext = {
   level: "paid" | "trial" | "free";
   /** On Free with the Free 3-article flow on (lib/plans/free-flow.ts): three articles in all. */
   freeFlow?: boolean;
+  /** On Starter, paid or in its trial (lib/usage.ts isStarterWebsite): what it has once a month, and what comes with Grow. */
+  starter?: boolean;
 };
 
 /** The plan in the model's words. */
-export function planWords({ level, freeFlow }: Pick<ChatContext, "level" | "freeFlow">): string {
+export function planWords({ level, freeFlow, starter }: Pick<ChatContext, "level" | "freeFlow" | "starter">): string {
   if (level === "free" && freeFlow) {
     return `Free plan (${FREE_FLOW_MAX_ARTICLES} articles in total, not per month: each next one is written the day after the one before it is live on the website; after the last one a paid plan is needed)`;
   }
-  return level === "free" ? "Free plan" : level === "trial" ? "free trial" : "paid plan";
+  const name = level === "free" ? "Free plan" : level === "trial" ? "free trial" : "paid plan";
+  if (starter && level !== "free") {
+    return `${name} Starter (articles are spread over the month, ${STARTER_PLAN.auditsPerMonth} site audit and ${STARTER_PLAN.visibilityChecksPerMonth} AI visibility check with up to ${STARTER_PLAN.visibilityQuestions} questions a month; posts and Pins made from articles, topic clustering, the campaign calendar and the growth reports come with Grow)`;
+  }
+  return name;
 }
 
 type JsonSchema = { type: "object"; properties: Record<string, unknown>; required?: string[] };
@@ -130,6 +137,8 @@ export const READ_TOOLS: ReadTool[] = [
     input_schema: noInput,
     page: "losing_traffic",
     run: async (ctx) => {
+      // The growth reports (/traffic) come with Grow: the assistant does not read them out on Starter.
+      if (ctx.starter) return { available: false, note: "Which pages lose visitors is part of the growth reports, which come with the Grow plan." };
       const report = await getTrafficChanges(ctx.websiteId);
       return {
         ...report,

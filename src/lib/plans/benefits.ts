@@ -1,8 +1,10 @@
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatNumber } from "@/lib/i18n/format";
 import { PLAN_CARDS_COPY } from "@/lib/i18n/plan-cards";
+import { planOfferCopy } from "@/lib/i18n/plan-offer";
 import { pricingPageCopy, type PerkItem, type PricingTierId } from "@/lib/i18n/pricing-page";
 import { GROW_VISIBILITY_TIER } from "@/lib/plans/features";
+import { planFigures } from "@/lib/plans/offer";
 import { IDEAS_PER_DAY } from "@/lib/video/formats";
 
 /**
@@ -11,12 +13,11 @@ import { IDEAS_PER_DAY } from "@/lib/video/formats";
  * once we added more features").
  *
  * THE PRICING PAGE'S OWN LISTS, in the reader's language
- * (lib/i18n/pricing-page.ts): the articles, social posts and search terms from
- * the plan row (scripts/plan-catalog.mjs), the website, AI visibility, audits,
- * publishing, AI Growth Copilot and AI Social Opportunities, and Scale's
- * visibility perks; for Grow + Visibility its bundle card's figures, features
- * and bonuses. So a plan reads the same before and after sign-up, and a new
- * line on /pricing reaches these screens too.
+ * (lib/i18n/plan-offer.ts through pricing-page.ts): the articles, social posts
+ * and search terms from the plan row (scripts/plan-catalog.mjs), the website,
+ * the card's bullets, and Scale's visibility perks; for Grow + Visibility its
+ * bundle card's figures, features and bonuses. So a plan reads the same before
+ * and after sign-up, and a new line on /pricing reaches these screens too.
  *
  * Added here, because the pricing page does not say them: the videos and
  * carousels every plan can make from its daily ideas (each paid in credits,
@@ -40,7 +41,9 @@ export type BenefitPlan = {
   keywordLimit: number;
 };
 
-const PRICING_TIERS: readonly string[] = ["launch", "grow", "scale"] satisfies PricingTierId[];
+const PRICING_TIERS: readonly string[] = ["starter", "launch", "grow", "scale"] satisfies PricingTierId[];
+/** The plan a plan on sale builds on. */
+const BELOW: Readonly<Record<string, string>> = { grow: "Starter", scale: "Grow" };
 
 export function planBenefits(plan: BenefitPlan, locale: Locale, extra: { creditsLine?: string | null } = {}): PlanBenefits | null {
   const page = pricingPageCopy(locale);
@@ -49,13 +52,18 @@ export function planBenefits(plan: BenefitPlan, locale: Locale, extra: { credits
 
   if (PRICING_TIERS.includes(plan.tier)) {
     const words = page.plans[plan.tier as PricingTierId];
-    const values = { articles: plan.articleLimit, posts: plan.socialPostLimit ?? 0, terms: formatNumber(plan.keywordLimit, locale) };
+    const values = planFigures(plan, locale);
     const lines = words.features.map((feature) => format(feature, values));
+    // Grow has all of Starter and Scale all of Grow: said first, as the card's heading says it.
+    const below = BELOW[plan.tier];
+    const everything = below ? [format(planOfferCopy(locale).everything, { plan: below })] : [];
+    const platform = [...everything, ...lines.slice(4)];
+    // What makes the plan its own: Launch's old list names it last, the plans on sale first.
+    const own = plan.tier === "launch" ? [lines[7], lines[6]] : platform.slice(0, 2);
     // The design's order: articles, posts, [videos], terms, website, [credits], then the platform.
     return {
-      features: [...lines.slice(0, 2), videos, ...lines.slice(2, 4), ...credits, ...lines.slice(4)],
-      // Articles, posts, terms, [credits], [videos], AI Growth Copilot, then the line the tiers differ in (publishing, custom requests).
-      highlights: [...lines.slice(0, 3), ...credits, videos, lines[7], lines[6]].filter(Boolean),
+      features: [...lines.slice(0, 2), videos, ...lines.slice(2, 4), ...credits, ...platform],
+      highlights: [...lines.slice(0, 3), ...credits, videos, ...own].filter(Boolean),
       perks: words.perks ?? [],
     };
   }

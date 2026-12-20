@@ -10,7 +10,7 @@ import { summarise } from "@/lib/geo/score";
 import { lastCheckEngines } from "@/lib/geo/last-check";
 import { maxPromptsFor } from "@/lib/geo/allowance";
 import { cleanPrompt, suggestQuestions } from "@/lib/geo/suggest";
-import { freeSnapshotRule, weeklyCheckRule } from "@/lib/geo/check-limits";
+import { freeSnapshotRule, starterCheckRule, weeklyCheckRule } from "@/lib/geo/check-limits";
 import { regenerateQuestions } from "@/lib/geo/regenerate";
 import {
   MAX_PROMPT_LENGTH,
@@ -28,6 +28,9 @@ import { reserveAndQueue } from "@/lib/jobs/outbox";
 import { nextFreeSlotAt } from "@/lib/billing/spend-quota";
 import { FREE_PLAN, freePlanMessage } from "@/lib/plans/free-plan";
 import { freePlanSnapshotsThisMonth, isFreePlanWebsite } from "@/lib/plans/free-plan-server";
+import { calendarMonth } from "@/lib/billing/entitlement-period";
+import { starterRefusal } from "@/lib/i18n/starter-plan";
+import { isStarterWebsite } from "@/lib/usage";
 
 /** Tracked questions quoted back to the model; the largest plan tracks 50. */
 const MAX_EXISTING_SENT = 60;
@@ -320,6 +323,7 @@ export async function runGeoCheck(
   if (free && (await freePlanSnapshotsThisMonth(site.id)) >= FREE_PLAN.visibilitySnapshotsPerMonth) {
     return { ok: false, error: freePlanMessage("snapshotUsed") };
   }
+  const starter = !free && (await isStarterWebsite(site.id));
 
   /*
     Reserved before queueing, atomically: the previous limit counted
@@ -343,6 +347,8 @@ export async function runGeoCheck(
       weeklyCheckRule(site.id),
       // Free: its one snapshot this month, so two presses cannot both take it.
       ...(free ? [freeSnapshotRule(site.id)] : []),
+      // Starter: its one check this month, the Monday run included.
+      ...(starter ? [starterCheckRule(site.id)] : []),
     ],
     { operation: "geo.check", organizationId: ownerOrgId, websiteId: site.id },
     // Recorded with the slot; delivered now or retried (lib/jobs/outbox.ts).
@@ -353,6 +359,7 @@ export async function runGeoCheck(
     }),
   );
   if (!slot.ok) {
+    if (slot.rule?.key.startsWith("starter:geo:")) return { ok: false, error: starterRefusal("visibilityUsed", calendarMonth().end) };
     if (slot.rule?.key.startsWith("geo-check:week:")) {
       // When the oldest check of the last seven days ages out: the window rolls, it is not "Monday".
       const next = await nextFreeSlotAt(weeklyCheckRule(site.id)).catch(() => null);

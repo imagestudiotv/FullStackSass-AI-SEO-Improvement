@@ -57,7 +57,7 @@ export function methodItems(method: GeoMethod, assistants: string[], t: GeoText)
       body: format(t.methodScoreBody, { second: points(2), third: points(3), fourth: points(4), runs: method.runs, share: Math.round(100 / Math.max(method.runs, 1)) }),
     },
     { title: t.methodCompareTitle, body: t.methodCompareBody },
-    { title: t.methodScheduleTitle, body: format(t.methodScheduleBody, { action: t.checkNow, weekly: method.weeklyChecks }) },
+    { title: t.methodScheduleTitle, body: format(method.schedule ?? t.methodScheduleBody, { action: t.checkNow, weekly: method.weeklyChecks }) },
   ];
   if (assistants.length > 0) {
     items.push({ title: t.methodAssistantsTitle, body: format(t.methodAssistantsBody, { names: assistants.join(", ") }) });

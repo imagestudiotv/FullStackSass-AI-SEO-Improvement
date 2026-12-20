@@ -32,6 +32,8 @@ export type ScheduleOptions = {
   everyDays?: number;
   /** With everyDays above 1: the first day a topic may have. */
   notBefore?: Date;
+  /** Starter: the very days its articles come on (cadence.ts spreadDays), in place of one every `everyDays`. */
+  onDays?: { days: Date[]; gapDays: number };
   /** The day of the allowance month planning starts on. */
   firstDay?: number;
   /**
@@ -352,6 +354,9 @@ export function scheduleDates(
 
 /** One topic every `everyDays` days: scheduleDates for a plan slower than one a day (Free). */
 function spacedDates(count: number, from: Date, everyDays: number, options: ScheduleOptions): Date[] {
+  const apart = options.onDays?.gapDays ?? everyDays;
+  // The first of the days its articles come on, from `day`; past the list, and on Free, `day` itself.
+  const onDay = (day: Date) => options.onDays?.days.find((listed) => daysBetween(listed, day) >= 0) ?? day;
   const startOfDay = (date: Date) => {
     const day = new Date(date);
     day.setHours(0, 0, 0, 0);
@@ -363,10 +368,11 @@ function spacedDates(count: number, from: Date, everyDays: number, options: Sche
   const dates: Date[] = [];
   let day = startOfDay(options.notBefore && options.notBefore > from ? options.notBefore : from);
   while (dates.length < count) {
-    const clash = occupied.find((kept) => Math.abs(daysBetween(kept, day)) < everyDays);
+    day = startOfDay(onDay(day));
+    const clash = occupied.find((kept) => Math.abs(daysBetween(kept, day)) < apart);
     const base = new Date(clash ?? day);
     if (clash) {
-      base.setDate(base.getDate() + everyDays);
+      base.setDate(base.getDate() + apart);
       day = startOfDay(base);
       continue;
     }
@@ -374,7 +380,8 @@ function spacedDates(count: number, from: Date, everyDays: number, options: Sche
     date.setHours(9, 0, 0, 0);
     dates.push(date.getTime() < from.getTime() ? new Date(from) : date);
     day = new Date(base);
-    day.setDate(day.getDate() + everyDays);
+    // Past the listed days the usual distance, within them the next listed day.
+    day.setDate(day.getDate() + (options.onDays && options.onDays.days.some((listed) => daysBetween(listed, base) > 0) ? apart : everyDays));
   }
   return dates;
 }

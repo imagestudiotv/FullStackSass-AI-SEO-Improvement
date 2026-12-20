@@ -6,8 +6,6 @@ import { countContentCreated } from "@/lib/marketing/content-count";
 import { trustedBusinesses } from "@/lib/marketing/trusted-businesses";
 import { listPublishedTestimonials } from "@/lib/marketing/testimonials-db";
 import { listPlansForPrebuiltPage } from "@/lib/billing";
-import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
-import { getFreePlanCounter } from "@/lib/plans/free-plan-server";
 import { isLocale, localePath } from "@/lib/i18n/config";
 import { HOME_META } from "@/lib/seo/home-metadata";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
@@ -66,10 +64,6 @@ export default async function LocalisedHomePage({
     // How many businesses the Network lists, and the logos picked in Admin -> Trusted logos.
     trustedBusinesses(),
   ]);
-  // The Free card's launch counter; optional, so a failed read only leaves it out.
-  const freeCounter = await getFreePlanCounter().catch(() => null);
-  // What the card says Free includes. Turning the switch rebuilds this page at once (lib/admin/free-plan.ts setFreeFlowEnabled).
-  const freeFlow = await freeFlowEnabled();
   // Keeps every in-page link inside the reader's language.
   const href = (path: string) => localePath(locale, path);
   const offer = repgetOfferEnabled();
@@ -87,8 +81,6 @@ export default async function LocalisedHomePage({
         plans={plans}
         customerStories={customerStories}
         imageStudio={imageStudio}
-        freeCounter={freeCounter}
-        freeFlow={freeFlow}
         offer={offer}
       />
     </>

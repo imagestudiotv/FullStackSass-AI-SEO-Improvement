@@ -356,6 +356,62 @@ describe("Grow + Visibility from the launch price (Daniel, 2026-11-24)", () => {
   });
 });
 
+describe("Starter, both ways, on the launch price (2026-12-19)", () => {
+  let starter = "";
+  let otherSub = "";
+  const onOffer = async (planId: string, paypalPlanId: string) => {
+    await test.db.update(subscriptions).set({ planId }).where(eq(subscriptions.id, subId));
+    await test.db.insert(billingCheckouts).values({
+      organizationId: "org_a",
+      websiteId: siteId,
+      planId,
+      provider: "paypal",
+      providerSubscriptionId: "I-1",
+      status: "completed",
+      requestParams: { offer: "REPGET" },
+    } as never);
+    state.paypal = live(paypalPlanId);
+  };
+  beforeEach(async () => {
+    const [row] = await test.db
+      .insert(plans)
+      .values({ name: "Starter", tier: "starter", interval: "month", paypalPlanId: "P-STARTER", priceCents: 8200, articleLimit: 8, keywordLimit: 100, siteLimit: 1, monthlyCredits: 100 })
+      .returning();
+    starter = row.id;
+    // The workspace has a second website on its own Grow subscription: a change of the first never touches it.
+    const [second] = await test.db.insert(websites).values({ organizationId: "org_a", url: "https://second.test", domain: "second.test" }).returning();
+    const [other] = await test.db
+      .insert(subscriptions)
+      .values({ organizationId: "org_a", websiteId: second.id, provider: "paypal", paypalSubscriptionId: "I-2", planId: plan.grow, status: "active" })
+      .returning();
+    otherSub = other.id;
+  });
+  const otherPlan = async () => (await test.db.select().from(subscriptions).where(eq(subscriptions.id, otherSub)))[0].planId;
+
+  it("Starter to Grow: the difference between EUR 49 and EUR 89 for the days left, then EUR 89 a month", async () => {
+    await onOffer(starter, "P-STARTER");
+    const h = harness();
+    expect(await start(h, plan.grow)).toMatchObject({ kind: "redirect" });
+    const opened = await change();
+    // Half the month is left: half of EUR 40.
+    expect(opened).toMatchObject({ kind: "upgrade", status: "awaiting_payment", differenceCents: 2000 });
+    await test.db.update(paypalPlanChanges).set({ status: "awaiting_approval" });
+    expect(await pc.requestRevision(opened.id, h.options())).toMatchObject({ kind: "approve" });
+    expect(h.ops.reviseSubscription.mock.calls[0][0]).toMatchObject({ planId: "P-GROW", prices: [{ sequence: 1, totalCycles: 0, priceCents: 8900 }] });
+    expect(await otherPlan()).toBe(plan.grow);
+  });
+
+  it("Grow to Starter: nothing to pay, EUR 49 a month from the next billing date", async () => {
+    await onOffer(plan.grow, "P-GROW");
+    const h = harness();
+    expect(await start(h, starter)).toMatchObject({ kind: "redirect" });
+    expect(await change()).toMatchObject({ kind: "downgrade", differenceCents: 0 });
+    expect(h.ops.orders.createOrder).not.toHaveBeenCalled();
+    expect(h.ops.reviseSubscription.mock.calls[0][0]).toMatchObject({ planId: "P-STARTER", prices: [{ sequence: 1, totalCycles: 0, priceCents: 4900 }] });
+    expect(await otherPlan()).toBe(plan.grow);
+  });
+});
+
 describe("a downgrade through PayPal", () => {
   beforeEach(async () => {
     await test.db.update(subscriptions).set({ planId: plan.grow }).where(eq(subscriptions.id, subId));

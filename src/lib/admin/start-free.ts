@@ -22,6 +22,7 @@ const REFUSED: Partial<Record<AutoFreeOutcome, string>> = {
   other_website: "Its workspace already has another website on Free (one Free website per workspace).",
   domain_taken: "Another workspace already has Free for this domain.",
   full: "The Free plan is full (Admin -> Free plan launch).",
+  closed: "The Free plan is closed for new customers since 19 December 2026. Give the website a free Grow period instead (Admin -> Free Grow), or the customer starts a plan with its free trial.",
   has_plan: "It has a paid plan.",
 };
 

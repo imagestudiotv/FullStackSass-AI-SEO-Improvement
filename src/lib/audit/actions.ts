@@ -17,6 +17,9 @@ import { reserveAndQueue } from "@/lib/jobs/outbox";
 import { calendarMonth } from "@/lib/billing/entitlement-period";
 import { FREE_PLAN, freePlanMessage } from "@/lib/plans/free-plan";
 import { freePlanAuditsThisMonth, isFreePlanWebsite } from "@/lib/plans/free-plan-server";
+import { starterAuditRule } from "@/lib/audit/starter";
+import { starterRefusal } from "@/lib/i18n/starter-plan";
+import { isStarterWebsite } from "@/lib/usage";
 
 /**
  * Audit reads and actions.
@@ -150,6 +153,8 @@ export async function startAudit(
   if (free && (await freePlanAuditsThisMonth(site.id)) >= FREE_PLAN.auditsPerMonth) {
     return { ok: false, error: freePlanMessage("auditUsed") };
   }
+  // Starter's one audit a month (lib/plans/starter.ts), reserved below like Free's; over the whole site, as every paid plan's.
+  const starter = !free && (await isStarterWebsite(site.id));
 
   /*
     An audit crawls every page of the site, so a held-down button is the most
@@ -182,6 +187,7 @@ export async function startAudit(
       { key: `audit:site:${site.id}`, limit: AUDITS_PER_WEBSITE_PER_HOUR, window: { seconds: HOUR } },
       { key: `audit:org:${ownerOrgId}`, limit: AUDITS_PER_WORKSPACE_PER_HOUR, window: { seconds: HOUR } },
       ...(free ? [{ key: `free-plan:audit:${site.id}`, limit: FREE_PLAN.auditsPerMonth, window: { since: calendarMonth().start } }] : []),
+      ...(starter ? [starterAuditRule(site.id)] : []),
     ],
     { operation: "website.audit", organizationId: ownerOrgId, websiteId: site.id },
     (reservations) => ({
@@ -189,8 +195,8 @@ export async function startAudit(
       name: "website/audit.requested",
       data: { websiteId: site.id, organizationId: ownerOrgId, reservations, ...(creditSpendKey ? { creditSpendKey } : {}) },
     }),
-    // Free's monthly audit is part of its plan: no credits for it.
-    previous && !free
+    // Free's and Starter's monthly audit is part of the plan: no credits for it.
+    previous && !free && !starter
       ? async (tx, reservations) => {
           const key = `audit:${reservations[0].id}`;
           const spent = await spendCredits(tx, { organizationId: ownerOrgId, action: "audit_rerun", key, websiteId: site.id });
@@ -208,6 +214,7 @@ export async function startAudit(
     const { t } = await getAppMessages(guard.context.userId);
     return { ok: false, error: format(t.app.credits.notEnough, { price, available }) };
   }
+  if (!slot.ok && slot.rule?.key.startsWith("starter:audit:")) return { ok: false, error: starterRefusal("auditUsed", calendarMonth().end) };
   if (!slot.ok) {
     return {
       ok: false,

@@ -6,13 +6,19 @@ import { db } from "@/lib/db";
 import { member, user } from "@/lib/db/auth-tables";
 import { agencyWorkspaces, billingCheckouts, freePlanAccounts, freePlanEvents, subscriptions, websites } from "@/lib/db/schema";
 import { firstArticleSettingOn } from "@/lib/onboarding/first-article-settings";
-import { countFreePlanAccounts, freePlanDomain, readFreePlanCap, startFreePlan, type StartFreePlanRefusal } from "@/lib/plans/free-plan-server";
+import { FREE_PLAN_CLOSED } from "@/lib/plans/free-plan";
+import { countFreePlanAccounts, freePlanDomain, hasFreePlanAccount, readFreePlanCap, startFreePlan, type StartFreePlanRefusal } from "@/lib/plans/free-plan-server";
 import { isPlatformDomain } from "@/lib/websites/platform-domains";
 
 /**
  * A new website starts the Free plan by itself (owner, 2026-12-02; setting
  * auto_free in lib/onboarding/first-article-settings.ts, on unless switched
  * off).
+ *
+ * CLOSED for new customers since 2026-12-19 (free-plan.ts FREE_PLAN_CLOSED):
+ * a website of a workspace that never had Free waits for a paid plan, its
+ * free trial included ("closed"). What follows is for the workspaces that
+ * have Free - a deleted Free website's successor - and for the day it opens.
  *
  * WHY. Nothing is researched or written for a website without a plan, and the
  * plan step waited for a press: a customer who closed the tab there - or a
@@ -105,6 +111,7 @@ export async function startFreeAutomatically(
   if (state?.free) return "already_free";
   if (state?.agency) return "agency";
   if (state?.subscribed) return "has_subscription";
+  if (await closedFor(site.organizationId)) return "closed";
 
   const [paying] = await db
     .select({ id: billingCheckouts.id })
@@ -143,6 +150,11 @@ export async function startFreeAutomatically(
     .values({ organizationId: site.organizationId, userId: owner?.userId ?? null, kind: AUTO_START_EVENT, source: site.id })
     .catch((error) => console.error("[auto-free] started, but the event was not recorded", error));
   return "started";
+}
+
+/** Free is closed for this workspace: it never had it (free-plan.ts FREE_PLAN_CLOSED). */
+async function closedFor(organizationId: string): Promise<boolean> {
+  return FREE_PLAN_CLOSED && !(await hasFreePlanAccount(organizationId));
 }
 
 /**
@@ -196,6 +208,7 @@ export type AutoFreeBlocker =
   | "off"
   | "other_website"
   | "domain_taken"
+  | "closed"
   | "full"
   | "agency"
   | "has_subscription"
@@ -208,14 +221,15 @@ export type AutoFreeBlocker =
  * null when it will, on the next sweep at the latest.
  */
 export async function autoFreeBlocker(websiteId: string): Promise<AutoFreeBlocker | null> {
-  if (!(await firstArticleSettingOn("auto_free"))) return "off";
   const [site] = await db
     .select({ organizationId: websites.organizationId, domain: websites.domain })
     .from(websites)
     .where(eq(websites.id, websiteId))
     .limit(1);
   if (!site) return null;
-  if (isPlatformDomain(site.domain)) return "platform_domain";
+  const closed = await closedFor(site.organizationId);
+  if (!closed && !(await firstArticleSettingOn("auto_free"))) return "off";
+  if (!closed && isPlatformDomain(site.domain)) return "platform_domain";
   const [state] = await db
     .select({
       agency: sql<boolean>`exists (select 1 from ${agencyWorkspaces} a where a.organization_id = ${site.organizationId})`,
@@ -227,6 +241,7 @@ export async function autoFreeBlocker(websiteId: string): Promise<AutoFreeBlocke
     .where(eq(websites.id, websiteId));
   if (state?.agency) return "agency";
   if (state?.subscribed) return "has_subscription";
+  if (closed) return "closed";
   if (state?.otherWebsite) return "other_website";
   if (state?.domainTaken) return "domain_taken";
   const [cap, used] = await Promise.all([readFreePlanCap(), countFreePlanAccounts()]);

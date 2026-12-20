@@ -1,5 +1,4 @@
 import type { PlanRow } from "@/lib/billing-shared";
-import type { FreePlanCounter } from "@/lib/plans/free-plan";
 import type { Locale } from "@/lib/i18n/config";
 import type { Testimonial } from "@/lib/marketing/testimonials";
 import type { TrustedBusinesses } from "@/lib/marketing/trusted-businesses";
@@ -60,8 +59,6 @@ export function HomePageSections({
   plans,
   customerStories = null,
   imageStudio = null,
-  freeCounter = null,
-  freeFlow = false,
   offer = false,
 }: {
   locale: Locale;
@@ -83,10 +80,6 @@ export function HomePageSections({
   customerStories?: { stories: HomeCustomerStory[]; viewAllHref: string } | null;
   /** The Image Studio card's figures and note, as edited in Admin (lib/success-stories/image-studio-read.ts getImageStudioCard); null hides the success stories. */
   imageStudio?: ImageStudioCardData | null;
-  /** The Free plan's launch counter (lib/plans/free-plan-server.ts), on its pricing card; null leaves it out. */
-  freeCounter?: FreePlanCounter | null;
-  /** The Free 3-article flow is on (freeFlowEnabled): the Free card says three articles in all. */
-  freeFlow?: boolean;
   /** Whether the REPGET launch price is on (REPGET_OFFER_ENABLED), so the pricing cards show what /pricing and checkout charge. */
   offer?: boolean;
 }) {
@@ -117,7 +110,7 @@ export function HomePageSections({
       {imageStudio ? <SuccessStories {...props} imageStudio={imageStudio} stories={customerStories?.stories ?? []} /> : null}
       <Founder {...props} />
       <Reviews {...props} testimonials={testimonials} />
-      <Pricing {...props} plans={plans} freeCounter={freeCounter} freeFlow={freeFlow} offer={offer} />
+      <Pricing {...props} plans={plans} offer={offer} />
       <Faq {...props} />
       <FinalCta {...props} />
     </div>

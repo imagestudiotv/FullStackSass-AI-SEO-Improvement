@@ -125,6 +125,7 @@ export type CaseStudyStoryCopy = {
     ownershipText: string;
     faqEyebrow: string;
     faqText: string;
+    /** {trial}: the free trial's days. */
     ctaNote: string;
   };
   ctaTitle: string;
@@ -237,11 +238,11 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
         "Image Studio and RepGet share an owner. The observed performance changes occurred during use of RepGet and do not establish that RepGet alone caused the growth. Results vary.",
       faqEyebrow: "Questions & answers",
       faqText: "The data, the process and what it means for your business.",
-      ctaNote: "Free plan · No credit card required",
+      ctaNote: "{trial}-day free trial · Cancel anytime",
     },
     ctaTitle: "Your business could be our next success story.",
     ctaBody: "Discover new growth opportunities with RepGet.",
-    ctaPrimary: "Start free",
+    ctaPrimary: "Start free trial",
     faqTitle: "Frequently asked questions.",
     faq: [
       {
@@ -388,11 +389,11 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
         "Image Studio y RepGet tienen el mismo propietario. Los cambios de rendimiento observados se produjeron durante el uso de RepGet y no demuestran que RepGet, por sí solo, causara el crecimiento. Los resultados varían.",
       faqEyebrow: "Preguntas y respuestas",
       faqText: "Los datos, el proceso y lo que significan para su negocio.",
-      ctaNote: "Plan Free · Sin tarjeta de crédito",
+      ctaNote: "{trial} días de prueba gratuita · Cancele cuando quiera",
     },
     ctaTitle: "Su negocio podría ser nuestro próximo caso de éxito.",
     ctaBody: "Descubra nuevas oportunidades de crecimiento con RepGet.",
-    ctaPrimary: "Empezar gratis",
+    ctaPrimary: "Empezar la prueba gratis",
     faqTitle: "Preguntas frecuentes.",
     faq: [
       {
@@ -539,11 +540,11 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
         "Image Studio et RepGet ont le même propriétaire. Les changements de performance observés ont eu lieu pendant l'utilisation de RepGet et n'établissent pas que RepGet soit, à lui seul, à l'origine de la croissance. Les résultats varient.",
       faqEyebrow: "Questions et réponses",
       faqText: "Les données, la démarche et ce qu'elles signifient pour votre entreprise.",
-      ctaNote: "Forfait Free · Sans carte bancaire",
+      ctaNote: "{trial} jours d’essai gratuit · Annulation à tout moment",
     },
     ctaTitle: "Votre entreprise pourrait être notre prochaine réussite.",
     ctaBody: "Découvrez de nouvelles opportunités de croissance avec RepGet.",
-    ctaPrimary: "Commencer gratuitement",
+    ctaPrimary: "Commencer l’essai gratuit",
     faqTitle: "Questions fréquentes.",
     faq: [
       {
@@ -690,11 +691,11 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
         "Image Studio e RepGet hanno lo stesso proprietario. Le variazioni osservate sono avvenute durante l'uso di RepGet e non dimostrano che la crescita sia dovuta al solo RepGet. I risultati variano.",
       faqEyebrow: "Domande e risposte",
       faqText: "I dati, il processo e cosa significano per la Sua attività.",
-      ctaNote: "Piano Free · Senza carta di credito",
+      ctaNote: "{trial} giorni di prova gratuita · Disdica quando vuole",
     },
     ctaTitle: "La Sua attività potrebbe essere la nostra prossima storia di successo.",
     ctaBody: "Scopra nuove opportunità di crescita con RepGet.",
-    ctaPrimary: "Inizia gratis",
+    ctaPrimary: "Inizi la prova gratuita",
     faqTitle: "Domande frequenti.",
     faq: [
       {
@@ -841,11 +842,11 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
         "Image Studio und RepGet haben denselben Inhaber. Die beobachteten Veränderungen traten während der Nutzung von RepGet auf und belegen nicht, dass RepGet allein das Wachstum verursacht hat. Ergebnisse können abweichen.",
       faqEyebrow: "Fragen und Antworten",
       faqText: "Die Daten, das Vorgehen und was das für Ihr Unternehmen bedeutet.",
-      ctaNote: "Free-Tarif · Keine Kreditkarte nötig",
+      ctaNote: "{trial} Tage kostenlos testen · Jederzeit kündbar",
     },
     ctaTitle: "Ihr Unternehmen könnte unsere nächste Erfolgsgeschichte sein.",
     ctaBody: "Entdecken Sie neue Wachstumschancen mit RepGet.",
-    ctaPrimary: "Kostenlos starten",
+    ctaPrimary: "Kostenlos testen",
     faqTitle: "Häufige Fragen.",
     faq: [
       {
@@ -992,11 +993,11 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
         "Image Studio și RepGet au același proprietar. Schimbările de performanță observate au avut loc în timpul utilizării RepGet și nu dovedesc că doar RepGet a produs creșterea. Rezultatele variază.",
       faqEyebrow: "Întrebări și răspunsuri",
       faqText: "Datele, procesul și ce înseamnă pentru afacerea dumneavoastră.",
-      ctaNote: "Planul Free · Fără card de credit",
+      ctaNote: "{trial} zile de probă gratuită · Anulați oricând",
     },
     ctaTitle: "Afacerea dumneavoastră ar putea fi următoarea noastră poveste de succes.",
     ctaBody: "Descoperiți noi oportunități de creștere cu RepGet.",
-    ctaPrimary: "Începeți gratuit",
+    ctaPrimary: "Încercați gratuit",
     faqTitle: "Întrebări frecvente.",
     faq: [
       {

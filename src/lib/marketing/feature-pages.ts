@@ -288,7 +288,7 @@ export const CHATGPT_PAGE: FeaturePage = {
     },
     {
       title: "AI visibility tracking",
-      body: "Add the questions your customers would ask an assistant, 20 on Grow and 50 on Scale (the Free plan takes one snapshot of 5 a month), or let RepGet write them in your language from your content plan. Each week RepGet asks them to {assistants}, with web search on, and shows in how many answers your business is named, and where.",
+      body: "Add the questions your customers would ask an assistant, 20 on Grow and 50 on Scale (Starter takes one snapshot of 10 a month), or let RepGet write them in your language from your content plan. RepGet asks them to {assistants}, with web search on, and shows in how many answers your business is named, and where.",
     },
   ],
   compare: {
@@ -352,7 +352,7 @@ export const CHATGPT_PAGE: FeaturePage = {
     {
       question: "How does the tracking work?",
       answer:
-        "Once a week RepGet asks {assistants}, through the API with web search on, each question you track, several times, in your language and for your market, the way a customer would, and records which businesses the answers name and in what order. {notChecked} are not checked, so this is the view of the assistants named here, not a measure of every AI search. When a check cannot be completed, nothing is recorded, so a failed check never looks like a miss.",
+        "Once a week (once a month on Starter) RepGet asks {assistants}, through the API with web search on, each question you track, several times, in your language and for your market, the way a customer would, and records which businesses the answers name and in what order. {notChecked} are not checked, so this is the view of the assistants named here, not a measure of every AI search. When a check cannot be completed, nothing is recorded, so a failed check never looks like a miss.",
     },
     {
       question: "How long does it take?",

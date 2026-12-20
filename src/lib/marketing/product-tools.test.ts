@@ -59,7 +59,6 @@ describe("the five tools", () => {
     const five = { en: /\bfive\b/i, es: /\bcinco\b/i, fr: /\bcinq\b/i, it: /\bcinque\b/i, de: /\bfünf\b/i, ro: /\bcinci\b/i }[locale];
     expect(homeMenuCopy(locale).featuresTagline).toMatch(five);
     expect(featuresPageCopy(locale).home.title).toMatch(five);
-    expect(pricingCopy(locale).includedLabel).toMatch(five);
   });
 
   it.each(LOCALES)("%s: no copy gives the old counts any more", (locale) => {

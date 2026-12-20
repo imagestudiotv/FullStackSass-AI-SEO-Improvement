@@ -13,7 +13,7 @@ const ROWS: { setting: FirstArticleSetting; label: string; help: string }[] = [
   {
     setting: "auto_free",
     label: "Start Free automatically",
-    help: "A new website nobody chose a plan for starts the Free plan when its analysis finishes, so its content plan and first article follow without a click. Never over a plan, a trial or a checkout under way; the Free cap and one-per-workspace rules still apply. The plan step still offers the paid plans.",
+    help: "No effect now: the Free plan is closed for new customers (December 2026). A new website waits until its owner starts a plan, with its free trial. Websites already on Free keep it.",
   },
   {
     setting: "auto_release",

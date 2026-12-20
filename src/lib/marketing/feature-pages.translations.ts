@@ -190,7 +190,7 @@ export const FEATURE_TRANSLATIONS: Record<Translated, FeatureTranslation> = {
         },
         {
           title: "Seguimiento de su visibilidad en la IA",
-          body: "Añada las preguntas que sus clientes harían a un asistente, 20 en Grow y 50 en Scale (el plan Free hace una instantánea de 5 al mes), o deje que RepGet las escriba en su idioma a partir de su plan de contenidos. Cada semana RepGet se las hace a {assistants}, con la búsqueda web activada, y le muestra en cuántas respuestas aparece nombrado su negocio y en qué lugar.",
+          body: "Añada las preguntas que sus clientes harían a un asistente, 20 en Grow y 50 en Scale (Starter hace una instantánea de 10 al mes), o deje que RepGet las escriba en su idioma a partir de su plan de contenidos. RepGet se las hace a {assistants}, con la búsqueda web activada, y le muestra en cuántas respuestas aparece nombrado su negocio y en qué lugar.",
         },
       ],
       compare: {
@@ -254,7 +254,7 @@ export const FEATURE_TRANSLATIONS: Record<Translated, FeatureTranslation> = {
         {
           question: "¿Cómo funciona el seguimiento?",
           answer:
-            "Una vez por semana RepGet hace a {assistants}, a través de su API y con la búsqueda web activada, cada pregunta que usted sigue, varias veces, en su idioma y para su mercado, como lo haría un cliente, y registra qué negocios nombran las respuestas y en qué orden. No se comprueban {notChecked}, así que es la visión de los asistentes indicados aquí, no una medición de toda la búsqueda con IA. Cuando una comprobación no se puede completar, no se registra nada, así que un fallo nunca parece una ausencia.",
+            "Una vez por semana (una vez al mes con Starter) RepGet hace a {assistants}, a través de su API y con la búsqueda web activada, cada pregunta que usted sigue, varias veces, en su idioma y para su mercado, como lo haría un cliente, y registra qué negocios nombran las respuestas y en qué orden. No se comprueban {notChecked}, así que es la visión de los asistentes indicados aquí, no una medición de toda la búsqueda con IA. Cuando una comprobación no se puede completar, no se registra nada, así que un fallo nunca parece una ausencia.",
         },
         {
           question: "¿Cuánto tarda?",
@@ -435,7 +435,7 @@ export const FEATURE_TRANSLATIONS: Record<Translated, FeatureTranslation> = {
         },
         {
           title: "Le suivi de votre visibilité dans l’IA",
-          body: "Ajoutez les questions que vos clients poseraient à un assistant, 20 avec Grow et 50 avec Scale (le plan Free prend un instantané de 5 par mois), ou laissez RepGet les rédiger dans votre langue à partir de votre plan de contenu. Chaque semaine, RepGet les pose à {assistants}, avec la recherche web activée, et vous montre dans combien de réponses votre entreprise est citée, et à quel endroit.",
+          body: "Ajoutez les questions que vos clients poseraient à un assistant, 20 avec Grow et 50 avec Scale (Starter prend un instantané de 10 par mois), ou laissez RepGet les rédiger dans votre langue à partir de votre plan de contenu. RepGet les pose à {assistants}, avec la recherche web activée, et vous montre dans combien de réponses votre entreprise est citée, et à quel endroit.",
         },
       ],
       compare: {
@@ -499,7 +499,7 @@ export const FEATURE_TRANSLATIONS: Record<Translated, FeatureTranslation> = {
         {
           question: "Comment fonctionne le suivi ?",
           answer:
-            "Une fois par semaine, RepGet pose à {assistants}, via l’API et avec la recherche web activée, chaque question que vous suivez, plusieurs fois, dans votre langue et pour votre marché, comme le ferait un client, et enregistre les entreprises citées dans les réponses et leur ordre. {notChecked} ne sont pas vérifiés : c’est le point de vue des assistants cités ici, pas une mesure de toute la recherche par IA. Quand une vérification ne peut pas aboutir, rien n’est enregistré : un échec ne passe jamais pour une absence.",
+            "Une fois par semaine (une fois par mois avec Starter), RepGet pose à {assistants}, via l’API et avec la recherche web activée, chaque question que vous suivez, plusieurs fois, dans votre langue et pour votre marché, comme le ferait un client, et enregistre les entreprises citées dans les réponses et leur ordre. {notChecked} ne sont pas vérifiés : c’est le point de vue des assistants cités ici, pas une mesure de toute la recherche par IA. Quand une vérification ne peut pas aboutir, rien n’est enregistré : un échec ne passe jamais pour une absence.",
         },
         {
           question: "Combien de temps cela prend-il ?",
@@ -680,7 +680,7 @@ export const FEATURE_TRANSLATIONS: Record<Translated, FeatureTranslation> = {
         },
         {
           title: "Monitoraggio della visibilità nell’AI",
-          body: "Aggiunga le domande che i suoi clienti farebbero a un assistente, 20 con Grow e 50 con Scale (il piano Free scatta un'istantanea di 5 al mese), o lasci che RepGet le scriva nella sua lingua a partire dal suo piano dei contenuti. Ogni settimana RepGet le pone a {assistants}, con la ricerca web attiva, e le mostra in quante risposte la sua attività viene nominata, e in quale punto.",
+          body: "Aggiunga le domande che i suoi clienti farebbero a un assistente, 20 con Grow e 50 con Scale (Starter scatta un'istantanea di 10 al mese), o lasci che RepGet le scriva nella sua lingua a partire dal suo piano dei contenuti. RepGet le pone a {assistants}, con la ricerca web attiva, e le mostra in quante risposte la sua attività viene nominata, e in quale punto.",
         },
       ],
       compare: {
@@ -744,7 +744,7 @@ export const FEATURE_TRANSLATIONS: Record<Translated, FeatureTranslation> = {
         {
           question: "Come funziona il monitoraggio?",
           answer:
-            "Una volta a settimana RepGet pone a {assistants}, tramite l’API e con la ricerca web attiva, ogni domanda che lei monitora, più volte, nella sua lingua e per il suo mercato, come farebbe un cliente, e registra quali attività vengono nominate nelle risposte e in che ordine. {notChecked} non vengono controllati: è il punto di vista degli assistenti indicati qui, non una misura di tutta la ricerca con l’IA. Quando un controllo non può essere completato non viene registrato nulla, così un errore non sembra mai un’assenza.",
+            "Una volta a settimana (una volta al mese con Starter) RepGet pone a {assistants}, tramite l’API e con la ricerca web attiva, ogni domanda che lei monitora, più volte, nella sua lingua e per il suo mercato, come farebbe un cliente, e registra quali attività vengono nominate nelle risposte e in che ordine. {notChecked} non vengono controllati: è il punto di vista degli assistenti indicati qui, non una misura di tutta la ricerca con l’IA. Quando un controllo non può essere completato non viene registrato nulla, così un errore non sembra mai un’assenza.",
         },
         {
           question: "Quanto tempo ci vuole?",
@@ -925,7 +925,7 @@ export const FEATURE_TRANSLATIONS: Record<Translated, FeatureTranslation> = {
         },
         {
           title: "Tracking der KI-Sichtbarkeit",
-          body: "Fügen Sie die Fragen hinzu, die Ihre Kunden einem Assistenten stellen würden, 20 bei Grow, 50 bei Scale (der Free-Plan macht eine Momentaufnahme mit 5 pro Monat), oder lassen Sie RepGet sie aus Ihrem Content-Plan in Ihrer Sprache schreiben. Jede Woche stellt RepGet sie {assistants} mit eingeschalteter Websuche und zeigt, in wie vielen Antworten und an welcher Stelle Ihr Unternehmen genannt wird.",
+          body: "Fügen Sie die Fragen hinzu, die Ihre Kunden einem Assistenten stellen würden, 20 bei Grow, 50 bei Scale (Starter macht eine Momentaufnahme mit 10 pro Monat), oder lassen Sie RepGet sie aus Ihrem Content-Plan in Ihrer Sprache schreiben. RepGet stellt sie {assistants} mit eingeschalteter Websuche und zeigt, in wie vielen Antworten und an welcher Stelle Ihr Unternehmen genannt wird.",
         },
       ],
       compare: {
@@ -989,7 +989,7 @@ export const FEATURE_TRANSLATIONS: Record<Translated, FeatureTranslation> = {
         {
           question: "Wie funktioniert das Tracking?",
           answer:
-            "Einmal pro Woche stellt RepGet {assistants} über die API mit eingeschalteter Websuche jede Frage, die Sie verfolgen, mehrmals, in Ihrer Sprache und für Ihren Markt, so wie es ein Kunde tun würde, und erfasst, welche Unternehmen die Antworten nennen und in welcher Reihenfolge. {notChecked} werden nicht geprüft: Es ist die Sicht der hier genannten Assistenten, keine Messung der gesamten KI-Suche. Kann eine Prüfung nicht abgeschlossen werden, wird nichts erfasst. So sieht ein Fehler nie wie ein Fehlen aus.",
+            "Einmal pro Woche (bei Starter einmal im Monat) stellt RepGet {assistants} über die API mit eingeschalteter Websuche jede Frage, die Sie verfolgen, mehrmals, in Ihrer Sprache und für Ihren Markt, so wie es ein Kunde tun würde, und erfasst, welche Unternehmen die Antworten nennen und in welcher Reihenfolge. {notChecked} werden nicht geprüft: Es ist die Sicht der hier genannten Assistenten, keine Messung der gesamten KI-Suche. Kann eine Prüfung nicht abgeschlossen werden, wird nichts erfasst. So sieht ein Fehler nie wie ein Fehlen aus.",
         },
         {
           question: "Wie lange dauert es?",
@@ -1169,7 +1169,7 @@ export const FEATURE_TRANSLATIONS: Record<Translated, FeatureTranslation> = {
         },
         {
           title: "Monitorizarea vizibilității în AI",
-          body: "Adăugați întrebările pe care clienții le-ar pune unui asistent, 20 pe Grow și 50 pe Scale (planul Free face un instantaneu cu 5 pe lună), sau lăsați RepGet să le scrie în limba dumneavoastră pornind de la planul de conținut. În fiecare săptămână, RepGet întreabă {assistants}, cu căutarea web activată, și vă arată în câte răspunsuri este numită afacerea dumneavoastră și pe ce loc.",
+          body: "Adăugați întrebările pe care clienții le-ar pune unui asistent, 20 pe Grow și 50 pe Scale (Starter face un instantaneu cu 10 pe lună), sau lăsați RepGet să le scrie în limba dumneavoastră pornind de la planul de conținut. RepGet întreabă {assistants}, cu căutarea web activată, și vă arată în câte răspunsuri este numită afacerea dumneavoastră și pe ce loc.",
         },
       ],
       compare: {
@@ -1233,7 +1233,7 @@ export const FEATURE_TRANSLATIONS: Record<Translated, FeatureTranslation> = {
         {
           question: "Cum funcționează monitorizarea?",
           answer:
-            "O dată pe săptămână, RepGet întreabă {assistants}, prin API și cu căutarea web activată, fiecare întrebare pe care o urmăriți, de mai multe ori, în limba dumneavoastră și pentru piața dumneavoastră, așa cum ar face un client, și înregistrează ce afaceri sunt numite în răspunsuri și în ce ordine. {notChecked} nu sunt verificate, deci aceasta este perspectiva asistenților numiți aici, nu o măsurătoare a întregii căutări AI. Când o verificare nu poate fi finalizată, nu se înregistrează nimic, astfel încât o verificare eșuată nu arată niciodată ca o absență.",
+            "O dată pe săptămână (o dată pe lună pe Starter), RepGet întreabă {assistants}, prin API și cu căutarea web activată, fiecare întrebare pe care o urmăriți, de mai multe ori, în limba dumneavoastră și pentru piața dumneavoastră, așa cum ar face un client, și înregistrează ce afaceri sunt numite în răspunsuri și în ce ordine. {notChecked} nu sunt verificate, deci aceasta este perspectiva asistenților numiți aici, nu o măsurătoare a întregii căutări AI. Când o verificare nu poate fi finalizată, nu se înregistrează nimic, astfel încât o verificare eșuată nu arată niciodată ca o absență.",
         },
         {
           question: "Cât durează?",

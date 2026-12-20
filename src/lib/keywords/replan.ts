@@ -3,7 +3,7 @@ import { and, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles, calendarItems, clusters, spendReservations, websites } from "@/lib/db/schema";
 import type { PlannedArticle } from "@/lib/keywords/calendar";
-import { nextStartDay, paceFor } from "@/lib/articles/pace";
+import { nextStartDay, paceFor, upcomingDays } from "@/lib/articles/pace";
 import { dailyCapFor } from "@/lib/publishing/daily-cap";
 import { dayIndex, DAYS_PER_MONTH } from "@/lib/keywords/cadence";
 import { researchSiteKey } from "@/lib/keywords/research-job";
@@ -125,13 +125,15 @@ export async function articlesToPlan(
  * How the planned topics are laid out (calendar.ts scheduleDates): the
  * website's pace, so the calendar shows the days its articles are written
  * (cadence.ts articlePace). Free's are a week apart, from the day after which
- * its last article allows another.
+ * its last article allows another; Starter's are on the very days its month
+ * is spread over.
  */
 export async function planSchedule(
   websiteId: string,
   now: Date = new Date(),
-): Promise<{ everyDays: number; notBefore: Date; firstDay: number; perDay: number | null; repeatKeywords?: boolean }> {
+): Promise<{ everyDays: number; notBefore: Date; firstDay: number; perDay: number | null; repeatKeywords?: boolean; onDays?: { days: Date[]; gapDays: number } }> {
   const pace = await paceFor(websiteId, now);
+  const days = pace ? await upcomingDays(websiteId, pace, now) : null;
   const allowance = await articleAllowanceRule(websiteId);
   const window = allowance.ok ? allowance.rule.window : null;
   return {
@@ -145,6 +147,7 @@ export async function planSchedule(
       terms: a keyword may come back with a different angle (calendar.ts).
     */
     ...(pace?.free && (await inFreeFlow(websiteId)) ? { repeatKeywords: true } : {}),
+    ...(days && pace?.spread ? { onDays: { days, gapDays: pace.spread.gapDays } } : {}),
   };
 }
 
