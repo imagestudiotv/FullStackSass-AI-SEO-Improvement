@@ -394,7 +394,7 @@ describe("homepage sections", () => {
     expect(card(html, "grow")).toMatch(/€89 .*€149 /);
     expect(card(html, "grow")).toContain(words(esc(planOfferCopy(locale).off)));
     expect(card(html, "scale")).toMatch(/€209 .*€349 /);
-    expect(html).toMatch(/<s>.*€149.*<\/s>/);
+    expect(html).toMatch(/<s[^>]*>.*€149.*<\/s>/);
   });
 
   it("with the launch price off, strikes nothing", () => {

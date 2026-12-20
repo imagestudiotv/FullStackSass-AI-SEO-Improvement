@@ -124,6 +124,7 @@ describe("one source for /pricing and the start funnel", () => {
     expect(grow.regular).toMatchObject({ monthly: "€149", yearly: "€124.17" });
     expect(grow.caption?.yearly).toBe("Billed €890/year · was €1,490/year");
     const html = pricing("en");
-    for (const figure of ["€74.17", "€124.17", "Billed €890/year · was €1,490/year"]) expect(html).toContain(figure);
+    // The regular price of a year is in its line under the price, not struck beside it.
+    for (const figure of ["€74.17", "Billed €890/year · was €1,490/year"]) expect(html).toContain(figure);
   });
 });
