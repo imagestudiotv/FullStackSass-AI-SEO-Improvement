@@ -21,7 +21,7 @@ export function ImpactSwitch({ enabled, changed }: { enabled: boolean; changed: 
       const result = await setImpactPublic(on).catch(() => null);
       if (!result) return void toast.error("The server did not finish this. Try again.");
       if (!result.ok) toast.error(result.error);
-      else toast.success(result.data.enabled ? "Public Impact reports are open to everybody" : "Impact reports are only for administrators again");
+      else toast.success(result.data.enabled ? "RepGet Impact is open to customers" : "RepGet Impact is only for administrators again");
       router.refresh();
     });
   return (
@@ -29,10 +29,10 @@ export function ImpactSwitch({ enabled, changed }: { enabled: boolean; changed: 
       <div className="flex flex-wrap items-start justify-between gap-4 px-4 py-4 sm:px-5">
         <div className="min-w-0 space-y-1">
           <h2 id={`${id}-heading`} className="font-medium">
-            Public Impact reports
+            RepGet Impact for customers
           </h2>
           <p className="text-sm text-muted-foreground">
-            Off: /impact/... and /network/impact do not exist for visitors and members (404); administrators can open them. On: everybody can open the projects whose owner made them public. Private projects stay a 404 in both cases.
+            Off: the menu item, the dashboard, /impact/... and /network/impact do not exist for visitors and members (404); administrators can open them. On: members get Impact in their dashboard, with projects in the paid plans, and everybody can open the reports whose owner made them public. Private reports stay closed in both cases.
           </p>
           <p className="text-xs text-muted-foreground">{changed}</p>
         </div>
