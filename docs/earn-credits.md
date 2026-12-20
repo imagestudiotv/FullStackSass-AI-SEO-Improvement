@@ -6,12 +6,14 @@ Client design 2026-11-02. A page of its own, `/earn-credits`, opened from **Earn
 
 | Part | Where it comes from |
 |---|---|
+| Points box (`#points`), while `network_points` is on | `lib/points`: see [points.md](points.md). Points are not credits and buy only time on Grow |
 | Referral artwork, code, link and Copy | `lib/referrals` (unchanged rules) |
 | Daily credits card and check-in | `lib/credits/daily.ts`, claimed by the customer: see docs/credits.md |
 | Share kit | `share-kit.tsx`, `lib/earn/share-templates.ts`, `lib/i18n/earn-share.ts` |
 | Four more ways to earn | `lib/earn` (reviewed by the team) |
 | Referral activity and list | `getReferralSummary` |
 | "Were you recommended by someone?" | `enterReferralCode`, shown only to a workspace that is not referred and never paid |
+| Watch an ad to earn credits | `lib/earn/rewarded-ads.ts`: see docs/rewarded-ads.md |
 | FAQ | `lib/i18n/earn.ts` |
 
 ## Share kit

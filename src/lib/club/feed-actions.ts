@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getSession } from "@/lib/auth-guard";
 import { db } from "@/lib/db";
+import { onContribution, onContributionChanged } from "@/lib/points/hooks";
 import { storedImagePath } from "@/lib/images/storage";
 import { isVideoStorageConfigured, signedPostVideo, videoFilePath } from "@/lib/video/storage";
 
@@ -38,9 +39,9 @@ type Fail<E extends string> = { ok: false; error: E | "signin" | "generic" };
 
 const uuidOrNull = (value: unknown) => (UUID.test(String(value ?? "")) ? String(value) : null);
 
-/** Photo and video addresses are ours, uploaded for one of the member's profiles (every photo and its thumbnail). */
-async function mediaIsTheirs(user: string, imageUrl: string | null, videoUrl: string | null, images: PostImage[] = []): Promise<boolean> {
-  const photos = [imageUrl, ...images.flatMap((image) => [image.url, image.thumbUrl])].filter((url): url is string => Boolean(url));
+/** Photo and video addresses are ours, uploaded for one of the member's profiles (every photo and its thumbnail, a video's cover). */
+async function mediaIsTheirs(user: string, imageUrl: string | null, videoUrl: string | null, images: PostImage[] = [], videoCoverUrl: string | null = null): Promise<boolean> {
+  const photos = [imageUrl, videoCoverUrl, ...images.flatMap((image) => [image.url, image.thumbUrl])].filter((url): url is string => Boolean(url));
   if (photos.length === 0 && !videoUrl) return true;
   const ids = (await ownedProfiles(user)).map((profile) => profile.id);
   for (const url of photos) {
@@ -86,6 +87,8 @@ export type ComposeInput = {
   images?: PostImage[] | null;
   videoUrl?: string | null;
   videoName?: string | null;
+  /** The video's chosen cover, uploaded like a photo (19 Dec 2026); null: the automatic still. */
+  videoCoverUrl?: string | null;
   pollOptions?: string[];
   /** How long a new poll is open, in hours (post-kinds.ts POLL_DURATIONS). */
   pollHours?: number | null;
@@ -124,8 +127,9 @@ export async function publishFeedPostAction(input: ComposeInput): Promise<{ ok: 
     if (images === null) return { ok: false, error: "media" };
     const imageUrl = input.mode === "normal" ? (images?.[0]?.url ?? input.imageUrl ?? null) : null;
     const videoUrl = input.mode === "normal" ? (input.videoUrl ?? null) : null;
-    if (!(await mediaIsTheirs(id, imageUrl, videoUrl, images ?? []))) return { ok: false, error: "media" };
-    result = await createPost({ userId: id, profileId: acting.id, body: String(input.body ?? ""), background, imageUrl, images, videoUrl, videoName: input.videoName ?? null });
+    const videoCoverUrl = videoUrl ? input.videoCoverUrl : null;
+    if (!(await mediaIsTheirs(id, imageUrl, videoUrl, images ?? [], videoCoverUrl ?? null))) return { ok: false, error: "media" };
+    result = await createPost({ userId: id, profileId: acting.id, body: String(input.body ?? ""), background, imageUrl, images, videoUrl, videoName: input.videoName ?? null, videoCoverUrl });
   }
   if (!result.ok) return result;
   try {
@@ -133,6 +137,7 @@ export async function publishFeedPostAction(input: ComposeInput): Promise<{ ok: 
   } catch (error) {
     console.error("[club] engagement after a post not recorded", error);
   }
+  await onContribution(id);
   revalidatePath("/network");
   return result;
 }
@@ -146,6 +151,7 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
     const pictures = await kindPicture(id, input);
     if (!pictures) return { ok: false, error: "media" };
     const saved = await updateKindPost({ userId: id, postId: String(postId), post: input.kind, images: pictures });
+    if (saved.ok) await onContributionChanged("post", String(postId));
     if (saved.ok) revalidatePath("/network", "layout");
     return saved;
   }
@@ -155,7 +161,8 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
   const imageUrl = input.mode === "normal" ? (images?.[0]?.url ?? input.imageUrl ?? null) : null;
   const videoUrl = input.mode === "normal" ? (input.videoUrl ?? null) : null;
   if (input.mode === "poll" && !pollDraftValid(String(input.body ?? ""), Array.isArray(input.pollOptions) ? input.pollOptions.map(String) : [])) return { ok: false, error: "options" };
-  if (!(await mediaIsTheirs(id, imageUrl, videoUrl, images ?? []))) return { ok: false, error: "media" };
+  const videoCoverUrl = videoUrl ? input.videoCoverUrl : null;
+  if (!(await mediaIsTheirs(id, imageUrl, videoUrl, images ?? [], videoCoverUrl ?? null))) return { ok: false, error: "media" };
   const result = await updatePost({
     userId: id,
     postId,
@@ -165,8 +172,10 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
     images,
     videoUrl,
     videoName: input.videoName ?? null,
+    videoCoverUrl,
     poll: input.mode === "poll" ? { options: Array.isArray(input.pollOptions) ? input.pollOptions.map(String) : [] } : null,
   });
+  if (result.ok) await onContributionChanged("post", String(postId));
   if (result.ok) revalidatePath("/network");
   return result;
 }

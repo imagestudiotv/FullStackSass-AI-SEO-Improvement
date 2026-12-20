@@ -1,4 +1,4 @@
-import { isDirectPurchaseTier } from "@/lib/plans/features";
+import { isDirectPurchaseTier, STARTER_TIER } from "@/lib/plans/features";
 
 import type { OfferPlan } from "./repget-offer";
 
@@ -12,7 +12,7 @@ import type { OfferPlan } from "./repget-offer";
  * about two days later, once per person ever (lib/email/lifecycle-triggers.ts
  * emailWinback). RepGet has no pause feature, so "pause" is not a case.
  *
- * WHAT. 20% off the FIRST payment of a restarted Launch, Grow or Scale plan,
+ * WHAT. 20% off the FIRST payment of a restarted Starter, Launch, Grow or Scale plan,
  * monthly or yearly, plus WINBACK_BONUS_CREDITS credits added once that
  * restarted plan's first payment goes through (lib/billing/winback.ts).
  *
@@ -25,8 +25,10 @@ import type { OfferPlan } from "./repget-offer";
  * credits still follow that restart, as the email promised
  * (lib/billing/winback.ts), and the offer is then used.
  *
- *  - Stripe: one percent coupon, WINBACK20, 20% off once, limited to the
- *    Launch, Grow and Scale products (scripts/stripe-setup.mjs makes it).
+ *  - Stripe: a percent coupon, WINBACK20, 20% off once, limited to the
+ *    Launch, Grow and Scale products, and WINBACK20_STARTER, the same for
+ *    Starter: Stripe cannot add a product to a coupon that exists
+ *    (scripts/stripe-setup.mjs makes both).
  *  - PayPal: the REPGET offer plans already made (scripts/paypal-setup.mjs),
  *    whose one intro cycle is priced per subscription - here at 80% of the
  *    price. No new PayPal plan is needed; a plan without them is card-only.
@@ -43,6 +45,13 @@ export const WINBACK_CODE = "WINBACK";
 
 /** The Stripe coupon: 20% off, duration once (scripts/stripe-setup.mjs). */
 export const WINBACK_COUPON = "WINBACK20";
+/** The same for Starter, whose product WINBACK20 does not cover. */
+export const WINBACK_STARTER_COUPON = "WINBACK20_STARTER";
+
+/** The Stripe coupon for this plan: the one made for its product. */
+export function winbackCouponFor(plan: Pick<OfferPlan, "tier">): string {
+  return plan.tier === STARTER_TIER ? WINBACK_STARTER_COUPON : WINBACK_COUPON;
+}
 
 export const WINBACK_PERCENT_OFF = 20;
 
@@ -50,7 +59,7 @@ export const WINBACK_PERCENT_OFF = 20;
 export const WINBACK_BONUS_CREDITS = 100;
 
 /** The plans it covers: the subscription tiers, never the bundle. */
-export const WINBACK_TIERS: readonly string[] = ["launch", "grow", "scale"];
+export const WINBACK_TIERS: readonly string[] = ["starter", "launch", "grow", "scale"];
 
 /** To a customer whose Checkout could not carry the coupon: Stripe refused it, so nothing was started. */
 export const WINBACK_UNAVAILABLE =

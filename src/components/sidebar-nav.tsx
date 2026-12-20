@@ -10,6 +10,7 @@ import type { Messages } from "@/lib/i18n/messages";
 import { selectWebsite } from "@/lib/websites/actions";
 import { cn } from "@/lib/utils";
 import { LockedToolDialog, type LockedTools } from "@/components/locked-tools";
+import { lockedToolHref, toolOfNavItem, type PlanLock } from "@/lib/plans/locked-tools";
 import { websiteSwitchDestination } from "@/lib/websites/switch-destination";
 import { sectionHref } from "@/lib/websites/sections";
 
@@ -99,10 +100,19 @@ export function SidebarNav({
   addons = [],
   hideAddons = false,
   hideCredits = false,
+  showImpact = false,
   setupProgress = null,
   plannedBadge = null,
+  planLock = null,
   t,
 }: {
+  /**
+   * A website in the Network without a plan (19 Dec 2026): its tools keep
+   * their place in the menu with a lock and lead to their locked views
+   * (lib/plans/locked-tools.ts). Only for that website; another one the
+   * address names keeps its own links.
+   */
+  planLock?: PlanLock | null;
   /**
    * The orange count beside "Planned Articles" (client design, 2026-12-04).
    * Counted on the server for the layout's selected website, so shown only
@@ -133,6 +143,8 @@ export function SidebarNav({
    * nothing to spend credits on.
    */
   hideCredits?: boolean;
+  /** Shows the Impact item: its switch is on, or this is an administrator (lib/impact/switch.ts). */
+  showImpact?: boolean;
   /** "2/7" beside the Set up item. Null when there is nothing to report. */
   setupProgress?: { done: number; total: number } | null;
   onNavigate?: () => void;
@@ -188,7 +200,15 @@ export function SidebarNav({
     });
   }, [fromPath, selectedWebsiteId]);
 
+  /** The locked view of an item's tool, when this website has no plan for it. */
+  function lockedHref(item: NavLink): string | null {
+    const tool = planLock && websiteId === planLock.websiteId ? toolOfNavItem(item) : null;
+    return tool ? lockedToolHref(tool, websiteId!) : null;
+  }
+
   function hrefOf(item: NavLink): string | null {
+    const lock = lockedHref(item);
+    if (lock) return lock;
     if (item.segment !== undefined) return websiteId ? sectionHref(websiteId, item.segment) : null;
     return item.href ?? null;
   }
@@ -203,7 +223,7 @@ export function SidebarNav({
     if (item.alsoActive?.(pathname)) return true;
     const href = hrefOf(item);
     if (!href) return false;
-    const path = href.split("#")[0];
+    const path = href.split(/[?#]/)[0];
     const exact = item.segment === "" || item.href === "/dashboard";
     return exact ? pathname === path : pathname === path || pathname.startsWith(`${path}/`);
   }
@@ -220,6 +240,7 @@ export function SidebarNav({
     /* No website yet, so every per-site link would 404. */
     if (item.segment !== undefined && !websiteId) return false;
     if (item.href === "/credits" && hideCredits) return false;
+    if (item.href === "/dashboard/impact" && !showImpact) return false;
     return true;
   }
 
@@ -288,6 +309,12 @@ export function SidebarNav({
       <Link key={item.title} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined} title={t[item.title]} className={linkClass(active, child)}>
         <Icon className={cn("shrink-0", child ? "size-3.5" : "size-4", active && "text-primary")} aria-hidden="true" />
         <span className={labelClass}>{t[item.title]}</span>
+        {lockedHref(item) ? (
+          <span data-plan-lock className="ml-auto shrink-0">
+            <Lock className="size-3.5 opacity-70" aria-hidden="true" />
+            <span className="sr-only">{planLock!.label}</span>
+          </span>
+        ) : null}
         {item.title === "plannedArticles" && plannedBadge && plannedBadge.count > 0 && plannedBadge.websiteId === websiteId ? (
           <span data-planned-count className="ml-auto min-w-[22px] shrink-0 rounded-full bg-orange-100 px-1.5 py-0.5 text-center text-[11px] font-bold text-primary tabular-nums dark:bg-primary/15">
             <span aria-hidden="true">{plannedBadge.count}</span>

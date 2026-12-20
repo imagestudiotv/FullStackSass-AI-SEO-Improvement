@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 
 import { listPlansForPrebuiltPage } from "@/lib/billing";
-import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
-import { getFreePlanCounter } from "@/lib/plans/free-plan-server";
 import { countContentCreated } from "@/lib/marketing/content-count";
+import { trustedBusinesses } from "@/lib/marketing/trusted-businesses";
 import { listPublishedTestimonials } from "@/lib/marketing/testimonials-db";
 import { HomePageSections } from "./home-page";
 import { OrganizationSchema } from "./organization-schema";
@@ -50,18 +49,16 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [plans, testimonials, contentCount, customerStories, imageStudio] = await Promise.all([
+  const [plans, testimonials, contentCount, customerStories, imageStudio, trusted] = await Promise.all([
     listPlansForPrebuiltPage(),
     listPublishedTestimonials(),
     countContentCreated(),
     customerStoriesSection("en"),
     // The Image Studio card's figures and note, as edited in Admin -> Success stories -> Image Studio.
     getImageStudioCard("en"),
+    // How many businesses the Network lists, and the logos picked in Admin -> Trusted logos.
+    trustedBusinesses(),
   ]);
-  // The Free card's launch counter; optional, so a failed read only leaves it out.
-  const freeCounter = await getFreePlanCounter().catch(() => null);
-  // What the card says Free includes. Turning the switch rebuilds this page at once (lib/admin/free-plan.ts setFreeFlowEnabled).
-  const freeFlow = await freeFlowEnabled();
   // English is unprefixed; the localised pages pass a prefixing builder.
   const href = (path: string) => path;
 
@@ -82,11 +79,10 @@ export default async function HomePage() {
         href={href}
         testimonials={testimonials}
         contentCount={contentCount}
+        trusted={trusted}
         plans={plans}
         customerStories={customerStories}
         imageStudio={imageStudio}
-        freeCounter={freeCounter}
-        freeFlow={freeFlow}
         offer={offer}
       />
     </>

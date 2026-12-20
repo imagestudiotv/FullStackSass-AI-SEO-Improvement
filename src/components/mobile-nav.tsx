@@ -7,6 +7,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { BrandLogo } from "@/components/brand-logo";
 import { WebsiteSwitcher, type SwitcherWebsite } from "@/components/dashboard/website-switcher";
 import type { LockedTools } from "@/components/locked-tools";
+import type { PlanLock } from "@/lib/plans/locked-tools";
 import { SidebarNav, type PlannedBadge, type SidebarAddon } from "@/components/sidebar-nav";
 import { useOpenMobileMenuRequest } from "@/components/mobile-menu-events";
 import { showsAppBottomNav } from "@/lib/app-bottom-nav";
@@ -28,8 +29,10 @@ export function MobileNav({
   addons = [],
   hideAddons = false,
   hideCredits = false,
+  showImpact = false,
   plannedBadge = null,
   locked = null,
+  planLock = null,
   websites = [],
   currentWebsite,
   switcherText,
@@ -63,10 +66,13 @@ export function MobileNav({
   hideAddons?: boolean;
   /** Forwarded to SidebarNav, like hideAddons. */
   hideCredits?: boolean;
+  showImpact?: boolean;
   /** Forwarded to SidebarNav: the phone menu shows the same count beside Planned Articles. */
   plannedBadge?: PlannedBadge | null;
   /** Forwarded to SidebarNav: website-project mode's locked tools on the phone too. */
   locked?: LockedTools | null;
+  /** Forwarded to SidebarNav: the tools of a website in the Network without a plan. */
+  planLock?: PlanLock | null;
   /** Forwarded to SidebarNav: the phone menu shows the same labels. */
   t: Messages["app"]["nav"];
   /** Forwarded to SidebarNav, so the phone menu shows the same progress. */
@@ -140,8 +146,10 @@ export function MobileNav({
           addons={addons}
           hideAddons={hideAddons}
           hideCredits={hideCredits}
+          showImpact={showImpact}
           plannedBadge={plannedBadge}
           locked={locked}
+          planLock={planLock}
           t={t}
         />
         {footer ? <div className="mt-4">{footer}</div> : null}

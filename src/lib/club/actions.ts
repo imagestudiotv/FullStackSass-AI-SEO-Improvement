@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 
 import { getSession } from "@/lib/auth-guard";
+import { onContribution, onContributionChanged, onPostVote, onSupport } from "@/lib/points/hooks";
 import { readSelectedWebsite, writeSelectedWebsite } from "@/lib/websites/selected";
 
 import { ACTING_COOKIE, ACTING_COOKIE_MAX_AGE, actingCookieValue } from "./acting-choice";
@@ -64,6 +65,7 @@ export async function upvoteProfileAction(profileId: string): Promise<{ ok: true
   if (!id) return { ok: false, error: "signin" };
   if (!UUID.test(String(profileId))) return { ok: false, error: "not_found" };
   const result = await toggleProfileUpvote(id, profileId);
+  if (result.ok) await onSupport({ userId: id, kind: "profile", objectId: profileId, targetProfileId: profileId, on: result.on });
   if (result.ok) refreshNetworkPages();
   return result;
 }
@@ -74,6 +76,7 @@ export async function followProfileAction(profileId: string, asProfileId?: strin
   if (!UUID.test(String(profileId))) return { ok: false, error: "not_found" };
   const acting = await actingProfile(id, asProfileId ?? null);
   const result = await toggleFollow(id, acting?.id ?? null, profileId);
+  if (result.ok) await onSupport({ userId: id, actingProfileId: acting?.id, kind: "follow", objectId: profileId, targetProfileId: profileId, on: result.on });
   if (result.ok) refreshNetworkPages();
   return result;
 }
@@ -84,6 +87,7 @@ export async function upvotePostAction(postId: string): Promise<{ ok: true; on: 
   if (!UUID.test(String(postId))) return { ok: false, error: "not_found" };
   const result = await togglePostUpvote(id, postId);
   if (result.ok) await engage("a post upvote", () => onPostUpvoteToggled({ voterUserId: id, postId, on: result.on, voterProfileId: result.voterProfileId, withdrawn: result.withdrawn }));
+  if (result.ok) await onPostVote({ userId: id, actingProfileId: result.voterProfileId, postId, on: result.on });
   return result.ok ? { ok: true, on: result.on, count: result.count } : { ok: false, error: "not_found" };
 }
 
@@ -94,6 +98,7 @@ export async function publishPostAction(input: { body: string; linkUrl?: string 
   if (!acting) return { ok: false, error: "no_profile" };
   const result = await createPost({ userId: id, profileId: acting.id, body: String(input.body ?? ""), linkUrl: input.linkUrl ?? null });
   if (result.ok) await engage("a post", () => onPostPublished({ profileId: acting.id, postId: result.id }));
+  if (result.ok) await onContribution(id);
   if (result.ok) revalidatePath("/network");
   return result;
 }
@@ -110,7 +115,9 @@ export async function deletePostAction(postId: string): Promise<{ ok: true } | F
   const id = await userId();
   if (!id) return { ok: false, error: "signin" };
   if (!UUID.test(String(postId))) return { ok: false, error: "not_found" };
-  return (await deletePost(id, postId)) ? { ok: true } : { ok: false, error: "not_found" };
+  const deleted = await deletePost(id, postId);
+  if (deleted) await onContributionChanged("post", postId);
+  return deleted ? { ok: true } : { ok: false, error: "not_found" };
 }
 
 export async function sendMessageAction(input: { toProfileId: string; body: string; asProfileId?: string | null }): Promise<{ ok: true; id: string; quota: Quota } | (Fail<SendError> & { quota?: Quota })> {

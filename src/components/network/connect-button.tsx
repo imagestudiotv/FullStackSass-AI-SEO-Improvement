@@ -14,7 +14,7 @@ import { ShellIcon } from "./shell-icon";
 
 /**
  * Connect (16 Dec 2026 design: an introduction's "Connect", the profile's
- * "Let's work together", Discovery's requests): ask, take the request back,
+ * "Let's work together", a request received): ask, take the request back,
  * accept or decline one received, or end the connection. The server decides
  * everything again (lib/club/business-connections.ts).
  */

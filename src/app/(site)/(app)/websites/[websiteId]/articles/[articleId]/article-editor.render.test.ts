@@ -209,6 +209,19 @@ describe("the article workspace", () => {
     expect(button(own, en.app.editor.updatePost)).toBeNull();
   });
 
+  it("links to the website only an article that is published there, and says so when the address is not known", () => {
+    const url = "https://example.com/wedding-films-italy";
+    const unavailable = "Link not available";
+    const live = render({ article: { ...ARTICLE, status: "published", publishedUrl: url }, facts: { ...FACTS, liveOnSite: true } });
+    expect(live).toContain(`href="${url}"`);
+    expect(live).not.toContain(unavailable);
+    // Kept on the website as a draft: its address opens nothing.
+    const draft = render({ article: { ...ARTICLE, status: "draft", publishedUrl: url } });
+    expect(draft).not.toContain(`href="${url}"`);
+    expect(draft).not.toContain(unavailable);
+    expect(render({ article: { ...ARTICLE, status: "published", publishedUrl: null } })).toContain(unavailable);
+  });
+
   it("links to Integrations when nothing is connected, beside the article, never in a dialog over it", () => {
     const html = render({ facts: { ...FACTS, destination: { kind: "none" } } });
     expect(html).toContain(en.app.editor.connectToPublish);

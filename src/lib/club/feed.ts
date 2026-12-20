@@ -14,6 +14,7 @@ import { canActAs, sameAccount } from "./ownership";
 import { deletePostFiles } from "./post-files";
 import { isPostKind, readOpportunity, type OpportunityView, type PostKind } from "./post-kinds";
 import { checkPostContent, REPORT_CONTEXT_MAX, REPORT_REASONS, type ContentError, type PostContentInput, type PostImage } from "./post-rules";
+import { rememberTeamGesture } from "./team-gesture-log";
 import { utcDay } from "./upvotes";
 import { voterFor, votesOf } from "./voting";
 
@@ -28,8 +29,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const live = and(isNull(clubPosts.removedAt), isNull(clubPosts.deletedAt));
 const upvoteCount = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id")`;
-/** The upvotes that order posts: those between profiles of one account are shown but have no weight (18 Dec 2026). */
-export const upvoteWeight = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id" and not u.same_account)`;
+/**
+ * The upvotes that order posts ("Recommended", Trending): those between profiles of one account (18 Dec 2026) and
+ * the team's automatic ones (19 Dec 2026: every post gets them, so they say nothing about it) are shown but have no weight.
+ */
+export const upvoteWeight = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id" and not u.same_account and not u.automatic)`;
 /** A post's photos in order (club_post_images, 0117), as JSON: [] for none or a post from before the list. */
 const imagesJson = sql<unknown>`(select coalesce(json_agg(json_build_object('url', i.url, 'thumbUrl', i.thumb_url, 'width', i.width, 'height', i.height, 'alt', i.alt) order by i.position), '[]'::json) from ${clubPostImages} i where i.post_id = "club_posts"."id")`;
 /** An opportunity's facts (club_opportunities, 0125), as JSON: null for any other post. */
@@ -48,6 +52,8 @@ export type FeedPost = {
   imageUrl?: string | null;
   videoUrl?: string | null;
   videoName?: string | null;
+  /** The cover its author chose (19 Dec 2026); null: the automatic still (post-video.ts). */
+  videoCoverUrl?: string | null;
   background?: string | null;
   editedAt?: Date | null;
   /** Its photos in order (12 Dec 2026); a post from before has only imageUrl. */
@@ -69,6 +75,7 @@ export const feedPostColumns = {
   imageUrl: clubPosts.imageUrl,
   videoUrl: clubPosts.videoUrl,
   videoName: clubPosts.videoName,
+  videoCoverUrl: clubPosts.videoCoverUrl,
   background: clubPosts.background,
   editedAt: clubPosts.editedAt,
   images: imagesJson,
@@ -92,6 +99,7 @@ type FeedPostRow = {
   imageUrl: string | null;
   videoUrl: string | null;
   videoName: string | null;
+  videoCoverUrl?: string | null;
   background: string | null;
   editedAt: Date | null;
   images?: unknown;
@@ -116,6 +124,7 @@ export function toFeedPost(row: FeedPostRow): FeedPost {
     imageUrl: row.imageUrl,
     videoUrl: row.videoUrl,
     videoName: row.videoName,
+    videoCoverUrl: row.videoCoverUrl ?? null,
     background: row.background,
     editedAt: row.editedAt,
     images: postImagesOf(row.images, row.imageUrl),
@@ -284,7 +293,7 @@ export async function createPost(
   if (problem) return { ok: false, error: problem };
   const checked = checkPostContent(input);
   if (!checked.ok) return checked;
-  const { body, background, imageUrl, videoUrl, videoName, images } = checked.content;
+  const { body, background, imageUrl, videoUrl, videoName, videoCoverUrl, images } = checked.content;
   const rawLink = String(input.linkUrl ?? "").trim();
   const linkUrl = rawLink ? profileWebsiteUrl(rawLink) : null;
   if (rawLink && !linkUrl) return { ok: false, error: "link" };
@@ -292,7 +301,7 @@ export async function createPost(
   if (await dailyLimitReached(input.profileId, now, executor)) return { ok: false, error: "rate" };
   const [row] = await executor
     .insert(clubPosts)
-    .values({ profileId: input.profileId, userId: input.userId, body, linkUrl, imageUrl, videoUrl, videoName, background, kind: input.kind ?? "post", createdAt: now })
+    .values({ profileId: input.profileId, userId: input.userId, body, linkUrl, imageUrl, videoUrl, videoName, videoCoverUrl, background, kind: input.kind ?? "post", createdAt: now })
     .returning({ id: clubPosts.id });
   if (input.images) await savePostImages(row.id, images, executor);
   return { ok: true, id: row.id };
@@ -310,7 +319,7 @@ export async function updatePost(
   input: { userId: string; postId: string; poll?: { options: string[] } | null; now?: Date } & PostContentInput,
   executor: Executor = db,
 ): Promise<{ ok: true } | { ok: false; error: EditError }> {
-  const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId, imageUrl: clubPosts.imageUrl, kind: clubPosts.kind }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), live)).limit(1);
+  const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId, imageUrl: clubPosts.imageUrl, videoUrl: clubPosts.videoUrl, videoCoverUrl: clubPosts.videoCoverUrl, kind: clubPosts.kind }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), live)).limit(1);
   if (!post || (post.kind !== "post" && post.kind !== "poll") || !(await canActAs(input.userId, post.profileId, executor))) return { ok: false, error: "not_found" };
   const now = input.now ?? new Date();
   const [poll] = await executor.select({ postId: clubPolls.postId }).from(clubPolls).where(eq(clubPolls.postId, post.id)).limit(1);
@@ -331,7 +340,9 @@ export async function updatePost(
   const checked = checkPostContent(input);
   if (!checked.ok) return checked;
   const { body, background, imageUrl, videoUrl, videoName, images } = checked.content;
-  await executor.update(clubPosts).set({ body, background, imageUrl, videoUrl, videoName, editedAt: now }).where(eq(clubPosts.id, post.id));
+  // An older screen does not know the cover: it stays while the video does.
+  const videoCoverUrl = input.videoCoverUrl === undefined && videoUrl === post.videoUrl ? post.videoCoverUrl : checked.content.videoCoverUrl;
+  await executor.update(clubPosts).set({ body, background, imageUrl, videoUrl, videoName, videoCoverUrl, editedAt: now }).where(eq(clubPosts.id, post.id));
   // The photo list follows the edit. An edit from an older screen (imageUrl only, no list) keeps the list while the
   // first photo is unchanged; a removed or replaced photo makes the list that one photo (or none).
   if (input.images) await savePostImages(post.id, images, executor);
@@ -410,6 +421,8 @@ export async function togglePostUpvote(
     .delete(clubPostUpvotes)
     .where(and(eq(clubPostUpvotes.postId, postId), votesOf(voter, clubPostUpvotes)))
     .returning({ userId: clubPostUpvotes.userId });
+  // A team profile's withdrawal stays: the automatic round (team-gestures.ts) does not upvote again.
+  if (removed.length > 0 && voter.profileId) await rememberTeamGesture(voter.profileId, { postId }, executor);
   if (removed.length === 0) {
     const inside = await sameAccount(voter, post.profileId, executor);
     await executor.insert(clubPostUpvotes).values({ postId, userId, voterProfileId: voter.profileId, sameAccount: inside }).onConflictDoNothing();

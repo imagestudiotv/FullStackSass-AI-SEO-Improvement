@@ -14,11 +14,12 @@ import { websites } from "@/lib/db/schema";
 import type { BrowserConversion } from "@/lib/google-analytics";
 import { getOnboardingState } from "@/lib/onboarding/steps";
 import { isPayPalAvailable } from "@/lib/paypal/actions";
-import { FREE_TIER } from "@/lib/plans/free-plan";
+import { FREE_PLAN_CLOSED, FREE_TIER } from "@/lib/plans/free-plan";
 import { claimReferral } from "@/lib/referrals/actions";
 import { requireOrg } from "@/lib/tenant";
 import { addWebsite } from "@/lib/websites/actions";
 import { InvalidUrlError, normalizeWebsiteUrl } from "@/lib/websites/url";
+import { websiteErrorText } from "@/lib/websites/website-error";
 
 import { checkoutPlans, type CheckoutPlan } from "./checkout-terms";
 
@@ -89,7 +90,8 @@ export async function prepareGrowthPlanBilling(rawDomain: string, rawTier: strin
   if (!session) return { ok: false, reason: "signed_out", error: "Create your account first." };
 
   const tier = typeof rawTier === "string" ? rawTier : "";
-  const free = tier === FREE_TIER;
+  // Closed for new customers (2026-12-19): Free is then no plan on sale, and an old page that still sends it is told so.
+  const free = tier === FREE_TIER && !FREE_PLAN_CLOSED;
   // The tier first, so a made-up one never creates a website.
   const rows = free ? [] : await listPlans();
   if (!free && !rows.some((row) => row.tier === tier && row.interval === "month" && row.priceCents > 0)) {
@@ -100,7 +102,7 @@ export async function prepareGrowthPlanBilling(rawDomain: string, rawTier: strin
   if (!domain) return { ok: false, reason: "website", error: "Enter a valid website address" };
 
   const { orgId, userId } = await requireOrg();
-  const website = await websiteFor(orgId, domain);
+  const website = await websiteFor(orgId, userId, domain);
   if (!website.ok) return { ok: false, reason: "website", error: website.error };
   const websiteId = website.id;
 
@@ -150,12 +152,12 @@ export async function prepareGrowthPlanBilling(rawDomain: string, rawTier: strin
  * addWebsite, the onboarding website step's action. Matched on the same
  * normalised domain addWebsite's duplicate check uses.
  */
-async function websiteFor(orgId: string, domain: string): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+async function websiteFor(orgId: string, userId: string, domain: string): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   let normalized;
   try {
     normalized = normalizeWebsiteUrl(domain);
   } catch (error) {
-    if (error instanceof InvalidUrlError) return { ok: false, error: error.message };
+    if (error instanceof InvalidUrlError) return { ok: false, error: await websiteErrorText(error, userId) };
     throw error;
   }
   const [existing] = await db

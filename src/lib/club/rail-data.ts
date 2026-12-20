@@ -5,6 +5,7 @@ import { and, asc, desc, eq, gt, lt, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { clubFollows, clubProfiles, clubProfileStats, clubProfileUpvotes, clubRpEvents } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
+import { pointsEnabled } from "@/lib/points/switch";
 import { siteUrl } from "@/lib/site-url";
 
 import { loadCompletion } from "./completion";
@@ -39,6 +40,8 @@ export type MemberRail = {
   ranking: { brand: RankedBrand; position: number | null; mine: boolean }[];
   invite: { link: string; validated: number; pending: number };
   pro: ProPanelState;
+  /** The points are switched on (Admin, network_points): the box, and "What Pro gives" behind the Pro buttons. */
+  points: boolean;
   /** The Pro offer's buy buttons (pay-prices.ts: hidden until the price ids exist). */
   proMethods: { month: PayMethods; year: PayMethods };
 };
@@ -124,7 +127,7 @@ export async function loadMemberRail(viewer: ClubViewer, now: Date = new Date())
   const acting = viewer.acting;
   if (!viewer.signedIn || !acting) return null;
   const id = acting.id;
-  const [verified, linkFollowed, totals, strength, stats, ranking, referrals, pro, membership] = await Promise.all([
+  const [verified, linkFollowed, totals, strength, stats, ranking, referrals, pro, membership, points] = await Promise.all([
     tolerant("verification", () => isProfileVerified(id), false),
     tolerant("link", () => linkFollowedFor(id, db, now), false),
     tolerant("visibility", () => visibilityTotals(id), { views: 0, clicks: 0, followers: 0 }),
@@ -134,6 +137,7 @@ export async function loadMemberRail(viewer: ClubViewer, now: Date = new Date())
     tolerant("referrals", () => referralCounts(id), { validated: 0, pending: 0 }),
     tolerant("pro", () => proState(id, db, now), NOT_PRO),
     tolerant("membership", () => currentMembership(id, "pro"), null),
+    tolerant("points", () => pointsEnabled(), false),
   ]);
   const methods = allPayMethods();
   return {
@@ -143,6 +147,7 @@ export async function loadMemberRail(viewer: ClubViewer, now: Date = new Date())
     ranking,
     invite: { link: `${siteUrl()}${invitePath(acting.handle)}`, ...referrals },
     pro: proPanelState(pro, membership, now),
+    points,
     proMethods: { month: methods.pro_month ?? NO_METHODS, year: methods.pro_year ?? NO_METHODS },
   };
 }

@@ -20,6 +20,11 @@ describe("isNotOwnWebsite", () => {
       "maps.google.com",
       "wa.me/40700000000",
       "WWW.Instagram.com.",
+      "vt.tiktok.com",
+      "linktr.ee/someone",
+      "bit.ly/abc123",
+      "t.me/someone",
+      "discord.gg/abc",
     ]) {
       expect(isNotOwnWebsite(address), address).toBe(true);
       expect(() => normalizeWebsiteUrl(address), address).toThrow("Enter your own website, not a social profile");

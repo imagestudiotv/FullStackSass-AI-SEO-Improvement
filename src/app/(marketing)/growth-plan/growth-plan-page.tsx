@@ -9,7 +9,7 @@ import { getMessages } from "@/lib/i18n/messages";
 import { OFFER_CODE, WINBACK_OFFER_CODE } from "@/lib/i18n/offer-code";
 import { PAYPAL_PENDING_COPY } from "@/lib/i18n/paypal-pending";
 import { TRIAL_DAYS } from "@/lib/plans/features";
-import { freePlanDisplay, type FreePlanCounter } from "@/lib/plans/free-plan";
+import { FREE_PLAN_CLOSED, freePlanDisplay } from "@/lib/plans/free-plan";
 import { domainParam } from "@/lib/tools/i18n/meta";
 import { isNotOwnWebsite } from "@/lib/websites/platform-domains";
 
@@ -39,25 +39,18 @@ export function growthPlanMetadata(locale: Locale): Metadata {
  * Since 2026-11-19 (Daniel, after explee.com) it goes on to the plans
  * themselves (`offers`, read by the page through load-offers.ts), and since
  * 2026-11-20 it ends in the page: the account (skipped by someone signed in,
- * `account`) and billing, where Free starts or the existing Stripe / PayPal
- * checkout opens. The plan, the period and ?step=billing in the address are
+ * `account`) and billing, where the existing Stripe / PayPal checkout opens. The plan, the period and ?step=billing in the address are
  * the flow's own return from Google or the sign-in page (flowReturnPath).
  */
 export function GrowthPlanPageContent({
   locale,
   searchParams,
   offers = [],
-  freeCounter = null,
-  freeFlow = false,
   account = null,
 }: {
   locale: Locale;
   searchParams: Record<string, string | string[] | undefined>;
   offers?: GrowthPlanOffer[];
-  /** The Free plan's launch counter (getFreePlanCounter); null when it could not be read. */
-  freeCounter?: FreePlanCounter | null;
-  /** The Free 3-article flow is on (freeFlowEnabled): Free is three articles in all. */
-  freeFlow?: boolean;
   /** Who is signed in (page.tsx reads the session), or null. */
   account?: SignedInAccount | null;
 }) {
@@ -67,7 +60,7 @@ export function GrowthPlanPageContent({
 
   const signUp = localePath(locale, "/sign-up");
   const onboarding = localePath(locale, "/onboarding/website");
-  const freeCard = freePlanDisplay(locale, freeCounter, freeFlow);
+  const freeCard = freePlanDisplay(locale);
   const free = freeOption(freeCard);
   const messages = getMessages(locale).app;
   const one = (key: string) => {
@@ -105,11 +98,12 @@ export function GrowthPlanPageContent({
 
 /**
  * The Free plan's card for the plans step, in the reader's language (the
- * same display data as /pricing's Free card). Left out once the launch cap
- * is reached: the paid plans' free trial is the offer then.
+ * same display data as /pricing's Free card). Left out while Free is closed
+ * for new customers (Daniel, 2026-12-20): the paid plans' free trial is the
+ * offer then.
  */
 function freeOption(display: ReturnType<typeof freePlanDisplay>): FreePlanOption | null {
-  if (display.counter?.full) return null;
+  if (FREE_PLAN_CLOSED) return null;
   return {
     tier: display.tier,
     name: display.name,

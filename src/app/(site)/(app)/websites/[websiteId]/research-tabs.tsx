@@ -33,6 +33,8 @@ import { paginate } from "@/lib/pagination";
 import { runOutcome } from "@/lib/keywords/research-state";
 import { knownDifficulty } from "@/lib/keywords/score";
 import { intentLabel } from "@/lib/keywords/labels";
+import { StarterNotice, starterUpgradeHref } from "@/components/starter-plan/starter-notice";
+import { STARTER_COPY } from "@/lib/i18n/starter-plan";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -99,6 +101,8 @@ type ResearchTabsProps = {
   tCalendar: Messages["app"]["calendar"];
   /** The reader's language, forwarded to the calendar for month and weekday names. */
   locale?: Locale;
+  /** On Starter: no calendar view and no topics; the page sends no topic names either. */
+  starter?: boolean;
   /**
    * The Planned Articles page of 12 Dec 2026 (content/planned-articles.tsx),
    * while the "Free 3-article flow" switch is on; the tabs below otherwise.
@@ -156,6 +160,7 @@ export function ResearchTabs({
   tCommon,
   tStatus,
   locale,
+  starter = false,
   v3 = null,
 }: ResearchTabsProps) {
   const router = useRouter();
@@ -466,6 +471,8 @@ export function ResearchTabs({
               {t.addKeywordsHelp}
             </p>
 
+            {starter ? <StarterNotice locale={locale ?? "en"} reason="clustering" websiteId={websiteId} className="mb-4" /> : null}
+
             <div ref={keywordTable} className="scroll-mt-20">
             {/*
               Only once there is more than a page to look through - and kept
@@ -510,7 +517,7 @@ export function ResearchTabs({
                   <TableHead className="hidden w-32 sm:table-cell">
                     {t.competition}
                   </TableHead>
-                  <TableHead className="hidden md:table-cell">{t.topic}</TableHead>
+                  {starter ? null : <TableHead className="hidden md:table-cell">{t.topic}</TableHead>}
                   <TableHead className="w-10" />
                 </TableRow>
               </TableHeader>
@@ -559,9 +566,11 @@ export function ResearchTabs({
                     <TableCell className="hidden text-muted-foreground sm:table-cell">
                       {difficultyLabel(keyword.difficulty, t)}
                     </TableCell>
-                    <TableCell className="hidden text-muted-foreground md:table-cell">
-                      {keyword.clusterName ?? "-"}
-                    </TableCell>
+                    {starter ? null : (
+                      <TableCell className="hidden text-muted-foreground md:table-cell">
+                        {keyword.clusterName ?? "-"}
+                      </TableCell>
+                    )}
                     <TableCell>
                       <Button
                         variant="ghost"
@@ -643,7 +652,8 @@ export function ResearchTabs({
         tCalendar={tCalendar}
         tCommon={tCommon}
         research={v3.research}
-        initialView={initialTab === "calendar" ? "calendar" : "list"}
+        initialView={initialTab === "calendar" && !starter ? "calendar" : "list"}
+        calendarLocked={starter ? { label: STARTER_COPY[locale ?? "en"].calendarTab, href: starterUpgradeHref(websiteId) } : null}
         focus={initialTab === "calendar" ? null : initialTab}
         planEmpty={planEmptyCard}
         articlesSection={{ title: t.articles, help: t.articlesHelp, count: articles.length, waiting, body: articlesBody }}

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { getSession } from "@/lib/auth-guard";
+import { onContribution, onContributionChanged } from "@/lib/points/hooks";
 
 import { setChallenge } from "./challenges";
 import { addComment, deleteComment, reportComment, toggleCommentUpvote, type CommentError } from "./comments";
@@ -10,7 +11,6 @@ import { onPostPublished } from "./engage-hooks";
 import { markNotificationsRead } from "./notifications";
 import { actingProfile, ownedProfiles } from "./ownership";
 import { createPollPost, votePoll, type PollError, type PollView, type VoteError } from "./polls";
-import { claimMilestone, type ClaimError } from "./rewards";
 import { toggleSave } from "./saves";
 import { checkBadgeNow, verifyProfileDomain, VERIFY_METHODS, type BadgeCheckError, type VerifyError, type VerifyMethod } from "./verification";
 
@@ -41,6 +41,7 @@ export async function addCommentAction(input: { postId: string; body: string; pa
   const acting = await actingProfile(id, wanted);
   if (!acting || (input.asProfileId && acting.id !== wanted)) return { ok: false, error: "no_profile" };
   const result = await addComment({ userId: id, profileId: acting.id, postId: input.postId, parentId: uuidOrNull(input.parentId), body: String(input.body ?? "") });
+  if (result.ok) await onContribution(id);
   if (result.ok) revalidatePath("/network");
   return result;
 }
@@ -49,7 +50,9 @@ export async function deleteCommentAction(commentId: string): Promise<{ ok: true
   const id = await userId();
   if (!id) return { ok: false, error: "signin" };
   if (!UUID.test(String(commentId))) return { ok: false, error: "not_found" };
-  return (await deleteComment(id, commentId)) ? { ok: true } : { ok: false, error: "not_found" };
+  const deleted = await deleteComment(id, commentId);
+  if (deleted) await onContributionChanged("comment", commentId);
+  return deleted ? { ok: true } : { ok: false, error: "not_found" };
 }
 
 export async function reportCommentAction(commentId: string): Promise<{ ok: true; state: "reported" | "already" } | Fail<"not_found">> {
@@ -97,6 +100,7 @@ export async function publishPollAction(input: { question: string; options: stri
     } catch (error) {
       console.error("[club] poll reward not recorded", error);
     }
+    await onContribution(id);
     revalidatePath("/network");
   }
   return result;
@@ -109,16 +113,6 @@ export async function markNotificationsReadAction(notificationId?: string | null
   const marked = await markNotificationsRead(owned.map((profile) => profile.id), uuidOrNull(notificationId));
   revalidatePath("/network/notifications");
   return { ok: true, marked };
-}
-
-export async function claimRewardAction(milestone: string, profileId?: string | null): Promise<{ ok: true } | Fail<ClaimError>> {
-  const id = await userId();
-  if (!id) return { ok: false, error: "signin" };
-  const acting = await actingProfile(id, uuidOrNull(profileId));
-  if (!acting) return { ok: false, error: "no_profile" };
-  const result = await claimMilestone({ userId: id, profileId: acting.id, milestone: String(milestone ?? "") });
-  if (result.ok) revalidatePath("/network/reputation");
-  return result.ok ? { ok: true } : result;
 }
 
 export async function challengeAction(challengeId: string, complete: boolean, profileId?: string | null): Promise<{ ok: true; status: "joined" | "complete" } | Fail<"no_profile" | "unknown" | "not_joined">> {

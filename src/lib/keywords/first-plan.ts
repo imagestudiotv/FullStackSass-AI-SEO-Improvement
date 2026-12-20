@@ -104,6 +104,7 @@ export function plannable(now: Date) {
 export const firstPlanSinceSql: SQL = sql`greatest(
   websites.created_at,
   (select fps.started_at from free_plan_accounts fps where fps.website_id = websites.id),
+  (select max(gps.starts_at) from plan_grants gps where gps.website_id = websites.id and gps.stopped_at is null),
   (select max(greatest(sps.created_at, sps.current_period_start)) from subscriptions sps
     where sps.website_id = websites.id and sps.status in ('active', 'trialing', 'past_due'))
 )`;

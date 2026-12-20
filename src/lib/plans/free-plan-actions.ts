@@ -9,7 +9,7 @@ import { user } from "@/lib/db/auth-tables";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { LOCALES, localePath } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
-import { freePlanCopy } from "@/lib/i18n/free-plan";
+import { FREE_CLOSED_COPY, freePlanCopy } from "@/lib/i18n/free-plan";
 import { planFirstIfDue } from "@/lib/keywords/first-plan";
 import { freePlanValues } from "@/lib/plans/free-plan";
 import { recordFreePlanEvent, startFreePlan, type StartFreePlanRefusal } from "@/lib/plans/free-plan-server";
@@ -78,6 +78,7 @@ export async function startFreePlanAction(websiteId: string): Promise<StartFreeP
     other_website: t.app.oneWebsite,
     domain_taken: t.app.domainTaken,
     full: format(t.card.fullNote, freePlanValues(locale)),
+    closed: format(FREE_CLOSED_COPY[locale], freePlanValues(locale)),
   }[result.reason];
   return { ok: false, reason: result.reason, error };
 }

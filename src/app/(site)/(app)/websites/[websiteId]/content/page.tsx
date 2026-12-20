@@ -2,6 +2,8 @@ import { FreePlanNotice } from "@/components/free-plan/free-plan-notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { freePublishHold } from "@/lib/plans/free-publish-hold";
 import { requireWebsitePage } from "@/lib/tenant";
+import { StarterNotice } from "@/components/starter-plan/starter-notice";
+import { isStarterWebsite } from "@/lib/usage";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { listArticles } from "@/lib/articles/actions";
 import { articleTitleText } from "@/lib/i18n/article-delivery";
@@ -95,7 +97,7 @@ export default async function WebsiteContentPage({
   // judged on this website alone and, if its owner's plan has lapsed, is
   // sent to the dashboard to be told so - never into the owner's checkout.
   await requireWebsitePlan(ctx);
-  const [keywords, calendar, articles, allowance, queue, hold, v3] = await Promise.all([
+  const [keywords, calendar, articles, allowance, queue, hold, flowPage] = await Promise.all([
     listKeywords(site.id),
     listCalendar(site.id),
     listArticles(site.id),
@@ -107,6 +109,10 @@ export default async function WebsiteContentPage({
     plannedArticlesV3(site.id),
   ]);
   const research = researchMode(site.id);
+  // Starter (lib/plans/starter.ts LOCKED_ON_STARTER): the plan as a list with its dates, without the calendar, and search terms without their topics.
+  const starter = await isStarterWebsite(site.id);
+  // The list is the 12 Dec page's, so Starter has that page whatever the switch.
+  const v3 = flowPage ?? (starter ? { free: null, plan: null } : null);
 
   return (
     <>
@@ -115,6 +121,7 @@ export default async function WebsiteContentPage({
       {v3 ? null : <PageHeader title={t.app.nav.plannedArticles} />}
       {v3 ? null : <ResearchStatus mode={research} locale={locale} />}
       {!v3 && hold.held ? <FreePlanNotice locale={locale} reason="publishFirst" websiteId={site.id} source="content:publish-first" className="mb-4" /> : null}
+      {starter ? <StarterNotice locale={locale} reason="calendar" websiteId={site.id} className="mb-4" /> : null}
       <ResearchTabs
         // A new ?tab / ?filter (a link from the dashboard while already here) opens on it.
         key={`${initialTab ?? ""}:${initialFilter ?? ""}`}
@@ -123,7 +130,8 @@ export default async function WebsiteContentPage({
         pc={PUBLISHING_CENTER[locale]}
         initialTab={initialTab}
         initialFilter={initialFilter}
-        keywords={keywords}
+        keywords={starter ? keywords.map((keyword) => ({ ...keyword, clusterName: null })) : keywords}
+        starter={starter}
         // In the Free 3-article flow the days are the flow's: the next article tomorrow, then one a day.
         calendar={v3?.plan ? flowCalendar(calendar, articles, v3.plan) : calendar}
         articles={articles.map((article) => ({ ...article, title: articleTitleText(article.title, locale) }))}

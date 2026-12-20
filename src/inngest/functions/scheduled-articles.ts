@@ -15,10 +15,12 @@ import {
   pendingFirstArticle,
   websitesAwaitingFirstArticle,
 } from "@/lib/publishing/policy";
-import { deletedArticleSql, nextStartDay, RETRY_FAILED_FOR_DAYS, startsLeft } from "@/lib/articles/pace";
+import { deletedArticleSql, nextStartDay, RETRY_FAILED_FOR_DAYS, startsLeft, upcomingDays } from "@/lib/articles/pace";
 import { deliveredSql, lastDeliveryRefusedSql, liveOnSiteSql, ownerPublishedSql, releasableSql } from "@/lib/articles/review";
 import { FREE_PLAN_PAUSED, FREE_PLAN_PAUSED_TODAY, PAUSED_RETRY_FOR_DAYS } from "@/lib/plans/free-plan";
+import { STARTER_TIER } from "@/lib/plans/features";
 import { onFreePlan } from "@/lib/plans/free-plan-server";
+import { grantActiveSql } from "@/lib/plans/grants";
 import { freePublishHold } from "@/lib/plans/free-publish-hold";
 import { flowFinishedSql, freeFlowEnabled, inFreeFlow } from "@/lib/plans/free-flow-server";
 import { emailFreePublishHold } from "@/lib/email/lifecycle-triggers";
@@ -44,6 +46,12 @@ import { UNLIMITED } from "@/lib/usage-shared";
  * Daily rather than hourly. The calendar schedules by date, not time, so
  * running more often would find the same items and do nothing.
  */
+
+/** The website was bought on Starter at some time, whose topics are laid out 3 or 4 days apart (cadence.ts spreadDue). */
+const hadStarterSql = raw`exists (
+  select 1 from billing_checkouts hc join plans hp on hp.id = hc.plan_id
+  where hc.website_id = websites.id and hc.status = 'completed' and hp.tier = ${STARTER_TIER} and hp.catalog_version >= 2
+)`;
 
 /** How many websites one run will look at. */
 const WEBSITE_BATCH = 200;
@@ -293,8 +301,8 @@ export const scheduledArticles = inngest.createFunction(
           // (Written out, not ${websites.id}: drizzle drops the table's name in a one-table select.)
           // One written and deleted since is still its first: the ledger keeps it.
           hasArticle: raw<boolean>`(exists (select 1 from articles wa where wa.website_id = websites.id and wa.body_html is not null) or ${deletedArticleSql(raw`websites.id`)})`,
-          // Was on Free (its row stays when it starts paying): topics laid out a week apart may be left to bring forward.
-          wasFree: raw<boolean>`exists (select 1 from free_plan_accounts fw where fw.website_id = websites.id)`,
+          // Was on Free (its row stays when it starts paying) or on Starter: topics laid out days apart may be left to bring forward.
+          wasSlower: raw<boolean>`(exists (select 1 from free_plan_accounts fw where fw.website_id = websites.id) or ${hadStarterSql})`,
           // A topic due now: a Free website is also looked at for its spacing alone.
           due: raw<boolean>`exists (
             select 1 from calendar_items di
@@ -321,6 +329,8 @@ export const scheduledArticles = inngest.createFunction(
               )`,
               raw`exists (select 1 from ${agencyWorkspaces} aw where aw.organization_id = ${websites.organizationId})`,
               onFree,
+              // A free Grow period (lib/plans/grants.ts).
+              grantActiveSql(websites.id),
             ),
             flowOn ? raw`not (${onFree} and ${flowFinishedSql(websites.id)})` : undefined,
             /**
@@ -339,6 +349,8 @@ export const scheduledArticles = inngest.createFunction(
                   or ${onFreePlan(websites.id)}
                   -- Was on Free and pays now: its week-apart topics are brought forward (bringTopicsToDailyPace).
                   or exists (select 1 from free_plan_accounts fx where fx.website_id = ${websites.id})
+                  -- On Starter, or was and is on a faster plan now: its topics are days apart too.
+                  or ${hadStarterSql}
                 )
             )`,
           ),
@@ -421,18 +433,20 @@ export const scheduledArticles = inngest.createFunction(
           day its pace allows.
         */
         if (room.pace && room.pace.days > 1) {
+          const days = await upcomingDays(site.websiteId, room.pace, now);
           const spaced = await spaceTopics(site.websiteId, room.pace.days, await nextStartDay(site.websiteId, room.pace, now), now, {
             startNow: !site.hasArticle && room.left > 0,
+            ...(days && room.pace.spread ? { onDays: { days, gapDays: room.pace.spread.gapDays } } : {}),
           });
           if (spaced.moved > 0) {
             logger.info({ step: `queue-${site.websiteId}`, websiteId: site.websiteId, topicsMoved: spaced.moved }, "Planned topics spaced to the plan's pace");
           }
         } else {
-          // From Free to a paid plan or its free trial: Free's week-apart topics come forward to one a day.
-          if (site.wasFree && room.pace) {
+          // From Free or Starter to a faster plan: the topics laid out days apart come forward to one a day.
+          if (site.wasSlower && room.pace) {
             const closer = await bringTopicsToDailyPace(site.websiteId, now);
             if (closer.moved > 0) {
-              logger.info({ step: `queue-${site.websiteId}`, websiteId: site.websiteId, topicsMoved: closer.moved }, "Free's planned topics brought forward to the paid plan's daily pace");
+              logger.info({ step: `queue-${site.websiteId}`, websiteId: site.websiteId, topicsMoved: closer.moved }, "Planned topics of a slower plan brought forward to the daily pace");
             }
           }
           const missed = await moveMissedTopicsForward(site.websiteId, now);

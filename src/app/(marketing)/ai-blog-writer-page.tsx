@@ -23,7 +23,6 @@ import { formatPrice, type PlanRow } from "@/lib/billing-shared";
 import { planDisplayPrice } from "@/lib/billing/display-prices";
 import { aiBlogWriterCopy, type AiBlogWriterCopy } from "@/lib/i18n/ai-blog-writer";
 import { localePath, type Locale } from "@/lib/i18n/config";
-import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { format } from "@/lib/i18n/format";
 import {
   AI_BLOG_WRITER_SAMPLE,
@@ -34,10 +33,12 @@ import {
   type SampleBlock,
 } from "@/lib/marketing/ai-blog-writer-sample";
 import { CASE_STUDY_PATH } from "@/lib/marketing/case-study-image-studio";
-import { freeArticles, isRetiredFromSale } from "@/lib/plans/free-plan";
+import { TRIAL_DAYS } from "@/lib/plans/features";
+import { isRetiredFromSale } from "@/lib/plans/free-plan";
 import { SUPPORTED_LANGUAGES } from "@/lib/websites/languages";
 
 import { SectionHeading } from "./home-sections";
+import { ON_SALE_TIERS } from "./pricing/prices";
 
 /**
  * /ai-blog-writer, the AI Blog Writer product page (client ticket,
@@ -61,9 +62,6 @@ import { SectionHeading } from "./home-sections";
 const CTA = "h-12 rounded-full px-7 text-base";
 const CARD = "rounded-2xl border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]";
 
-/** The paid plans /pricing sells, in its order (pricing-view.tsx TIERS). */
-const PAID_TIERS = ["grow", "scale"] as const;
-
 /** RepGet's article languages (lib/websites/languages.ts) as language codes, for their names in the reader's language. */
 const LANGUAGE_CODES: Record<string, string> = {
   English: "en",
@@ -81,7 +79,7 @@ export type TeaserPlan = { id: string; name: string; price: string; launch: bool
 
 /** The paid plans on sale, priced as /pricing prices them (lib/billing/display-prices.ts). */
 export function teaserPlans(plans: PlanRow[], offer: boolean): TeaserPlan[] {
-  return PAID_TIERS.flatMap((tier) => {
+  return ON_SALE_TIERS.flatMap((tier) => {
     const plan = plans.find((row) => row.interval === "month" && row.tier === tier && !isRetiredFromSale(row.tier));
     if (!plan) return [];
     const shown = planDisplayPrice(plan, offer);
@@ -101,20 +99,18 @@ export function languageList(locale: Locale): string {
 }
 
 /** The questions with their holes filled: the languages, and the articles each plan includes. */
-export function faqItems(t: AiBlogWriterCopy, locale: Locale, paid: TeaserPlan[], freeFlow = false): { question: string; answer: string }[] {
+export function faqItems(t: AiBlogWriterCopy, locale: Locale, paid: TeaserPlan[]): { question: string; answer: string }[] {
   const number = (n: number) => n.toLocaleString(locale === "en" ? "en-IE" : locale);
   const list = new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(
     paid.map((plan) => format(t.faq.paidItem, { n: number(plan.articles), name: plan.name })),
   );
   const values = {
     languages: languageList(locale),
-    free: number(freeArticles(freeFlow)),
     paid: paid.length > 0 ? format(t.faq.paid, { list }) : "",
   };
-  // The one answer that names Free's articles: three in all while the Free 3-article flow is on, not so many a month.
   return t.faq.items.map((item) => ({
     question: item.question,
-    answer: format(freeFlow && item.answer.includes("{free}") ? DEC16_FREE_FLOW[locale].writerAnswer : item.answer, values),
+    answer: format(item.answer, values),
   }));
 }
 
@@ -133,18 +129,15 @@ export function AiBlogWriterPageContent({
   locale = "en",
   plans,
   offer,
-  freeFlow = false,
 }: {
   locale?: Locale;
   plans: PlanRow[];
   offer: boolean;
-  /** The Free 3-article flow is on (freeFlowEnabled): Free is three articles in all. */
-  freeFlow?: boolean;
 }) {
   const t = aiBlogWriterCopy(locale);
   const href = (path: string) => localePath(locale, path);
   const paid = teaserPlans(plans, offer);
-  const faq = faqItems(t, locale, paid, freeFlow);
+  const faq = faqItems(t, locale, paid);
   const faqSchema = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -172,7 +165,7 @@ export function AiBlogWriterPageContent({
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-pretty text-muted-foreground sm:text-lg">{t.hero.intro}</p>
           <CtaPair primary={t.hero.primaryCta} secondary={t.hero.secondaryCta} secondaryHref={href("/tools/blog-writer")} />
-          <p className="mt-4 text-sm text-muted-foreground">{t.hero.note}</p>
+          <p className="mt-4 text-sm text-muted-foreground">{format(t.hero.note, { days: TRIAL_DAYS })}</p>
         </div>
       </section>
 
@@ -356,15 +349,6 @@ export function AiBlogWriterPageContent({
         <div className="mx-auto max-w-5xl">
           <SectionHeading eyebrow={t.pricing.eyebrow} title={t.pricing.title} sub={t.pricing.sub} center />
           <ul className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
-            <li className={`${CARD} flex flex-col border-success/30 p-6`} data-plan="free">
-              <h3 className="font-semibold">Free</h3>
-              <p className="mt-3">
-                <strong className="text-3xl font-semibold tracking-tight">{formatPrice(0, "eur")}</strong>{" "}
-                <span className="text-sm text-muted-foreground">{t.pricing.perMonth}</span>
-              </p>
-              <p className="mt-3 text-sm">{format(freeFlow ? DEC16_FREE_FLOW[locale].writerArticles : t.pricing.articles, { n: freeArticles(freeFlow) })}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{t.pricing.freeNote}</p>
-            </li>
             {paid.map((plan) => (
               <li key={plan.id} className={`${CARD} flex flex-col p-6`} data-plan={plan.name}>
                 <h3 className="flex items-center gap-2 font-semibold">

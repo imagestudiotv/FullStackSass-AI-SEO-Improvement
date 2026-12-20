@@ -452,7 +452,7 @@
 .rgn .member-layout .network-left{order:1;display:flex}
 .rgn .member-layout .network-right{order:2}
 .rgn .network-right-extras{display:flex}
-.rgn .network-right{padding-bottom:80px}
+.rgn .network-right{padding-bottom:0}
 .rgn .profile-grid>.rightcol{display:flex}
 }
 @media(max-width:365px){.rgn .registration-panel{grid-template-columns:minmax(0,1fr) 98px}

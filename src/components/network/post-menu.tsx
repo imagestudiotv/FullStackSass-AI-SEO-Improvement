@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { announcePoints } from "@/components/points/announce";
 import { deletePostAction } from "@/lib/club/actions";
 import { toggleSaveAction } from "@/lib/club/engage-actions";
 import { hidePostAction, reportPostReasonAction } from "@/lib/club/feed-actions";
@@ -14,6 +15,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { DEC18_NETWORK_COPY } from "@/lib/i18n/dec18-network";
 import { format } from "@/lib/i18n/format";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
+import { countPostShare } from "@/lib/impact/share-beacon";
 
 import { ComposeModal, type ComposeAuthor } from "./compose-modal";
 import { Icon, type IconName } from "./icon";
@@ -140,6 +142,7 @@ export function PostMenu({
         <Popup anchor={button} onClose={close} label={copy.menu.options}>
           {item("link", copy.menu.copyLink, () => {
             close();
+            countPostShare(postId);
             void copyWithToast(shareUrl, copy.menu.linkCopied, copy.share.shareLink);
           })}
           {item("bookmark", isSaved ? copy.menu.removeSaved : copy.menu.savePost, () => {
@@ -211,6 +214,7 @@ export function PostMenu({
                   }
                   setModal(null);
                   markGone(postId);
+                  announcePoints();
                   toast.success(copy.menu.deleted);
                   // design confirm-delete-post: from the post's own page, back to the feed (15 Dec 2026: push + refresh
                   // left the member on /post/<id>, now "Post not found"). Replace without a refresh, so Back does not

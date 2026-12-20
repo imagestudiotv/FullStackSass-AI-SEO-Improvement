@@ -81,7 +81,7 @@ export type FirstArticleStatus = {
   deleted?: number;
 };
 
-const FREE_BLOCKED: Record<Exclude<AutoFreeBlocker, "off" | "has_subscription" | "sign_up_unfinished">, string> = {
+const FREE_BLOCKED: Record<Exclude<AutoFreeBlocker, "off" | "has_subscription" | "sign_up_unfinished" | "closed">, string> = {
   platform_domain: "its address is a platform's own (shopify.com, facebook.com, a hosted <name>.myshopify.com...), which RepGet never starts on Free by itself.",
   other_website: "its workspace already has Free on another website (Free covers one website per workspace).",
   domain_taken: "this domain is already on another workspace's Free account.",
@@ -159,6 +159,10 @@ async function statusOf(websiteId: string, deleted: number, now: Date): Promise<
     */
     if (blocker === "sign_up_unfinished") {
       return said("email_unconfirmed", "The owner has not confirmed the email address or chosen a plan yet. Free starts by itself within ten minutes of either; until then nothing is written.", false, { action: "start_free" });
+    }
+    // The usual case since Free closed: a new website waits for its customer to choose a plan, with its free trial.
+    if (blocker === "closed") {
+      return said("no_plan", "No plan was started. The Free plan is closed for new customers, so nothing is written until the customer starts a plan (with its free trial), or the team gives it a free Grow period.", false, { action: "customer" });
     }
     if (blocker !== "off" && blocker !== "has_subscription") {
       return said("free_blocked", `No plan, and Free cannot start for it by itself: ${FREE_BLOCKED[blocker]} Nothing is written until a plan is started for this website.`, false, { action: blocker === "agency" ? "by_hand" : "customer" });

@@ -13,7 +13,7 @@ import { formatDate, formatNumber } from "@/lib/i18n/format";
 import { ArticleCostBox } from "../../_ui/article-cost";
 import { AdminPage, AdminPageHeader, AdminSection } from "../../_ui/page";
 import { AdminStatus } from "../../_ui/status";
-import { ArticleStatus } from "../article-status";
+import { ArticleStatus, PublishedStatus } from "../article-status";
 import { MarkPublishedButton, UndoMarkPublishedButton } from "../mark-published";
 import { AdminArticleEditor } from "./admin-article-editor";
 import { FormatCheckSection } from "./format-check";
@@ -66,7 +66,7 @@ export default async function AdminArticlePage({
         }
         meta={
           <>
-            <ArticleStatus status={article.status} />
+            {article.status === "published" ? <PublishedStatus liveUrl={article.liveUrl} /> : <ArticleStatus status={article.status} />}
             {article.underReview ? (
               <AdminStatus tone="info" icon={ClipboardCheck} label="In Partner Network review" />
             ) : null}
@@ -128,6 +128,16 @@ export default async function AdminArticlePage({
                   <a href={mark.url} target="_blank" rel="noopener noreferrer" className={metaLink}>
                     {mark.url}
                   </a>
+                </Fact>
+              ) : article.status === "published" ? (
+                <Fact label="Published at" hint={article.liveUrl ? undefined : "The website did not give RepGet the address of this article, so there is no link to it."}>
+                  {article.liveUrl ? (
+                    <a href={article.liveUrl} target="_blank" rel="noopener noreferrer" className={metaLink}>
+                      {article.liveUrl}
+                    </a>
+                  ) : (
+                    <span className="text-muted-foreground">Link not available</span>
+                  )}
                 </Fact>
               ) : null}
               <Fact label="Target keyword">

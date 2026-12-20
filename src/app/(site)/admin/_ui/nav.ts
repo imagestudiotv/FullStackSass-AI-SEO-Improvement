@@ -1,9 +1,11 @@
 import {
   Activity,
   Award,
+  BadgeCheck,
   Banknote,
   Building2,
   ChartLine,
+  ChartNoAxesCombined,
   Clapperboard,
   Coins,
   FileText,
@@ -30,6 +32,7 @@ import {
   Share2,
   Sparkles,
   ShieldAlert,
+  TicketCheck,
   TicketPercent,
   UserCheck,
   Wrench,
@@ -132,6 +135,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         description: "Ideas and problems sent by customers and visitors",
       },
       {
+        // 19 Dec 2026 ticket: chosen businesses get Grow free for a period (docs/points.md).
+        href: "/admin/free-grow",
+        label: "Free Grow",
+        icon: TicketCheck,
+        keywords: ["points", "gift", "grant", "give", "period", "weeks", "network", "free"],
+        description: "Give a business Grow for free, the points, and their monthly limit",
+      },
+      {
         href: "/admin/free-plan",
         label: "Free plan launch",
         icon: Rocket,
@@ -214,6 +225,13 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         description: "The public Network: profiles, the nofollow switch, reported posts and messages",
       },
       {
+        href: "/admin/impact",
+        label: "Impact",
+        icon: ChartNoAxesCombined,
+        keywords: ["repget impact", "reports", "campaigns", "projects", "hashtag", "youtube", "hora"],
+        description: "Every Impact project, its public report and the switch",
+      },
+      {
         href: "/admin/blog",
         label: "Blog",
         icon: Newspaper,
@@ -233,6 +251,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: Award,
         keywords: ["customer stories", "case studies", "brands", "homepage", "discover", "image studio"],
         description: "The customer stories after Image Studio's, on the homepage, /success-stories and /discover",
+      },
+      {
+        // Client, 2026-12-19: "section already trusted ... insert banners from the network".
+        href: "/admin/trusted-logos",
+        label: "Trusted logos",
+        icon: BadgeCheck,
+        keywords: ["homepage", "logos", "already trusted", "network", "businesses", "brands", "banners"],
+        description: "The Network businesses shown under the homepage's hero",
       },
       {
         href: "/admin/banner",

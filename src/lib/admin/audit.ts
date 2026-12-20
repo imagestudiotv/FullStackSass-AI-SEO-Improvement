@@ -85,12 +85,12 @@ export type AdminAction =
   | "club.promotion_cancelled"
   | "club.promo_credits_granted"
   | "club.editorial_award_granted"
-  // "Business of the week" (Admin -> Growth Club, 16 Dec 2026).
+  // "Business of the week" (until 19 Dec 2026; past entries keep their names).
   | "club.weekly_business_chosen"
   | "club.weekly_business_cleared"
   // "Top posts": the posts shown first on the Community Feed (lib/admin/growth-club-top-posts.ts).
   | "club.top_posts_changed"
-  // Business Discovery: members' collections (lib/admin/growth-club-collections.ts).
+  // Members' collections on Business Discovery (until 19 Dec 2026; past entries keep their names).
   | "club.collection_removed"
   | "club.collection_restored"
   // Network wave 2 (engagement): comment moderation.
@@ -154,6 +154,8 @@ export type AdminAction =
   | "first_plan.gave_up_alert"
   /* The bar under the public site's menu (lib/admin/site-banner.ts). */
   | "site.banner_saved"
+  /* The logos under the homepage's hero (lib/admin/trusted-logos.ts). */
+  | "site.trusted_logos_saved"
   /* The free tools' switches and daily AI caps (lib/admin/free-tools.ts). */
   | "free_tool.switched"
   | "free_tool.cap_changed"
@@ -197,7 +199,18 @@ export type AdminAction =
   | "blog.own_article_restored"
   /* "Mark as published" in Admin -> Articles, and its undo (lib/admin/mark-published.ts; 17 Dec 2026). */
   | "article.marked_published"
-  | "article.marked_unpublished";
+  | "article.marked_unpublished"
+  /* RepGet Impact: an administrator's work in a project (lib/impact/manage.ts, lib/impact/admin.ts; 20 Dec 2026). */
+  | "impact.project_changed"
+  | "impact.project_deleted"
+  | "impact.project_removed"
+  | "impact.project_restored"
+  | "impact.project_featured"
+  | "impact.project_sample"
+  /* Admin -> Free Grow: a period given or stopped, and the month's limit for points (lib/admin/free-grow.ts; 19 Dec 2026). */
+  | "free_grow.given"
+  | "free_grow.stopped"
+  | "free_grow.limit_changed";
 
 export type AuditEntry = {
   actorEmail: string;

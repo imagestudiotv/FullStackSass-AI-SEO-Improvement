@@ -42,7 +42,9 @@ export type NotificationKind =
   | "weekly_award"
   // The redesign (16 Dec 2026): a business asks to connect, or accepts.
   | "connection_request"
-  | "connection_accepted";
+  | "connection_accepted"
+  // A free Grow period ends in two days (19 Dec 2026, lib/points/reminders.ts).
+  | "grow_ending";
 
 export async function notify(
   input: {

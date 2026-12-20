@@ -1,4 +1,5 @@
 import { MarketingShell } from "@/components/marketing-shell";
+import { impactInMenus } from "@/lib/impact/menu";
 import { readLiveBanner } from "@/lib/promo-banner/read";
 
 import { ROOT_METADATA, RootDocument } from "../root-document";
@@ -16,9 +17,10 @@ import { ROOT_METADATA, RootDocument } from "../root-document";
 export const metadata = ROOT_METADATA;
 
 export default async function MarketingLayout({ children }: LayoutProps<"/">) {
+  const [banner, impact] = await Promise.all([readLiveBanner(), impactInMenus()]);
   return (
     <RootDocument lang="en">
-      <MarketingShell banner={await readLiveBanner()}>{children}</MarketingShell>
+      <MarketingShell banner={banner} impact={impact}>{children}</MarketingShell>
     </RootDocument>
   );
 }

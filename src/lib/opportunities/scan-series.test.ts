@@ -287,6 +287,15 @@ describe("the weeks after", () => {
     expect(await emailsDue()).toEqual([]);
   });
 
+  it("writes nothing more about an address that is not a website", async () => {
+    const { site } = await scanned();
+    await daysPass(8);
+    expect(await emailsDue()).toHaveLength(1);
+    await test.db.update(schema.websites).set({ domain: "vm.tiktok.com" }).where(eq(schema.websites.id, site.websiteId));
+    expect(await emailsDue()).toEqual([]);
+    expect(await runDaily()).toMatchObject({ emailsDue: 0, emailed: 0 });
+  });
+
   it("does not email a problem the owner repaired meanwhile: it is marked fixed, and the next one goes the day after", async () => {
     const { site } = await scanned();
     await daysPass(7);

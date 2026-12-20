@@ -28,7 +28,7 @@ import { AdminEmpty } from "../_ui/states";
 import { AdminTableCard } from "../_ui/table";
 import { AdminToolbar } from "../_ui/toolbar";
 import { Pagination, pageHref } from "../pagination";
-import { ARTICLE_STATUS_OPTIONS, ArticleStatus } from "./article-status";
+import { ARTICLE_STATUS_OPTIONS, ArticleStatus, PublishedStatus } from "./article-status";
 import { MarkPublishedButton, UndoMarkPublishedButton } from "./mark-published";
 import { WriteAnywayButton } from "./write-anyway";
 
@@ -196,7 +196,7 @@ export default async function AdminArticlesPage({
                 <TableHead>Article</TableHead>
                 <TableHead className="hidden lg:table-cell">Customer</TableHead>
                 <TableHead className="hidden md:table-cell">Website</TableHead>
-                <TableHead className="w-32">Status</TableHead>
+                <TableHead className="w-40">Status</TableHead>
                 <TableHead data-numeric className="hidden w-24 lg:table-cell">
                   Words
                 </TableHead>
@@ -249,7 +249,7 @@ export default async function AdminArticlesPage({
                       <ExpandableText text={row.domain} threshold={28} className="max-w-56" />
                     </TableCell>
                     <TableCell>
-                      <ArticleStatus status={row.status} />
+                      {row.status === "published" ? <PublishedStatus liveUrl={row.liveUrl} /> : <ArticleStatus status={row.status} />}
                       {row.failedBecause ? <p className="mt-1 max-w-48 text-xs text-muted-foreground">{row.failedBecause}</p> : null}
                       {row.freeLimited ? <WriteAnywayButton websiteId={row.websiteId} articleId={row.id} /> : null}
                       {row.forcedByAdmin ? <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">Forced by admin</p> : null}

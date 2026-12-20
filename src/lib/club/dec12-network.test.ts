@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { findLinks, linkHref, POST_TEXT_LINK_REL, textPieces } from "./linkify";
 import { linkFollowed, profileLinkRel } from "./links";
 import { isListedProfile, PLATFORM_HOST_PATTERN } from "./listing";
-import { checkPostContent, cleanPostImages, editedImagesAllowed, fitWithin, galleryLayout, NETWORK_POST_MAX_IMAGES, postTopics, previewCut, singleRatio } from "./post-rules";
+import { checkPostContent, cleanPostImages, editedImagesAllowed, fitWithin, frameAround, galleryLayout, NETWORK_POST_MAX_IMAGES, postTopics, previewCut, singleRatio } from "./post-rules";
 import { clampCrop, CROP_ASPECT, cleanCrop, cropZoom, defaultCrop, MAX_ZOOM, moveCrop, reframeSource, shownBand, zoomCrop } from "./profile-crop";
 import { LIVE_MEMBERSHIP_STATUSES, membershipLive, PRO_PAID_STATUSES } from "./pro-rules";
 import { cleanProfileLinks, onWebsite, pageNameFromUrl, parseOtherLinks, shortLinkPath, socialKeyFor, SOCIAL_PLATFORMS, splitPastedUrls } from "./socials";
@@ -115,6 +115,10 @@ describe("post photos", () => {
     expect(fitWithin(4000, 3000, 2048)).toEqual({ width: 2048, height: 1536 });
     expect(fitWithin(800, 600, 2048)).toEqual({ width: 800, height: 600 });
     expect(fitWithin(0, 600, 2048)).toEqual({ width: 0, height: 0 });
+    // A video's own cover: whole, on a frame of the video's shape.
+    expect(frameAround(1600, 900, 16 / 9, 2048)).toEqual({ width: 1600, height: 900, x: 0, y: 0, w: 1600, h: 900 });
+    expect(frameAround(900, 900, 16 / 9, 2048)).toEqual({ width: 1600, height: 900, x: 350, y: 0, w: 900, h: 900 });
+    expect(frameAround(4000, 1000, 1, 2000)).toEqual({ width: 2000, height: 2000, x: 0, y: 750, w: 2000, h: 500 });
   });
 });
 

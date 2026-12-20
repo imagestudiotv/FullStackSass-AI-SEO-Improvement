@@ -50,6 +50,19 @@ export function fitWithin(width: number, height: number, edge: number): { width:
 }
 
 /**
+ * A picture inside a frame of another shape (width / height), nothing cut off: the frame's size and where the picture
+ * goes. A video's own cover (19 Dec 2026) gets the video's shape, so the player does not change size when it starts.
+ */
+export function frameAround(width: number, height: number, shape: number, edge: number): { width: number; height: number; x: number; y: number; w: number; h: number } {
+  const full = { width: Math.max(width, height * shape), height: Math.max(height, width / shape) };
+  const frame = fitWithin(Math.round(full.width), Math.round(full.height), edge);
+  const scale = frame.width / full.width;
+  const w = Math.min(frame.width, Math.round(width * scale));
+  const h = Math.min(frame.height, Math.round(height * scale));
+  return { ...frame, x: Math.round((frame.width - w) / 2), y: Math.round((frame.height - h) / 2), w, h };
+}
+
+/**
  * The photos of a post, cleaned: addresses kept as given (the caller checks
  * they are ours), at most `max` (NETWORK_POST_MAX_IMAGES), sizes positive
  * whole numbers or null, alt text one line of up to 300 characters.
@@ -191,9 +204,11 @@ export type PostContentInput = {
   images?: PostImage[] | null;
   videoUrl?: string | null;
   videoName?: string | null;
+  /** The cover chosen for the video (19 Dec 2026); null: the automatic still. */
+  videoCoverUrl?: string | null;
 };
 
-export type PostContent = { body: string; background: BackgroundKey | null; imageUrl: string | null; videoUrl: string | null; videoName: string | null; images: PostImage[] };
+export type PostContent = { body: string; background: BackgroundKey | null; imageUrl: string | null; videoUrl: string | null; videoName: string | null; videoCoverUrl: string | null; images: PostImage[] };
 
 export type ContentError = "empty" | "too_long" | "background" | "media";
 
@@ -225,7 +240,8 @@ export function checkPostContent(input: PostContentInput): { ok: true; content: 
   if (!body && !imageUrl && !videoUrl) return { ok: false, error: "empty" };
   if (body.length > POST_TEXT_MAX) return { ok: false, error: "too_long" };
   const videoName = videoUrl ? String(input.videoName ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, VIDEO_NAME_MAX) || null : null;
-  return { ok: true, content: { body, background, imageUrl, videoUrl, videoName, images } };
+  const videoCoverUrl = videoUrl ? String(input.videoCoverUrl ?? "").trim() || null : null;
+  return { ok: true, content: { body, background, imageUrl, videoUrl, videoName, videoCoverUrl, images } };
 }
 
 /** The poll editor's check (design pollDraftValid): a question, 2-6 filled, distinct (any case) options of up to 100 characters. */
@@ -282,6 +298,17 @@ export function postTopics(text: string): string[] {
     out.push(topic);
   }
   return out;
+}
+
+/**
+ * The topic chips under a post's text: the hashtags behind "See more", and only while they are hidden. A hashtag
+ * the text shows is a link in it already and is never repeated below (15 and 19 Dec 2026). `cut`: where the text
+ * shown ends (previewCut), null when it shows whole.
+ */
+export function hiddenTopics(text: string, cut: number | null): string[] {
+  if (cut === null) return [];
+  const shown = new Set(postTopics(text.slice(0, cut)).map((topic) => topic.toLocaleLowerCase()));
+  return postTopics(text).filter((topic) => !shown.has(topic.toLocaleLowerCase()));
 }
 
 function prefix(locale: Locale): string {

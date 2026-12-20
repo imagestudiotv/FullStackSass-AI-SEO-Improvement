@@ -15,7 +15,9 @@ import { createTestDb, type TestDb } from "@/test/db";
  * the files in it.
  */
 
-const state = vi.hoisted(() => ({ db: null as unknown, files: new Set<string>() }));
+const state = vi.hoisted(() => ({ db: null as unknown, session: null as unknown, files: new Set<string>() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/auth-guard", () => ({ getSession: async () => state.session }));
 vi.mock("@/lib/db", () => ({
   db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }),
   isDatabaseConfigured: () => true,
@@ -38,7 +40,8 @@ vi.mock("@supabase/supabase-js", () => ({
 
 import { signedPostVideo } from "@/lib/video/storage";
 
-import { createPost, deletePost } from "./feed";
+import { createPost, deletePost, getPost, updatePost } from "./feed";
+import { publishFeedPostAction, updateFeedPostAction } from "./feed-actions";
 import { videoFolder } from "./post-files";
 import { encodePostImage } from "./post-images";
 import { photoSizes } from "./post-rules";
@@ -92,6 +95,43 @@ async function publish(who: Member, content: Partial<Parameters<typeof createPos
   if (!post.ok) throw new Error(post.error);
   return post.id;
 }
+
+describe("a video's chosen cover (19 Dec 2026)", () => {
+  it("is kept with the video, changed, taken back, and goes with the post", async () => {
+    const me = await member_();
+    const [cover, next] = [photo(me), photo(me)];
+    const clip = { videoUrl: video(me), videoName: "tour.mp4" };
+    const id = await publish(me, { ...clip, videoCoverUrl: cover.url });
+    const shown = async () => (await getPost(id))?.videoCoverUrl ?? null;
+    expect(await shown()).toBe(cover.url);
+    const edit = (change: object) => updatePost({ userId: me.userId, postId: id, body: "Hello", ...clip, ...change });
+    // A screen from before the cover existed does not say anything about it.
+    expect(await edit({})).toEqual({ ok: true });
+    expect(await shown()).toBe(cover.url);
+    await edit({ videoCoverUrl: null });
+    expect(await shown()).toBeNull();
+    await edit({ videoCoverUrl: next.url });
+    expect(await shown()).toBe(next.url);
+    await deletePost(me.userId, id);
+    const left = [...state.files].filter((file) => !file.includes("-thumb"));
+    expect(left.every((file) => cover.url.includes(file.replace(/-[vw]1080.webp$/, "")))).toBe(true);
+    expect(left).toHaveLength(2);
+  });
+
+  it("must be a picture uploaded for one of the member's own profiles", async () => {
+    const [me, other] = [await member_(), await member_()];
+    state.session = { user: { id: me.userId } };
+    const clip = { mode: "normal" as const, body: "Hello", videoUrl: video(me), videoName: "tour.mp4", asProfileId: me.profileId };
+    const theirs = photo(other).url;
+    for (const videoCoverUrl of [theirs, "https://elsewhere.test/cover.webp"]) expect(await publishFeedPostAction({ ...clip, videoCoverUrl })).toEqual({ ok: false, error: "media" });
+    const mine = photo(me).url;
+    const post = await publishFeedPostAction({ ...clip, videoCoverUrl: mine });
+    if (!post.ok) throw new Error(post.error);
+    expect((await getPost(post.id))?.videoCoverUrl).toBe(mine);
+    expect(await updateFeedPostAction(post.id, { ...clip, videoCoverUrl: theirs })).toEqual({ ok: false, error: "media" });
+    expect((await getPost(post.id))?.videoCoverUrl).toBe(mine);
+  });
+});
 
 describe("a deleted post's files", () => {
   it("go with it: every photo in its three sizes, the video and its still", async () => {

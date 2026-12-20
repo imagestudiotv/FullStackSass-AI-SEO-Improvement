@@ -17,7 +17,6 @@ import { dec16AuditCopy, type AuditReportExtraCopy } from "@/lib/i18n/dec16-audi
 import { fixSteps } from "@/lib/i18n/dec16-audit-steps";
 import { format, formatDate, formatNumber, intlTag, plural, pluralForm } from "@/lib/i18n/format";
 import { getMessages } from "@/lib/i18n/messages";
-import { FREE_PLAN } from "@/lib/plans/free-plan";
 
 import { signUpWithWebsite } from "../../_home/start-field";
 
@@ -88,8 +87,8 @@ export type ViewUnlock = {
   body: string;
   /** Whether this reader can still start the free trial. */
   canTry: boolean;
-  /** What a free account gives: for visitors only, a free account already has it. */
-  account: { points: string[]; href: string } | null;
+  /** A visitor without an account: the button starts the trial at sign-up, instead of opening the plans. */
+  visitor: boolean;
   trial: { points: string[]; href: string };
 };
 
@@ -359,7 +358,7 @@ export function buildReportView({
       : {
           body: plural(viewer.kind === "anonymous" ? x.dialog.anonBody : canTry ? x.dialog.freeBody : x.dialog.usedBody, lockedTotal, { domain: report.domain }),
           canTry,
-          account: viewer.kind === "anonymous" ? { points: x.dialog.accountPoints.map((point) => format(point, { freePages: FREE_PLAN.auditPages })), href } : null,
+          visitor: viewer.kind === "anonymous",
           trial: {
             points: x.dialog.trialPoints
               .slice(0, canTry ? 3 : 2)

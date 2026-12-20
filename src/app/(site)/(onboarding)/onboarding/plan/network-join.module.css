@@ -1,0 +1,355 @@
+/* The Network's plan step at sign-up: Free or Business Pro (19 Dec 2026). Light and dark. */
+
+.page {
+  --card: #fff;
+  --ink: #17191b;
+  --muted: #62666c;
+  --line: #e4e3e1;
+  --accent: #c44b00;
+  --soft: #fff5ee;
+  --green: #14805a;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 14px 24px 40px;
+  color: var(--ink);
+}
+:global(.dark) .page {
+  --card: #202125;
+  --ink: #f4f4f3;
+  --muted: #b1b1b8;
+  --line: #3a3b41;
+  --accent: #f58a4f;
+  --soft: #2b2320;
+  --green: #70d6aa;
+}
+.page button {
+  font: inherit;
+  cursor: pointer;
+}
+.page button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.page :where(button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 30px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.progress a,
+.progress span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: inherit;
+  text-decoration: none;
+}
+.progress b {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: var(--green);
+  font-size: 12px;
+}
+.progress b svg {
+  width: 14px;
+  height: 14px;
+}
+.progress i {
+  width: 48px;
+  height: 1px;
+  background: var(--line);
+}
+.progress span {
+  color: var(--ink);
+}
+.progress span b {
+  background: var(--accent);
+  color: #fff;
+}
+:global(.dark) .progress span b {
+  color: #1d1512;
+}
+
+.heading {
+  margin-bottom: 30px;
+  text-align: center;
+}
+.heading h1 {
+  margin: 0;
+  font-size: clamp(26px, 4.4vw, 36px);
+  font-weight: 720;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.heading p {
+  max-width: 56ch;
+  margin: 10px auto 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  align-items: start;
+  gap: 18px;
+}
+.card {
+  position: relative;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+}
+.card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.card h2 svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+.pro {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: linear-gradient(180deg, var(--soft), var(--card) 46%);
+}
+/* The owl sits on the card's edge. */
+.mascot {
+  position: absolute;
+  top: -50px;
+  right: 18px;
+  width: 78px;
+  height: auto;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.desc {
+  margin: 6px 0 0;
+  padding-right: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pro .desc {
+  padding-right: 64px;
+}
+
+.period {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 16px;
+  padding: 3px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.period button {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.period button[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #0000001f;
+}
+.period button span {
+  margin-left: 3px;
+  color: var(--green);
+  font-size: 12px;
+}
+
+.price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 18px 0 0;
+}
+.price strong {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+.price small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.term {
+  margin: 7px 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.free,
+.buy,
+.paypal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  font-size: 15px !important;
+  font-weight: 650 !important;
+}
+.free svg,
+.buy svg,
+.paypal svg {
+  width: 17px;
+  height: 17px;
+}
+.free {
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--card);
+}
+.buy {
+  border: 0;
+  background: #c44b00;
+  color: #fff;
+}
+.buy:hover:not(:disabled) {
+  background: #a94000;
+}
+.paypal {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.soon {
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 55%, var(--line));
+  border-radius: 11px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.soon b {
+  color: var(--accent);
+  font-size: 14px;
+}
+.soon span {
+  color: var(--muted);
+}
+
+.features {
+  display: grid;
+  gap: 9px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.features svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+  color: var(--green);
+}
+
+.grow {
+  margin: 26px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: center;
+  text-wrap: pretty;
+}
+.grow a {
+  color: var(--accent);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 26px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  color: inherit;
+  text-decoration: none;
+}
+.foot svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (max-width: 720px) {
+  .page {
+    padding: 8px 14px 32px;
+  }
+  .progress,
+  .heading {
+    margin-bottom: 22px;
+  }
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 46px;
+  }
+  .card {
+    padding: 20px 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 2.4s;
+  }
+}

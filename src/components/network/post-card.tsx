@@ -7,9 +7,10 @@ import { NOT_CONNECTED } from "@/lib/club/connection-rules";
 import { displayHost } from "@/lib/club/handles";
 import { profilePath } from "@/lib/club/links";
 import { readGrowthDetails, readIntroDetails } from "@/lib/club/post-kinds";
-import { backgroundCss, postPath, postTopics, previewCut, SHARE_ORIGIN, topicPath } from "@/lib/club/post-rules";
+import { backgroundCss, postPath, SHARE_ORIGIN } from "@/lib/club/post-rules";
 import { firstPicture, videoStill } from "@/lib/club/post-video";
 import type { Locale } from "@/lib/i18n/config";
+import { smallest } from "@/lib/images/small-copy";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
 import { DEC17_OPPORTUNITIES_COPY } from "@/lib/i18n/dec17-network-opportunities";
@@ -37,8 +38,7 @@ import { ShareMenu } from "./share-menu";
 /**
  * One post (design postCard): the author's line with "You", "Sponsored" or
  * Follow, Message and the "..." menu; the text with "See more" (whole on the
- * discussion page), the poll, the topic chips, the photo / video /
- * background card and the link card; the footer's Upvote, Comments, Views,
+ * discussion page), the poll, the photo / video / background card and the link card; the footer's Upvote, Comments, Views,
  * Visit, Share and Save. A sponsored post's links are rel "sponsored". An
  * introduction, an opportunity, a launch and a growth story (16 Dec 2026)
  * show their own card instead of the text and the link card
@@ -48,21 +48,6 @@ import { ShareMenu } from "./share-menu";
 /** The design's extLink rel: nofollow always, "sponsored" on a paid placement, else "ugc". */
 export function postLinkRel(sponsored: boolean): string {
   return `noopener noreferrer nofollow ${sponsored ? "sponsored" : "ugc"}`;
-}
-
-/**
- * The topic chips under the text: the hashtags the reader does not already see as links in it -
- * all of them beside a background card (its text links only web addresses), those after "See more" on a cut
- * card, none when the whole text shows (15 Dec 2026: a post ending in a hashtag line showed the
- * same line twice).
- */
-export function chipTopics(body: string, { background, full }: { background: boolean; full: boolean }): string[] {
-  const topics = postTopics(body);
-  if (background || !body || topics.length === 0) return topics;
-  const cut = full ? null : previewCut(body);
-  if (cut === null) return [];
-  const shown = new Set(postTopics(body.slice(0, cut)).map((topic) => topic.toLocaleLowerCase()));
-  return topics.filter((topic) => !shown.has(topic.toLocaleLowerCase()));
 }
 
 export function PostCard({
@@ -105,9 +90,10 @@ export function PostCard({
   const rel = postLinkRel(paid);
   const background = backgroundCss(post.background);
   const full = engage?.open ?? false;
-  const topics = chipTopics(post.body, { background: Boolean(background), full });
   const images = post.images?.length ? post.images : post.imageUrl ? [{ url: post.imageUrl, thumbUrl: null, width: null, height: null, alt: null }] : [];
   const still = videoStill(post.videoUrl);
+  // The cover its author chose (19 Dec 2026), else the still taken when the video was added.
+  const poster = post.videoCoverUrl ? smallest(post.videoCoverUrl) : still?.url;
   const discussion = postPath(locale, post.id);
   const shareUrl = `${SHARE_ORIGIN}${discussion}`;
   const edit: PostEditData | null = manage ? { ...editStart(post, images, engage?.poll ? { options: [...engage.poll.options] } : null), votes: engage?.poll?.total ?? 0 } : null;
@@ -170,20 +156,11 @@ export function PostCard({
         {background || !post.body || engage?.poll || (special && post.kind !== "growth") ? null : <PostText text={post.body} locale={locale} full={full} />}
         {special ? <KindCard post={post} locale={locale} full={full} mine={mine} signIn={signIn} connection={engage?.connection ?? null} rel={rel} /> : null}
         {engage?.poll ? <PollCard postId={post.id} question={<LinkedText text={post.body} locale={locale} />} initial={engage.poll} signIn={signIn} locale={locale} copy={engage.copy.polls} /> : null}
-        {topics.length > 0 ? (
-          <div className="post-tags">
-            {topics.map((topic) => (
-              <Link key={topic} className="post-hashtag" href={topicPath(locale, topic)}>
-                #{topic}
-              </Link>
-            ))}
-          </div>
-        ) : null}
         {background ? (
           <div className="post-visual">
             <div className="post-background-card social-bg-post" style={{ background }}>
               <div className="bg-copy">
-                <LinkedText text={post.body} locale={locale} hashtags={false} />
+                <LinkedText text={post.body} locale={locale} />
               </div>
             </div>
           </div>
@@ -194,8 +171,8 @@ export function PostCard({
             {/* With its still (videos since 16 Dec 2026), nothing of the video is loaded before Play, and its place is kept; an older one shows its first picture (firstPicture: phones draw none by themselves). */}
             <video
               className="feed-video"
-              src={still ? post.videoUrl : firstPicture(post.videoUrl)}
-              poster={still?.url}
+              src={poster ? post.videoUrl : firstPicture(post.videoUrl)}
+              poster={poster}
               style={still ? { aspectRatio: `${still.width} / ${still.height}` } : undefined}
               controls
               playsInline

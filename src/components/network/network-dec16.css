@@ -23,6 +23,9 @@
 @media(max-width:740px){.rgn.rgn .post-visual.rgn-gallery-single{max-height:520px}}
 
 /* A web address on a coloured card. */
+.rgn.rgn .social-bg-post .bg-copy .post-hashtag{color:#fff;font-weight:inherit;text-decoration:underline;text-decoration-color:#ffffff80;text-decoration-thickness:1px;text-underline-offset:4px}
+.rgn.rgn .social-bg-post .bg-copy .post-hashtag:hover{text-decoration-color:#fff}
+.rgn.rgn .social-bg-post .bg-copy .post-hashtag:focus-visible{outline-color:#fff}
 .rgn.rgn .social-bg-post .bg-copy .post-link{color:#fff;font-weight:inherit;text-decoration-color:#ffffffb3;text-decoration-thickness:2px;text-underline-offset:4px}
 .rgn.rgn .social-bg-post .bg-copy .post-link:hover{text-decoration-color:#fff}
 .rgn.rgn .social-bg-post .bg-copy .post-link:focus-visible{outline-color:#fff}

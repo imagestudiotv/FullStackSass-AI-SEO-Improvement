@@ -149,7 +149,7 @@ export async function feedBatch(input: { locale: Locale; viewer: ClubViewer; sor
 /** The carousel's businesses for this viewer; never fails the feed. */
 async function suggestedBusinesses(viewer: ClubViewer): Promise<BusinessCard[]> {
   try {
-    return await businessesYouMightLike({ ownIds: viewer.profiles.map((profile) => profile.id), actingId: viewer.acting?.id ?? null });
+    return await businessesYouMightLike({ actingId: viewer.acting?.id ?? null });
   } catch (error) {
     if (!isMissingClubSchema(error)) console.error("[club] businesses you might like could not be read", error);
     return [];

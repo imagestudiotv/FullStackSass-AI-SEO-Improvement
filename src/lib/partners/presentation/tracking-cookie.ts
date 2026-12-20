@@ -62,6 +62,8 @@ const LANDING_PATHS = [
   "/network/explore",
   // A Network post's discussion page (/post/<id>).
   "/post",
+  // RepGet Impact: the landing page and the public reports (/impact/<slug>).
+  "/impact",
   "/social-publishing",
   "/privacy",
   "/terms",

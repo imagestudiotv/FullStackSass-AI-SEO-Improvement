@@ -15,10 +15,12 @@ describe("activeNavItem", () => {
     expect(label("/admin/analytics")).toBe("Site analytics");
     expect(label("/admin/organizations")).toBe("Organizations");
     expect(label("/admin/websites")).toBe("Websites");
+    expect(label("/admin/free-grow")).toBe("Free Grow");
     expect(label("/admin/users")).toBe("Users");
     expect(label("/admin/articles")).toBe("Articles");
     expect(label("/admin/articles/abc")).toBe("Articles");
     expect(label("/admin/blog/new")).toBe("Blog");
+    expect(label("/admin/impact/8f0e")).toBe("Impact");
     expect(label("/admin/payments")).toBe("Payments");
     expect(label("/admin/activity")).toBe("Activity");
     expect(label("/admin/onboarding-help")).toBe("Onboarding help");
@@ -27,6 +29,7 @@ describe("activeNavItem", () => {
     expect(label("/admin/service-orders")).toBe("Service orders");
     expect(label("/admin/social-posting")).toBe("Social posting");
     expect(label("/admin/free-tools")).toBe("Free tools");
+    expect(label("/admin/trusted-logos")).toBe("Trusted logos");
   });
 
   it("lights the affiliate program's sections, on their detail pages too", () => {

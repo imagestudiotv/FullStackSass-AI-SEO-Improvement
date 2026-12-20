@@ -6,14 +6,12 @@ import {
   cleanPollOptions,
   fileHasToken,
   metaHasToken,
-  milestoneStates,
   parseNetworkRefCookie,
   pollPercentages,
   profileComplete,
   referralOutcome,
   rpLevel,
   shiftDay,
-  streakStats,
   txtHasToken,
   verificationDomain,
   type ProfileStats,
@@ -49,47 +47,10 @@ describe("reputation levels (design RP_LEVELS)", () => {
   });
 });
 
-describe("streaks across UTC days", () => {
-  const at = (iso: string) => new Date(iso);
-
-  it("counts consecutive UTC days, keeping the run alive until the end of the next day", () => {
-    const days = ["2026-12-01", "2026-12-02", "2026-12-03"];
-    expect(streakStats(days, at("2026-12-03T10:00:00Z"))).toEqual({ current: 3, best: 3, today: "2026-12-03", active: true });
-    // The next day, nothing yet: the run still counts (it is not broken until the day is over).
-    expect(streakStats(days, at("2026-12-04T23:59:59Z"))).toMatchObject({ current: 3, active: false });
-    // A day missed: the current streak is gone, the best stays.
-    expect(streakStats(days, at("2026-12-05T00:00:01Z"))).toMatchObject({ current: 0, best: 3 });
-  });
-
-  it("uses the UTC day, not the local one: 23:59Z and 00:01Z are two days", () => {
-    expect(streakStats(["2026-12-03", "2026-12-04"], at("2026-12-04T00:01:00Z")).current).toBe(2);
+describe("days", () => {
+  it("are UTC days, across months and leap years", () => {
     expect(shiftDay("2026-12-31", 1)).toBe("2027-01-01");
     expect(shiftDay("2028-03-01", -1)).toBe("2028-02-29");
-  });
-
-  it("restarts after a gap, keeps the best run, ignores duplicates and future days", () => {
-    const days = ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-10", "2026-11-11", "2026-11-11", "2026-12-25"];
-    expect(streakStats(days, at("2026-11-11T12:00:00Z"))).toMatchObject({ current: 2, best: 4, active: true });
-  });
-
-  it("is empty without activity", () => {
-    expect(streakStats([], at("2026-12-04T09:00:00Z"))).toMatchObject({ current: 0, best: 0, active: false });
-  });
-});
-
-describe("milestones", () => {
-  it("are ready once the best streak or the referrals reach them, and never twice", () => {
-    const states = milestoneStates({ bestStreak: 8, referrals: 5, claimed: ["streak-7"] });
-    expect(states.find((m) => m.id === "streak-7")).toMatchObject({ claimed: true, ready: false });
-    expect(states.find((m) => m.id === "streak-14")).toMatchObject({ current: 8, target: 14, ready: false });
-    expect(states.find((m) => m.id === "referral-5")).toMatchObject({ current: 5, ready: true, blocked: false });
-  });
-
-  it("blocks the Pro reward while the profile already has Pro (design: Available when on Free)", () => {
-    const states = milestoneStates({ bestStreak: 8, referrals: 5, claimed: [], pro: true });
-    expect(states.find((m) => m.id === "referral-5")).toMatchObject({ ready: true, blocked: true });
-    expect(states.find((m) => m.id === "streak-7")).toMatchObject({ ready: true, blocked: false });
-    expect(milestoneStates({ bestStreak: 0, referrals: 5, claimed: ["referral-5"], pro: true }).find((m) => m.id === "referral-5")?.blocked).toBe(false);
   });
 });
 

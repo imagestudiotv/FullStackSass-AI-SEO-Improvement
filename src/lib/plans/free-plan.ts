@@ -34,6 +34,20 @@ import { TRIAL_DAYS } from "@/lib/plans/features";
  * step all render freePlanDisplay in the browser bundle.
  */
 
+/**
+ * CLOSED FOR NEW CUSTOMERS (Daniel, 2026-12-19: "We close the free plan from
+ * now, and the existing users are having free access"). In code, not by the
+ * launch cap: nobody can start Free any more - not by a press, not by RepGet
+ * itself (auto-free.ts), not by an administrator (startFreePlan refuses with
+ * "closed") - and no page, email or text offers it.
+ *
+ * A workspace that started Free before keeps everything: its allowances, the
+ * 3-article flow, its emails and upgrade offers, the AI cost limits, and the
+ * right to move Free to a new website when its Free one was deleted. New
+ * customers have the paid plans' free trial and the free Network instead.
+ */
+export const FREE_PLAN_CLOSED: boolean = true;
+
 /** The tier string the sale surfaces and the sign-up links use for Free. */
 export const FREE_TIER = "free";
 

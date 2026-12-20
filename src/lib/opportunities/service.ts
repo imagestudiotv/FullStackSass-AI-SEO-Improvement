@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, asc, desc, eq, gte, inArray, isNull, lte, notLike, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, not, notLike, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { creditSettings, websiteOpportunities, websiteOpportunityRuns, websiteProjects, websites } from "@/lib/db/schema";
@@ -16,6 +16,7 @@ import { MODELS } from "@/lib/ai/client";
 import { readSiteIntelImage } from "@/lib/site-intel/storage";
 import { track } from "@/lib/usage";
 
+import { onOwnWebsiteSql, ownWebsiteSql } from "./own-website";
 import { optOutKey, SETTING_PREFIX, settingsFromRows, type OpportunitySettings } from "./settings";
 import { cachedTranslation, localizeViews } from "./translate";
 import { proofOf } from "./proof";
@@ -136,6 +137,7 @@ export async function listForWebsite(websiteId: string, organizationId: string, 
       and(
         eq(websiteOpportunities.websiteId, websiteId),
         eq(websiteOpportunities.organizationId, organizationId),
+        onOwnWebsiteSql,
         or(visibleSql(now), and(eq(websiteOpportunities.status, "requested"), eq(websiteOpportunities.suppressed, false))),
       ),
     )
@@ -221,6 +223,7 @@ export async function newForWebsite(websiteId: string, organizationId: string, n
         eq(websiteOpportunities.websiteId, websiteId),
         eq(websiteOpportunities.organizationId, organizationId),
         eq(websiteOpportunities.suppressed, false),
+        onOwnWebsiteSql,
         or(inArray(websiteOpportunities.status, [...NEW_STATUSES]), and(eq(websiteOpportunities.status, "snoozed"), lte(websiteOpportunities.snoozedUntil, now))),
       ),
     );
@@ -445,21 +448,27 @@ export function planSql(websiteId: SQL | typeof websites.id): SQL<"free" | "tria
   return sql<"free" | "trial" | "paid" | "none">`(case
     when exists (select 1 from subscriptions s where s.website_id = ${id} and s.status = 'active' and s.plan_id is not null) then 'paid'
     when exists (select 1 from subscriptions s where s.website_id = ${id} and s.status in ('trialing', 'past_due') and s.plan_id is not null) then 'trial'
+    when exists (select 1 from plan_grants gp where gp.website_id = ${id} and gp.stopped_at is null and gp.starts_at <= (now() at time zone 'utc') and gp.ends_at > (now() at time zone 'utc')) then 'trial'
     when exists (select 1 from free_plan_accounts fp where fp.website_id = ${id}) then 'free'
+    when exists (select 1 from network_registrations nr where nr.website_id = ${id}) then 'free'
     else 'none' end)`;
 }
 
 export const ADMIN_PAGE = 50;
 
-export async function adminList(filters: AdminFilters): Promise<{ rows: AdminRow[]; total: number }> {
+/** Found on addresses that are not websites, before those were left out: kept (it cost money), not listed. */
+export type NotWebsites = { findings: number; domains: string[] };
+
+/** The found list, without addresses that are not websites (a TikTok link; client, 19 Dec): those are only counted. */
+export async function adminList(filters: AdminFilters): Promise<{ rows: AdminRow[]; total: number; notWebsites: NotWebsites }> {
   const plan = planSql(websites.id);
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [ownWebsiteSql(websites.domain)];
   if (filters.status && isOpportunityStatus(filters.status)) conditions.push(eq(websiteOpportunities.status, filters.status));
   if (filters.kind && isOpportunityKind(filters.kind)) conditions.push(eq(websiteOpportunities.kind, filters.kind));
   if (filters.plan && filters.plan !== "all") conditions.push(sql`${plan} = ${filters.plan}`);
-  const where = conditions.length ? and(...conditions) : undefined;
+  const where = and(...conditions);
   const page = Math.max(1, filters.page ?? 1);
-  const [rows, [count]] = await Promise.all([
+  const [rows, [count], left] = await Promise.all([
     db
       .select({ row: websiteOpportunities, domain: websites.domain, projectStatus: websiteProjects.status, plan })
       .from(websiteOpportunities)
@@ -474,8 +483,19 @@ export async function adminList(filters: AdminFilters): Promise<{ rows: AdminRow
       .from(websiteOpportunities)
       .innerJoin(websites, eq(websites.id, websiteOpportunities.websiteId))
       .where(where),
+    db
+      .select({ domain: websites.domain, n: sql<number>`count(*)::int` })
+      .from(websiteOpportunities)
+      .innerJoin(websites, eq(websites.id, websiteOpportunities.websiteId))
+      .where(not(ownWebsiteSql(websites.domain)))
+      .groupBy(websites.domain)
+      .orderBy(asc(websites.domain)),
   ]);
-  return { rows: rows.map((r) => ({ ...r.row, domain: r.domain, projectStatus: r.projectStatus, plan: r.plan })), total: Number(count?.n ?? 0) };
+  return {
+    rows: rows.map((r) => ({ ...r.row, domain: r.domain, projectStatus: r.projectStatus, plan: r.plan })),
+    total: Number(count?.n ?? 0),
+    notWebsites: { findings: left.reduce((sum, row) => sum + Number(row.n), 0), domains: left.map((row) => row.domain) },
+  };
 }
 
 export type Funnel = { detected: number; notified: number; viewed: number; requested: number; quoted: number; paid: number; costCents: number; runs: number };

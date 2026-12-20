@@ -58,8 +58,8 @@ export async function onPostUpvoteToggled(input: { voterUserId: string; postId: 
   if (!input.on) {
     let revoked = false;
     for (const userId of new Set(input.withdrawn ?? [input.voterUserId])) {
-      // Another profile of the same login still upvotes the post: what it earned stays.
-      const [left] = await executor.select({ id: clubPostUpvotes.id }).from(clubPostUpvotes).where(and(eq(clubPostUpvotes.postId, input.postId), eq(clubPostUpvotes.userId, userId))).limit(1);
+      // Another profile of the same login still upvotes the post: what it earned stays (an automatic upvote earned nothing).
+      const [left] = await executor.select({ id: clubPostUpvotes.id }).from(clubPostUpvotes).where(and(eq(clubPostUpvotes.postId, input.postId), eq(clubPostUpvotes.userId, userId), eq(clubPostUpvotes.automatic, false))).limit(1);
       if (!left && (await revokeRp(post.profileId, `vote:${input.postId}:${userId}`, executor))) revoked = true;
     }
     return revoked ? "revoked" : "ignored";

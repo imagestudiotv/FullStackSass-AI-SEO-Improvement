@@ -14,7 +14,7 @@ import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
  */
 
 vi.mock("next/link", () => ({
-  default: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => createElement("a", { href, className }, children),
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode; className?: string }) => createElement("a", { href, ...rest }, children),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/articles/actions", () => ({ generateFromCalendarItem: vi.fn() }));
@@ -225,6 +225,38 @@ describe("Planned Articles - List view's sections (the old Articles and Opportun
   it("disables Refresh while research runs, with its label", () => {
     const html = render(null, { props: { refresh: { label: "Looking…", busy: true, disabled: true, onClick: () => {} } } });
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-busy="true"[^>]*>.*?Looking…<\/button>/);
+  });
+});
+
+describe("Planned Articles - the link beside Published (client, 19 Dec 2026)", () => {
+  it("opens the article on the website, or says the link is not available", () => {
+    const live = "https://shop.test/blog/whiten/";
+    const html = render(null, { articles: [{ ...published, liveUrl: live }] });
+    expect(html).toContain(`href="${live}" target="_blank" rel="noopener noreferrer"`);
+    expect(html).not.toContain(PUBLISHING_CENTER.en.linkUnavailable);
+    const unknown = render(null);
+    expect(unknown).toContain(PUBLISHING_CENTER.en.linkUnavailable);
+    expect(unknown).not.toContain('target="_blank"');
+  });
+});
+
+describe("Planned Articles on Starter (client, 2026-12-19): a list, the calendar comes with Grow", () => {
+  const html = () =>
+    render(null, {
+      rows: [...calendar, { ...row("c7", 1, "Next month's topic"), scheduledFor: new Date(2027, 0, 4, 9) }],
+      props: { initialView: "list", calendarLocked: { label: "Campaign calendar, comes with Grow", href: "/billing?site=w1#plan" } },
+    });
+
+  it("draws no calendar, and its tab leads to the plans", () => {
+    expect(html()).not.toContain("data-date=");
+    const link = /<a[^>]*aria-label="Campaign calendar, comes with Grow"[^>]*>/.exec(html())?.[0];
+    expect(link).toContain('href="/billing?site=w1#plan"');
+    expect(html()).not.toContain(`${copy.page.tabMonth}</button>`);
+  });
+
+  it("lists every topic from this month on, next month's included", () => {
+    expect(html()).toContain("Next month&#x27;s topic");
+    expect(render(null, { rows: [...calendar, { ...row("c7", 1, "Next month's topic"), scheduledFor: new Date(2027, 0, 4, 9) }] })).not.toContain("Next month&#x27;s topic");
   });
 });
 

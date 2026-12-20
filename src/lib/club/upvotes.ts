@@ -9,6 +9,7 @@ import type { Executor } from "@/lib/db/types";
 import { FIRST_UPVOTE_MIN_AGE_MS, TEAM_UPVOTERS } from "./config";
 import { notify } from "./notifications";
 import { canActAs, sameAccount } from "./ownership";
+import { rememberTeamGesture } from "./team-gesture-log";
 import { voterFor, votesOf, type Voter } from "./voting";
 
 /**
@@ -179,6 +180,8 @@ export async function toggleFollow(userId: string, actorProfileId: string | null
   const pair = and(eq(clubFollows.followerProfileId, actorProfileId), eq(clubFollows.followedProfileId, targetProfileId));
   const removed = await executor.delete(clubFollows).where(pair).returning({ id: clubFollows.id });
   let on = false;
+  // A team profile's unfollow stays: the automatic round (team-gestures.ts) does not follow again.
+  if (removed.length > 0) await rememberTeamGesture(actorProfileId, { profileId: targetProfileId }, executor);
   if (removed.length === 0) {
     await executor.insert(clubFollows).values({ followerProfileId: actorProfileId, followedProfileId: targetProfileId }).onConflictDoNothing();
     on = true;

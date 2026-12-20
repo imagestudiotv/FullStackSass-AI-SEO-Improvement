@@ -46,6 +46,7 @@ import { opportunitiesDaily, opportunitiesScan } from "./opportunities";
 import { clubBackfill, clubBadgeWeekly, clubDaily, clubEnsureProfile, clubFirstUpvote } from "./club";
 import { clubPayDaily } from "./club-pay";
 import { clubWeeklyReport } from "./club-weekly";
+import { impactSnapshotsDaily } from "./impact";
 import { crispDigestDaily } from "./support-crisp";
 import { lifecycleConfirmReminder, lifecycleHourly, lifecycleSignup, lifecycleWeeklySummary, lifecycleWeeklySummaryOne, lifecycleWinback } from "./lifecycle-emails";
 
@@ -128,4 +129,6 @@ export const functions = [
   // Backlink matching v2 (lib/backlinks/v2): weekly site profiles, monthly re-check; idle while its switch is off.
   backlinkProfilesWeekly,
   backlinkRecheckMonthly,
+  // RepGet Impact (docs/impact.md): the day's totals of every project, for its chart.
+  impactSnapshotsDaily,
 ];

@@ -140,7 +140,6 @@ export const TRANSLATED_PATHS: ReadonlySet<string> = new Set([
   "/network/opportunities",
   "/network/search",
   "/network/rankings",
-  "/network/discovery",
   "/affiliate",
   // The cash partner program (lib/partners/presentation/copy.ts).
   "/partners",
@@ -162,6 +161,11 @@ export const TRANSLATED_PATHS: ReadonlySet<string> = new Set([
   "/website-creation",
   // Fixes and improvements to an existing website (lib/marketing/website-improvements/copy.ts, Dec 8 ticket).
   "/website-improvements",
+  // RepGet Impact (19 Dec 2026, docs/impact.md): its landing page and the list of public reports. Both are a 404
+  // while its switch is off, and then no menu, switcher or sitemap leads to them. The reports, portfolios and
+  // "Check a report" below /impact are not here: they are canonical in English or not for search engines.
+  "/impact",
+  "/network/impact",
 ]);
 
 /**
@@ -183,9 +187,10 @@ export const LOCALE_ONLY_PATHS: Readonly<Record<string, readonly Locale[]>> = {
  * and are never in the sitemap. The growth plan (/growth-plan?domain=,
  * client 2026-11-18): the homepage field's website, researched. The start
  * funnel (/start, client 2026-12-17): where ads lead, in its own frame
- * (app/(funnel)).
+ * (app/(funnel)). RepGet Impact's "Check a report" (/impact/verify,
+ * docs/impact.md): a form with one visitor's answer on it.
  */
-export const PRIVATE_TRANSLATED_PATHS: ReadonlySet<string> = new Set(["/growth-plan", "/start"]);
+export const PRIVATE_TRANSLATED_PATHS: ReadonlySet<string> = new Set(["/growth-plan", "/start", "/impact/verify"]);
 
 /**
  * Builds a path for a locale. English stays unprefixed, and so does any page

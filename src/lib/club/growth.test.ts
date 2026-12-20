@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { member, organization, user } from "@/lib/db/auth-tables";
-import { clubMemberships, clubProfiles, clubProfileStats, clubReferrals, clubRpEvents, websites } from "@/lib/db/schema";
+import { clubProfiles, clubProfileStats, clubReferrals, clubRpEvents, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
@@ -27,7 +27,6 @@ import { grantEditorialAward, listCollaborations, requestCollaboration, respondC
 import { profileStats } from "./engage-data";
 import { listNotifications } from "./notifications";
 import { ensureClubProfileForWebsite } from "./profiles";
-import { claimMilestone, rewardsSummary } from "./rewards";
 import { profileAnalytics, recordProfileClick, recordProfileView, referralAnalytics } from "./stats";
 
 let test: TestDb;
@@ -160,26 +159,5 @@ describe("analytics", () => {
       { referrerProfileId: a.profileId, referredUserId: pending },
     ]);
     expect(await referralAnalytics(a.profileId)).toEqual({ signups: 2, validated: 1, pending: 1, credits: 0, reputation: 0 });
-  });
-});
-
-describe("the Pro reward while on Pro", () => {
-  it("is ready but blocked, and cannot be claimed", async () => {
-    const a = await member_();
-    for (let i = 0; i < 5; i += 1) {
-      await test.db.insert(clubReferrals).values({ referrerProfileId: a.profileId, referredUserId: await account(), validatedAt: new Date() });
-    }
-    await test.db.insert(clubMemberships).values({
-      profileId: a.profileId,
-      organizationId: a.orgId,
-      product: "pro",
-      interval: "month",
-      provider: "stripe",
-      status: "active",
-      currentPeriodEnd: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000),
-    });
-    const summary = await rewardsSummary(a.profileId);
-    expect(summary.milestones.find((m) => m.id === "referral-5")).toMatchObject({ ready: true, blocked: true });
-    expect(await claimMilestone({ userId: a.ownerId, profileId: a.profileId, milestone: "referral-5" })).toEqual({ ok: false, error: "blocked" });
   });
 });

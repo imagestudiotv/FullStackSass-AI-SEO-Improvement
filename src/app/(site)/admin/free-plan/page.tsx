@@ -41,7 +41,7 @@ export default async function FreePlanLaunchPage() {
     <AdminPage>
       <AdminPageHeader
         title="Free plan launch"
-        description={`The Free plan's controlled launch: ${data.freeFlow.enabled ? `${freeArticles(true)} articles in total; ` : `${freeArticles()} articles, `}${FREE_PLAN.socialPostsPerMonth} social posts, 1 limited audit and 1 AI visibility snapshot a month, ${FREE_PLAN.copilotPerDay} Copilot requests a day. Spend is what usage_events recorded, in USD; calls without a recorded price count as zero.`}
+        description={`Closed for new customers since December 2026; the websites already on it keep it, with: ${data.freeFlow.enabled ? `${freeArticles(true)} articles in total; ` : `${freeArticles()} articles, `}${FREE_PLAN.socialPostsPerMonth} social posts, 1 limited audit and 1 AI visibility snapshot a month, ${FREE_PLAN.copilotPerDay} Copilot requests a day. Spend is what usage_events recorded, in USD; calls without a recorded price count as zero.`}
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

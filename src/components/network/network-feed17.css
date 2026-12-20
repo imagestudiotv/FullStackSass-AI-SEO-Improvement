@@ -22,6 +22,15 @@
   .rgn.rgn .n17-filters.n17-feed-filters .n17-filter{grid-column:span 4;min-width:0;min-height:38px;padding:6px 3px;font-size:11px;white-space:normal;overflow-wrap:break-word;hyphens:auto;text-align:center}
   .rgn.rgn .n17-filters.n17-feed-filters .n17-filter:nth-child(-n+2){grid-column:span 6}
 }
+/* The heading, the buttons and the order together, with the feed's own gaps between them. */
+.rgn.rgn .rgn-feed-top{display:flex;flex-direction:column;gap:13px}
+/* Phones: "Recommended / Latest" beside the heading, above the buttons (19 Dec 2026). */
+@media(max-width:680px){
+  .rgn.rgn .rgn-feed-top{position:relative}
+  .rgn.rgn .rgn-feed-top.with-sort .n17-feed-controls h2{display:flex;align-items:center;min-height:38px;padding-right:146px;margin-bottom:7px}
+  .rgn.rgn .rgn-feed-top .feed-sort-only{position:absolute;top:14px;right:0;width:140px;min-height:38px;margin:0}
+  .rgn.rgn .rgn-feed-top .feed-sort-only .sort{width:100%;min-width:0}
+}
 @media(max-width:355px){.rgn.rgn .n17-filters.n17-feed-filters .n17-filter{font-size:10px;padding:6px 1px}}
 
 /* ---- "Turn connections into business." ---- */
@@ -208,6 +217,20 @@
 .rgn.rgn .n17-chosen button{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:7px;color:var(--muted)}
 .rgn.rgn .n17-chosen button:hover{background:var(--n17-line);color:var(--ink)}
 .rgn.rgn .n17-chosen .composer-symbol{width:17px;height:17px}
+/* Choosing several photos at once (19 Dec 2026): said first; the keys only where there is a mouse. */
+.rgn.rgn .rgn-several{display:block;color:var(--sub);margin-bottom:2px}
+.rgn.rgn .rgn-several b{color:var(--ink);font-weight:700}
+@media not all and (hover:hover) and (pointer:fine){.rgn.rgn .rgn-several-keys{display:none}}
+/* The video's cover (video-cover.tsx). */
+.rgn.rgn .rgn-cover{margin-top:14px;padding:12px;border:1px solid var(--n17-field-line);border-radius:10px}
+.rgn.rgn .rgn-cover-stage{position:relative;overflow:hidden;border-radius:8px;background:#18191c;height:200px}
+.rgn.rgn .rgn-cover-stage video,.rgn.rgn .rgn-cover-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#18191c}
+.rgn.rgn .rgn-cover-state{position:absolute;left:8px;bottom:8px;padding:3px 8px;border-radius:6px;background:rgba(15,16,20,.78);color:#fff;font-size:11px;font-weight:650;line-height:1.5}
+.rgn.rgn .rgn-cover-slider{display:flex;align-items:center;gap:10px;margin-top:8px}
+.rgn.rgn .rgn-cover-slider input[type="range"]{flex:1;min-width:0;height:32px;padding:0;border:0;background:none;accent-color:var(--accent);touch-action:pan-y;cursor:pointer}
+.rgn.rgn .rgn-cover-slider output{flex:none;min-width:46px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sub)}
+.rgn.rgn .rgn-cover-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+@media(max-width:740px){.rgn.rgn .rgn-cover-actions .btn{min-height:40px}}
 .rgn.rgn .n17-compose-submit{width:100%;min-height:44px;margin-top:17px;font-weight:700}
 .rgn.rgn .n17-compose-submit:disabled{opacity:.6;cursor:default;transform:none}
 .rgn.rgn .n17-compose-jump{display:none}

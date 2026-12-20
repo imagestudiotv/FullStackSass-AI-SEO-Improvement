@@ -6,6 +6,10 @@ import { discoverPath } from "@/lib/discover/paths";
 import { discoverSitemapProfiles } from "@/lib/discover/profiles";
 import { SCREEN_PATHS } from "@/lib/club/network-screens";
 import { clubSitemapProfiles } from "@/lib/club/profiles";
+import { impactPath } from "@/lib/impact/links";
+import { impactInMenus } from "@/lib/impact/menu";
+import { portfolioPath } from "@/lib/impact/page-links";
+import { impactSitemap } from "@/lib/impact/public-pages";
 import { indexableScreenPaths } from "@/lib/club/screen-index";
 import { profilePath } from "@/lib/club/links";
 import { DEFAULT_LOCALE, localePath, PREFIXED_LOCALES, TRANSLATED_PATHS } from "@/lib/i18n/config";
@@ -53,7 +57,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
    * included, one after the other), the directory's profiles and the
    * success stories.
    */
-  const [everyPost, profileRows, storyRows, clubRows, screens] = await Promise.all([listSitemapPosts(), discoverSitemapProfiles(), listPublishedSuccessStories(), clubSitemapProfiles(), indexableScreenPaths()]);
+  const [everyPost, profileRows, storyRows, clubRows, screens, impact] = await Promise.all([listSitemapPosts(), discoverSitemapProfiles(), listPublishedSuccessStories(), clubSitemapProfiles(), indexableScreenPaths(), impactInMenus().then((open) => (open ? impactSitemap() : null))]);
 
   /** The public pages, from the list the language-prefix redirect also reads (lib/seo/public-pages.ts). */
   const pages: MetadataRoute.Sitemap = PUBLIC_PAGES.map((page) => ({
@@ -64,7 +68,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   /** The Network's newer screens, each once it is finished and has something on it (lib/club/screen-index.ts); until then the page itself says noindex. */
   const networkScreens: MetadataRoute.Sitemap = screens.map((path) => ({ url: `${base}${path}`, lastModified: now, priority: 0.5 }));
-  const listed = (path: string) => !SCREEN_PATHS.has(path) || screens.includes(path);
+  /** RepGet Impact (docs/impact.md): nothing while its switch is off, and the list of reports only once it has a real one. */
+  const impactPaths = impact ? ["/impact", ...(impact.reports.length ? ["/network/impact"] : [])] : [];
+  const impactPages: MetadataRoute.Sitemap = impactPaths.map((path) => ({ url: `${base}${path}`, lastModified: now, priority: path === "/impact" ? 0.7 : 0.5 }));
+  const listed = (path: string) => (SCREEN_PATHS.has(path) ? screens.includes(path) : !["/impact", "/network/impact"].includes(path) || impactPaths.includes(path));
+
+  /** The public reports and portfolios, at their English address, as the other languages name it their canonical. */
+  const impactReports: MetadataRoute.Sitemap = [
+    ...(impact?.reports ?? []).map((report) => ({ url: `${base}${impactPath(DEFAULT_LOCALE, report.slug)}`, lastModified: report.updatedAt, priority: 0.5 })),
+    ...(impact?.portfolios ?? []).map((portfolio) => ({ url: `${base}${portfolioPath(DEFAULT_LOCALE, portfolio.handle)}`, lastModified: portfolio.updatedAt, priority: 0.4 })),
+  ];
 
   /**
    * Free tools, from the same registry the hub renders from. Listed here
@@ -193,5 +206,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  return [...pages, ...networkScreens, ...tools, ...docs, ...posts, ...categories, ...translated, ...translatedPosts, ...translatedCategories, ...profiles, ...clubProfiles, ...stories];
+  return [...pages, ...impactPages, ...networkScreens, ...tools, ...docs, ...posts, ...categories, ...translated, ...translatedPosts, ...translatedCategories, ...profiles, ...clubProfiles, ...impactReports, ...stories];
 }

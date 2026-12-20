@@ -24,6 +24,8 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/network/messages", useS
 vi.mock("@/lib/club/pay-actions", () => ({ startClubCheckoutAction: vi.fn() }));
 vi.mock("@/lib/club/engage-actions", () => ({}));
 vi.mock("@/lib/club/rankings", () => ({}));
+vi.mock("@/lib/points/actions", () => ({ visitAction: vi.fn(), redeemAction: vi.fn(), benefitsAction: vi.fn() }));
+vi.mock("@/lib/points/switch", () => ({ pointsEnabled: async () => false }));
 
 import { MemberProPanel, MenuRow, NetworkRightColumn, RightExtras, ShellFixtures } from "./network-frame";
 
@@ -55,6 +57,7 @@ function rail(extra: Partial<MemberRail> = {}): MemberRail {
     ],
     invite: { link: "https://www.repget.com/network/join/my-shop", validated: 2, pending: 1 },
     pro: { kind: "free" },
+    points: false,
     proMethods: { month: NO, year: NO },
     ...extra,
   };
@@ -65,17 +68,19 @@ const html = (node: ReturnType<typeof createElement>) => renderToStaticMarkup(no
 describe("the Network menu", () => {
   it("gives a member the design's groups, the account button and the Pro offer", () => {
     const out = html(
-      createElement(NetworkRightColumn, { locale: "en", viewer: MEMBER, rail: rail(), engage: { notifications: 3, streak: null }, extras: null }),
+      createElement(NetworkRightColumn, { locale: "en", viewer: MEMBER, rail: rail(), engage: { notifications: 3 }, extras: null }),
     );
     for (const label of ["Community Feed", "Explore Businesses", "Search Network", "My profile", "Edit my profile", "Reputation", "Saved", "Messages", "Notifications", "Analytics", "Promote", "Verification &amp; badge", "Credits &amp; referrals"]) {
       expect(out).toContain(label);
     }
     // The design's order (16 Dec 2026); a screen that is not finished is not in the menu.
-    const order = ["Community Feed", "Explore Businesses", "Meet Businesses", "Business Discovery", "Business Opportunities", "Search Network", "Business Rankings"].map((label) => out.indexOf(`>${label}<`)).filter((at) => at >= 0);
+    const order = ["Community Feed", "Explore Businesses", "Meet Businesses", "Business Opportunities", "Search Network", "Business Rankings"].map((label) => out.indexOf(`>${label}<`)).filter((at) => at >= 0);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    for (const [screen, label] of [["meet", "Meet Businesses"], ["discovery", "Business Discovery"], ["opportunities", "Business Opportunities"], ["rankings", "Business Rankings"]] as const) {
+    for (const [screen, label] of [["meet", "Meet Businesses"], ["opportunities", "Business Opportunities"], ["rankings", "Business Rankings"]] as const) {
       expect(out.includes(`>${label}<`)).toBe(screenReady(screen));
     }
+    // Business Discovery is gone (Daniel, 19 Dec 2026).
+    expect(out).not.toContain("Business Discovery");
     // The design's 4 GROW items: no Challenges, Website link or Network Pro item.
     expect(out).not.toContain('href="/network/challenges"');
     expect(out).not.toContain('href="/network/link"');
@@ -137,12 +142,11 @@ describe("the rail", () => {
         viewer: MEMBER,
         rail: rail(),
         mode: "feed",
-        engage: { notifications: 0, streak: { current: 3, done: 1, active: false } },
         topics: [{ topic: "Growth", posts: 3 }],
         boxes: BOXES,
       }),
     );
-    const order = ["daily-progress-panel", "Your brand in the ranking", "invite-friends-panel", "Your visibility", "rp-summary", "n17-discover-list", "Network Pulse", "Top businesses this month", "Trending now", "Community guidelines"].map((mark) => out.indexOf(mark));
+    const order = ["Your brand in the ranking", "invite-friends-panel", "Your visibility", "rp-summary", "n17-discover-list", "Network Pulse", "Top businesses this month", "Trending now", "Community guidelines"].map((mark) => out.indexOf(mark));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // Ranking: the top 3 and the member's own row at its position.
@@ -167,16 +171,26 @@ describe("the rail", () => {
     expect(out).toContain('href="/network/trending"');
   });
 
-  it("shows the daily progress on the feed only, and no Trending on other pages", () => {
-    const out = html(createElement(RightExtras, { locale: "en", viewer: MEMBER, rail: rail(), mode: "plain", engage: { notifications: 0, streak: { current: 3, done: 1, active: false } }, topics: [], boxes: BOXES }));
+  it("shows no Trending and no boxes on the member's own pages", () => {
+    const out = html(createElement(RightExtras, { locale: "en", viewer: MEMBER, rail: rail(), mode: "plain", topics: [], boxes: BOXES }));
     expect(out).not.toContain("n17-box");
-    expect(out).not.toContain("daily-progress-panel");
     expect(out).not.toContain("Trending now");
     expect(out).toContain("Your visibility");
   });
 
+  it("puts the points first in every place while they are switched on, and nothing of them otherwise", () => {
+    for (const mode of ["feed", "rail", "screen", "plain"] as const) {
+      const on = html(createElement(RightExtras, { locale: "en", viewer: MEMBER, rail: rail({ points: true }), mode, topics: [], boxes: BOXES }));
+      expect(on.indexOf("data-points-box")).toBeGreaterThan(-1);
+      expect(on.indexOf("data-points-box")).toBeLessThan(on.indexOf("Your brand in the ranking"));
+      // Beside the feed only: under it, a phone has the slim card instead.
+      expect(on.includes("points-beside")).toBe(mode === "feed");
+      expect(html(createElement(RightExtras, { locale: "en", viewer: MEMBER, rail: rail(), mode, topics: [], boxes: BOXES }))).not.toContain("data-points-box");
+    }
+  });
+
   it("gives visitors the boxes on every public page, Trending and the note on the feed", () => {
-    const feed = html(createElement(RightExtras, { locale: "en", viewer: VISITOR, rail: null, mode: "rail", engage: null, topics: [], boxes: BOXES }));
+    const feed = html(createElement(RightExtras, { locale: "en", viewer: VISITOR, rail: null, mode: "rail", topics: [], boxes: BOXES }));
     expect(feed).toContain('href="/@alpha"');
     expect(feed).toContain("Design agency");
     // A business without a category is simply a business; points are the ones earned.
@@ -185,12 +199,12 @@ describe("the rail", () => {
     expect(feed).toContain('href="/network/explore?type=web"');
     expect(feed).toContain("Trending now");
     expect(feed).toContain("Community guidelines");
-    const screen = html(createElement(RightExtras, { locale: "en", viewer: VISITOR, rail: null, mode: "screen", engage: null, topics: [], boxes: BOXES }));
+    const screen = html(createElement(RightExtras, { locale: "en", viewer: VISITOR, rail: null, mode: "screen", topics: [], boxes: BOXES }));
     expect(screen).toContain("Network Pulse");
     expect(screen).not.toContain("Trending now");
-    expect(html(createElement(RightExtras, { locale: "en", viewer: VISITOR, rail: null, mode: "plain", engage: null, topics: [], boxes: BOXES }))).toBe("");
+    expect(html(createElement(RightExtras, { locale: "en", viewer: VISITOR, rail: null, mode: "plain", topics: [], boxes: BOXES }))).toBe("");
     // Nobody earned anything yet: no invented names or points.
-    expect(html(createElement(RightExtras, { locale: "en", viewer: VISITOR, rail: null, mode: "screen", engage: null, topics: [], boxes: { discover: [], top: [] } }))).not.toMatch(/\d points|n17-discover-list/);
+    expect(html(createElement(RightExtras, { locale: "en", viewer: VISITOR, rail: null, mode: "screen", topics: [], boxes: { discover: [], top: [] } }))).not.toMatch(/\d points|n17-discover-list/);
   });
 });
 
@@ -202,5 +216,15 @@ describe("the phone bar and the fixtures", () => {
     expect(out).toContain('href="/network/reputation"');
     expect(out).toContain('href="/@my-shop"');
     expect(out).toContain("Back to top");
+  });
+});
+
+describe("RepGet Impact in the Network menu", () => {
+  const menu = (viewer: ClubViewer) => html(createElement(NetworkRightColumn, { locale: "it", viewer, rail: null, engage: null, extras: null } as Parameters<typeof NetworkRightColumn>[0]));
+  it("is there for members and visitors only while its switch is on", () => {
+    for (const viewer of [MEMBER, VISITOR]) {
+      expect(menu(viewer)).not.toContain("/it/network/impact");
+      expect(menu({ ...viewer, impact: true })).toContain(`href="/it/network/impact"`);
+    }
   });
 });

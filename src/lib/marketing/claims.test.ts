@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { assistantWords, notCheckedWords } from "@/lib/geo/engine-words";
 import { LOCALES } from "@/lib/i18n/config";
 import { pricingCopy } from "@/lib/i18n/home/pricing";
+import { planOfferCopy } from "@/lib/i18n/plan-offer";
 import { pricingPageCopy } from "@/lib/i18n/pricing-page";
 import { planFeatures, type PickerPlan } from "@/lib/plans/features";
 import { catalogRows } from "../../../scripts/plan-catalog.mjs";
@@ -31,11 +32,11 @@ const PRIORITY_PROCESSING = /priority processing|procesamiento prioritario|trait
 describe("plan surfaces make no unsupported claim", () => {
   it.each(LOCALES)("/pricing in %s: features, plan cards and comparison", (locale) => {
     const copy = pricingPageCopy(locale);
-    const lists = JSON.stringify([copy.bundle.coreFeatures, copy.plans, copy.compare, copy.hero]);
+    const lists = JSON.stringify([copy.bundle.coreFeatures, copy.plans, planOfferCopy(locale)]);
     expect(lists).not.toMatch(ASSISTANTS);
     expect(lists).not.toMatch(SCHEMA);
     expect(lists).not.toMatch(PRIORITY_PROCESSING);
-    expect(copy.compare).not.toHaveProperty("priorityProcessing");
+    expect(planOfferCopy(locale).compare.rows).not.toHaveProperty("priorityProcessing");
   });
 
   it.each(LOCALES)("/pricing FAQ in %s names the assistants from the deployment, says which are not checked, and promises no schema or priority", (locale) => {
@@ -56,7 +57,7 @@ describe("plan surfaces make no unsupported claim", () => {
 
   it.each(LOCALES)("/pricing plan lists in %s name no assistant, so they are true however many are asked", (locale) => {
     const copy = pricingPageCopy(locale);
-    const lists = JSON.stringify([copy.bundle.coreFeatures, copy.plans, copy.compare]);
+    const lists = JSON.stringify([copy.bundle.coreFeatures, copy.plans, planOfferCopy(locale)]);
     expect(lists).not.toMatch(NAMED);
   });
 

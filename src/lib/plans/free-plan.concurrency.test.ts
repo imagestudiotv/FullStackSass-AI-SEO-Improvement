@@ -14,6 +14,8 @@ import { createPostgresTestDb, testPostgresUrl } from "@/test/postgres";
  * the other and exactly one gets the last spot.
  */
 
+// Free closed for new customers on 2026-12-19 (free-plan-closed.test.ts). These are its rules for those who have it, and while it is open.
+vi.mock("@/lib/plans/free-plan", async (original) => ({ ...(await original<object>()), FREE_PLAN_CLOSED: false }));
 vi.mock("@/lib/db", () => ({ db: new Proxy({}, { get: () => { throw new Error("the shared db is not used here"); } }), isDatabaseConfigured: () => true }));
 
 import { eq } from "drizzle-orm";

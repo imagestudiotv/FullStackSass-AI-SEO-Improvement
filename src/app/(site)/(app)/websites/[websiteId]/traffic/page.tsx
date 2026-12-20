@@ -7,6 +7,9 @@ import {
 import { RefreshPanel } from "../refresh-panel";
 import { requireWebsitePlan } from "@/lib/billing/require-plan";
 import { getAnalyticsConnection } from "@/lib/analytics/actions";
+import { StarterNotice } from "@/components/starter-plan/starter-notice";
+import { STARTER_COPY } from "@/lib/i18n/starter-plan";
+import { isStarterWebsite } from "@/lib/usage";
 
 export const metadata = { title: "Losing traffic" };
 
@@ -25,6 +28,8 @@ export default async function WebsiteTrafficPage({
   // judged on this website alone and, if its owner's plan has lapsed, is
   // sent to the dashboard to be told so - never into the owner's checkout.
   await requireWebsitePlan(ctx);
+  // Growth reports come with Grow (lib/plans/starter.ts LOCKED_ON_STARTER).
+  if (await isStarterWebsite(site.id)) return <StarterNotice locale={locale} reason="reports" title={STARTER_COPY[locale].reportsTitle} websiteId={site.id} />;
   const [report, series, connection] = await Promise.all([
     getTrafficChanges(site.id),
     getTrafficChart(site.id),

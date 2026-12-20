@@ -273,10 +273,9 @@ describe("what the page source holds for someone without a plan", () => {
 describe("each kind of account gets the right words and a way that really unlocks", () => {
   const view = (viewer: AuditViewer, locale: Locale = "en", trialDays = 3): ReportView => buildReportView({ report: makeReport(), viewer, locale, freeLimit: 5, trialDays });
 
-  it("visitor: what a free account gives beside what the trial or a plan opens", () => {
+  it("visitor: what the trial or a plan opens, and nothing about a free plan (closed, 2026-12-20)", () => {
     const { unlock } = view({ kind: "anonymous" });
-    expect(unlock?.account?.points.join(" ")).toContain("This report as you see it now");
-    expect(unlock?.account?.points.join(" ")).toContain("up to 10 pages");
+    expect(unlock).toMatchObject({ visitor: true, canTry: true });
     expect(unlock?.trial.points.join(" ")).toContain("Every finding in this report");
     expect(unlock?.trial.points.join(" ")).toContain("3 days free");
     expect(unlock?.body).toMatch(/^\d+ more findings about example\.com are ready\. The free trial or any paid plan/);
@@ -285,7 +284,7 @@ describe("each kind of account gets the right words and a way that really unlock
 
   it("free account: told that its account shows the same, and sent to the plans", () => {
     const { unlock } = view({ kind: "free", websiteId: "w1", hasWebsite: true });
-    expect(unlock?.account).toBeNull();
+    expect(unlock?.visitor).toBe(false);
     expect(unlock?.body).toContain("Your free account shows the same findings as this page.");
     expect(unlock?.trial.href).toBe("/billing?site=w1#plan");
     expect(unlockHref({ kind: "free", websiteId: null, hasWebsite: true }, "example.com", "en")).toBe("/billing#plan");

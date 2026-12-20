@@ -30,7 +30,9 @@ export const fulfilClubPayPalOrder: Fulfilment = async (row) => {
 export async function clubPayPalReturnPath(purchaseId: string, state: string): Promise<string> {
   const [purchase] = await db.select({ details: clubPurchases.details }).from(clubPurchases).where(eq(clubPurchases.id, purchaseId)).limit(1);
   if (state === "voided" || state === "failed") await failClubPurchase(purchaseId);
-  const base = purchase?.details?.returnPath?.startsWith("/network/") ? purchase.details.returnPath : PROMOTE_PATH;
+  const path = purchase?.details?.returnPath;
+  // Written by us (purchases.ts), still only ever the Network's pages or the sign-up's profile review.
+  const base = path && /^\/(network\/|onboarding\/profile\?)/.test(path) ? path : PROMOTE_PATH;
   const paid = state === "completed" ? "success" : state === "voided" ? "cancelled" : state === "failed" ? "failed" : "pending";
   return `${base}${base.includes("?") ? "&" : "?"}paid=${paid}`;
 }

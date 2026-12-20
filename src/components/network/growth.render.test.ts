@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { CollabView } from "@/lib/club/collaborations";
 import { achievementsFor, type ProfileStats } from "@/lib/club/engage-rules";
 import type { OwnedProfile } from "@/lib/club/ownership";
-import { ENGAGE_COPY } from "@/lib/i18n/network";
 import { GROWTH_COPY } from "@/lib/i18n/network-growth";
 
 /**
@@ -59,17 +58,6 @@ const reputation = (extra: Partial<ReputationData> = {}): ReputationData => ({
   total: 620,
   month: 120,
   activity: [{ id: "e1", reason: "collaboration", amount: 150, createdAt: NOW, source: { handle: "other", businessName: "Other Co" } }],
-  rewards: {
-    streak: { current: 2, best: 2, today: "2026-12-04", active: true },
-    todayTasks: [],
-    milestones: [
-      { id: "streak-7", current: 2, target: 7, claimed: false, ready: false, blocked: false },
-      { id: "streak-14", current: 2, target: 14, claimed: false, ready: false, blocked: false },
-      { id: "streak-30", current: 2, target: 30, claimed: false, ready: false, blocked: false },
-      { id: "referral-5", current: 5, target: 5, claimed: false, ready: true, blocked: true },
-    ],
-    referrals: 5,
-  },
   achievements: achievementsFor(stats),
   done: [],
   credits: 12,
@@ -100,13 +88,6 @@ describe("the reputation page (growth)", () => {
     expect(out).toContain(" / 30");
   });
 
-  it("keeps the Pro reward waiting while the profile has Pro", () => {
-    const out = html(createElement(ReputationView, { locale: "en", data: reputation() }));
-    expect(out).toContain("Available when on Free");
-    expect(out).not.toContain("Claim reward");
-    const fr = html(createElement(ReputationView, { locale: "fr", data: reputation() }));
-    expect(fr).toContain(ENGAGE_COPY.fr.rewards.availableOnFree);
-  });
 });
 
 describe("challenges (growth)", () => {

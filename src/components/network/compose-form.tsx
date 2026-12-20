@@ -8,12 +8,14 @@ import { BACKGROUND_SWATCHES, backgroundCss, type BackgroundKey } from "@/lib/cl
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_FEED_COPY, LINK_EXAMPLE } from "@/lib/i18n/dec17-network-feed";
+import { DEC19_NETWORK_COPY } from "@/lib/i18n/dec19-network";
 import { DEC17_OPPORTUNITIES_COPY } from "@/lib/i18n/dec17-network-opportunities";
 import { format as fill, plural } from "@/lib/i18n/format";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
 import { PhotoTray, type usePhotoDraft } from "./compose-photos";
 import { ComposerIcon } from "./composer-icon";
+import { VideoCover, type Cover } from "./video-cover";
 
 /**
  * The fields of the post window's nine formats (16 Dec 2026 design
@@ -47,6 +49,10 @@ export function ComposeForm({
   video,
   onVideo,
   onRemoveVideo,
+  cover,
+  onCoverMoment,
+  onCoverPicture,
+  onCoverReset,
 }: {
   /** The fields' ids start with it, so the window can focus the one with a problem. */
   id: string;
@@ -62,13 +68,19 @@ export function ComposeForm({
   addLimit: number;
   onPhotos: (files: File[]) => void;
   onPicture: (files: File[]) => void;
-  video: { name: string | null } | null;
+  video: { name: string | null; preview: string | null } | null;
   onVideo: (file: File) => void;
   onRemoveVideo: () => void;
+  /** The cover chosen for the video; null: the automatic one. */
+  cover: Cover | null;
+  onCoverMoment: (picture: Blob) => void;
+  onCoverPicture: (file: File, shape: number | null) => void;
+  onCoverReset: () => void;
 }) {
   const copy = DEC17_FEED_COPY[locale].fields;
   const feed = FEED_COPY[locale].composer;
   const photoCopy = DEC12_NETWORK_COPY[locale].photos;
+  const several = DEC19_NETWORK_COPY[locale].photos;
   const text = composeTextLimit(format);
 
   const error = (field: ComposeField) =>
@@ -130,9 +142,18 @@ export function ComposeForm({
           {area(copy.caption, copy.captionHint, false)}
           <FilePicker
             id={`${id}-media`}
-            label={copy.photos}
+            label={addLimit > 1 ? several.label : copy.photos}
             button={plural(copy.photosButton, addLimit)}
-            hint={plural(copy.photosHint, addLimit, { max: addLimit })}
+            hint={
+              <>
+                {addLimit > 1 ? (
+                  <span className="rgn-several">
+                    <b>{several.several}</b> <span className="rgn-several-keys">{several.severalKeys}</span>
+                  </span>
+                ) : null}
+                {plural(copy.photosHint, addLimit, { max: addLimit })}
+              </>
+            }
             icon="photo"
             accept="image/*"
             multiple={addLimit > 1}
@@ -157,6 +178,9 @@ export function ComposeForm({
                 <ComposerIcon name="close" />
               </button>
             </div>
+          ) : null}
+          {video?.preview ? (
+            <VideoCover key={video.preview} id={id} locale={locale} src={video.preview} cover={cover} onMoment={onCoverMoment} onPicture={onCoverPicture} onReset={onCoverReset} />
           ) : null}
         </>
       );

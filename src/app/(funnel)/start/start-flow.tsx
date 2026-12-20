@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock, ExternalLink, FileText, Globe, HelpCircle, Lock, Map as MapIcon, MapPin, PenLine, Search, Sparkles, UserX, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock, ExternalLink, FileText, Globe, HelpCircle, Map as MapIcon, MapPin, PenLine, Search, Sparkles, UserX, Users, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -67,8 +67,7 @@ const notReadYet = () => null;
  *
  * Moving writes the address with the browser's own history (Next keeps its
  * router in step), so nothing is loaded between two questions, and back and
- * forward work. Nothing here waits or counts down; the one count is the Free
- * plan's places taken, on its card, as /pricing shows it.
+ * forward work. Nothing here waits or counts down.
  */
 export function StartFlow(content: StartContent) {
   const { locale } = content;
@@ -386,17 +385,16 @@ function Answers<T extends string>({
 
 /**
  * /pricing's plans (start-plans.ts) in the funnel's look, in /pricing's order:
- * the bundle across the row, then the Monthly / Yearly switch over Free, Grow
- * and Scale. Each button signs up for its plan with the address given.
+ * the Monthly / Yearly switch over Starter, Grow and Scale, then the bundle
+ * across the row. Each button signs up for its plan with the address given.
  * Stacked on a phone, one row from a laptop on.
  */
 function PlanCards({ plans, href }: { plans: StartPlans; href: (tier: string) => string }) {
   const [period, setPeriod] = useState<"monthly" | "yearly">("monthly");
   const billing = plans.billing;
-  const card = (plan: StartPlanCard) => <PlanCard key={plan.tier} card={plan} period={period} href={href(plan.signUpTier)} />;
+  const card = (plan: StartPlanCard) => <PlanCard key={plan.tier} card={plan} period={period} href={href(plan.tier)} />;
   return (
     <section aria-label={billing?.sectionLabel} className="mx-auto mt-9 grid max-w-xl gap-4 lg:max-w-none">
-      {plans.cards.filter((plan) => plan.wide).map(card)}
       {billing ? (
         <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
           <div role="group" aria-label={billing.label} className="inline-flex rounded-full border bg-card p-1">
@@ -416,6 +414,7 @@ function PlanCards({ plans, href }: { plans: StartPlans; href: (tier: string) =>
         </div>
       ) : null}
       <div className="grid gap-4 lg:grid-cols-3">{plans.cards.filter((plan) => !plan.wide).map(card)}</div>
+      {plans.cards.filter((plan) => plan.wide).map(card)}
       <a href={plans.compare.href} target="_blank" rel="noopener" className="mx-auto inline-flex min-h-11 items-center gap-1 text-sm font-medium text-foreground underline underline-offset-4">
         {plans.compare.label}
         <ExternalLink className="size-3.5" aria-hidden="true" />
@@ -467,14 +466,6 @@ function PlanCard({ card, period, href }: { card: StartPlanCard; period: "monthl
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </Button>
-        {card.counter ? (
-          <div className="mt-3 text-xs text-muted-foreground">
-            <p>{card.counter.text}</p>
-            <div role="progressbar" aria-label={card.counter.label} aria-valuemin={0} aria-valuemax={card.counter.cap} aria-valuenow={card.counter.taken} className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-primary" style={{ width: `${card.counter.percent}%` }} />
-            </div>
-          </div>
-        ) : null}
         {card.note ? <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{bold(card.note)}</p> : null}
       </div>
       <div className={cn("mt-5 min-w-0 border-t pt-5", card.wide && "lg:mt-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10")}>
@@ -483,12 +474,6 @@ function PlanCard({ card, period, href }: { card: StartPlanCard; period: "monthl
           {card.features.map((feature) => (
             <li key={feature} className="flex items-start gap-2.5">
               <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-              <span className="min-w-0">{bold(feature)}</span>
-            </li>
-          ))}
-          {card.locked.map((feature) => (
-            <li key={feature} className="flex items-start gap-2.5 opacity-70">
-              <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span className="min-w-0">{bold(feature)}</span>
             </li>
           ))}

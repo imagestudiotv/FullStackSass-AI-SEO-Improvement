@@ -34,6 +34,9 @@
  * Runs against sandbox unless PAYPAL_ENV=live (exactly "live" or "sandbox";
  * anything else stops it). Live also needs --live.
  *
+ * --dry-run READS ONLY: it looks at PayPal and the database and prints every
+ * product and plan it WOULD create. Run it first, always.
+ *
  * IT WRITES TO THE DATABASE IN DIRECT_URL - from .env.local, which is
  * PRODUCTION, unless the shell sets another. The host is printed first.
  * plans.paypal_plan_id holds ONE mode's ids, so a stored id this mode cannot
@@ -44,6 +47,7 @@
  * ones and break every PayPal checkout.
  *
  *   npm run paypal:setup                                  (sandbox)
+ *   npm run paypal:setup -- --live --dry-run              (live, changes nothing)
  *   npm run paypal:setup -- --live                        (live)
  *   npm run paypal:setup -- --live --switch-mode          (sandbox ids -> live)
  */
@@ -52,6 +56,7 @@ import postgres from "postgres";
 
 import { CATALOG_VERSION, isBundleTier } from "./plan-catalog.mjs";
 import { freeTrialDays, planBody, TRIAL_DAYS } from "./paypal-plans.mjs";
+import { readOnlySql } from "./dry-run.mjs";
 
 nextEnv.loadEnvConfig(process.cwd());
 
@@ -62,6 +67,13 @@ if (ENV !== "live" && ENV !== "sandbox") {
   process.exit(1);
 }
 const LIVE = ENV === "live";
+// A misspelt flag must not turn a dry run into a real one.
+const unknown = process.argv.slice(2).filter((arg) => !["--live", "--dry-run", "--switch-mode", "--remote-database"].includes(arg));
+if (unknown.length > 0) {
+  console.error(`Unknown argument(s): ${unknown.join(" ")}. Nothing was changed.`);
+  process.exit(2);
+}
+const DRY = process.argv.includes("--dry-run");
 const SWITCH_MODE = process.argv.includes("--switch-mode");
 const BASE = LIVE
   ? "https://api-m.paypal.com"
@@ -95,7 +107,7 @@ function databaseTarget(url) {
   }
 }
 
-console.log(`Mode: ${LIVE ? "LIVE" : "SANDBOX"}`);
+console.log(`Mode: ${LIVE ? "LIVE" : "SANDBOX"}${DRY ? ", DRY RUN: nothing is created or changed" : ""}`);
 console.log(`Database: ${databaseTarget(DIRECT_URL)}  <- plan ids are written HERE\n`);
 
 /** Whether DIRECT_URL is a database on this machine. */
@@ -137,7 +149,13 @@ async function token() {
 
 const ACCESS = await token();
 
+let wouldMake = 0;
 async function api(path, init = {}) {
+  // Every write to PayPal is a POST, PATCH or PUT through here.
+  if (DRY && init.method && init.method !== "GET") {
+    wouldMake += 1;
+    return { id: `(dry-run-${wouldMake})` };
+  }
   const response = await fetch(`${BASE}${path}`, {
     ...init,
     headers: {
@@ -161,7 +179,8 @@ async function api(path, init = {}) {
   return body;
 }
 
-const sql = postgres(DIRECT_URL, { connect_timeout: 30 });
+const sqlClient = postgres(DIRECT_URL, { connect_timeout: 30 });
+const sql = DRY ? readOnlySql(sqlClient) : sqlClient;
 
 /** The offer plans' columns (migration 0088); before that migration only the first two kinds are made. */
 const [{ count: offerColumns }] = await sql`
@@ -378,5 +397,6 @@ if (HAS_OFFER_COLUMNS) {
       : `${noOffer.length} plan(s) without offer plans: the win-back discount is card-only for them (REPGET needs none).`,
   );
 }
+if (DRY) console.log(`\nDRY RUN: nothing was created or changed. A real run would make ${wouldMake} product(s) and plan(s) at PayPal: the lines above that say "created".`);
 
 await sql.end();

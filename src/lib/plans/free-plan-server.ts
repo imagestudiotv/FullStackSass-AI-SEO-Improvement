@@ -19,12 +19,14 @@ import {
 import type { Executor } from "@/lib/db/types";
 import {
   FREE_PLAN,
+  FREE_PLAN_CLOSED,
   FREE_PLAN_DEFAULT_CAP,
   freePlanCounter,
   isRetiredFromSale,
   type FreePlanCounter,
   type FreePlanPauseReason,
 } from "@/lib/plans/free-plan";
+import { grantActiveSql, workspaceHasGrant } from "@/lib/plans/grants";
 
 /**
  * The Free plan's server side (lib/plans/free-plan.ts has what it includes):
@@ -33,7 +35,8 @@ import {
  *
  * A website is ON FREE when its workspace started Free for it (a
  * free_plan_accounts row) and it has no entitled subscription - a plan, once
- * bought, always wins (lib/usage.ts resolvePlan).
+ * bought, always wins (lib/usage.ts resolvePlan). While a free Grow period
+ * runs (grants.ts) it is on Grow, not on Free; afterwards it is on Free again.
  */
 
 /** Statuses that mean the website pays (lib/usage.ts ENTITLED_STATUSES). */
@@ -130,6 +133,8 @@ export type StartFreePlanRefusal =
   | "has_plan"
   | "other_website"
   | "domain_taken"
+  /** Free is closed for new customers (free-plan.ts FREE_PLAN_CLOSED). */
+  | "closed"
   | "full";
 
 export type StartFreePlanResult =
@@ -155,6 +160,10 @@ export type StartFreePlanResult =
  * sign-ups get no Free allowance; the card sends them to the paid plans'
  * free trial instead.
  *
+ * CLOSED for new customers since 2026-12-19 (FREE_PLAN_CLOSED): a workspace
+ * that never started Free is refused whatever the cap says. One that did
+ * keeps it, as the next paragraph says.
+ *
  * A workspace whose Free website was deleted may start Free again for a new
  * one: the row moves to it (the old domain is released).
  */
@@ -170,7 +179,8 @@ export async function startFreePlan(input: StartFreePlanInput, executor: Executo
       .innerJoin(websites, eq(websites.id, freePlanAccounts.websiteId))
       .where(and(eq(freePlanAccounts.organizationId, input.organizationId), eq(freePlanAccounts.websiteId, input.websiteId)))
       .limit(1);
-    return own ? { ok: true, alreadyStarted: true } : { ok: false, reason: "email_unverified" };
+    if (own) return { ok: true, alreadyStarted: true };
+    return { ok: false, reason: FREE_PLAN_CLOSED && !(await hasFreePlanAccount(input.organizationId, executor)) ? "closed" : "email_unverified" };
   }
 
   return executor.transaction(async (tx) => {
@@ -190,6 +200,7 @@ export async function startFreePlan(input: StartFreePlanInput, executor: Executo
       .limit(1);
     if (mine?.websiteId === site.id) return { ok: true as const, alreadyStarted: true };
     if (mine && mine.websiteId !== null) return { ok: false as const, reason: "other_website" as const };
+    if (!mine && FREE_PLAN_CLOSED) return { ok: false as const, reason: "closed" as const };
 
     const [paying] = await tx
       .select({ id: subscriptions.id })
@@ -228,6 +239,12 @@ export async function startFreePlan(input: StartFreePlanInput, executor: Executo
   });
 }
 
+/** Whether this workspace ever started Free: while Free is closed for new customers, only these may still use it. */
+export async function hasFreePlanAccount(organizationId: string, executor: Pick<Executor, "select"> = db): Promise<boolean> {
+  const [row] = await executor.select({ id: freePlanAccounts.id }).from(freePlanAccounts).where(eq(freePlanAccounts.organizationId, organizationId)).limit(1);
+  return Boolean(row);
+}
+
 /** Which of these websites are on Free now (isFreePlanWebsite, for a list of them at once). */
 export async function freePlanWebsiteIds(websiteIds: string[], executor: Pick<Executor, "select"> = db): Promise<Set<string>> {
   if (websiteIds.length === 0) return new Set();
@@ -237,6 +254,7 @@ export async function freePlanWebsiteIds(websiteIds: string[], executor: Pick<Ex
     .where(
       and(
         inArray(freePlanAccounts.websiteId, websiteIds),
+        sql`not ${grantActiveSql(freePlanAccounts.websiteId)}`,
         sql`not exists (
           select 1 from ${subscriptions} s
           where s.website_id = ${freePlanAccounts.websiteId}
@@ -259,6 +277,7 @@ export async function isFreePlanWebsite(websiteId: string, executor: Pick<Execut
     .where(
       and(
         eq(freePlanAccounts.websiteId, websiteId),
+        sql`not ${grantActiveSql(freePlanAccounts.websiteId)}`,
         sql`not exists (
           select 1 from ${subscriptions} s
           where s.website_id = ${websiteId}
@@ -279,6 +298,7 @@ export function onFreePlan(websiteId: AnyColumn | SQL): SQL {
   return sql`exists (
     select 1 from ${freePlanAccounts} fp
     where fp.website_id = ${websiteId}
+      and not ${grantActiveSql(sql`fp.website_id`)}
       and not exists (
         select 1 from ${subscriptions} fs
         where fs.website_id = fp.website_id
@@ -339,7 +359,7 @@ export async function isFreeWorkspace(organizationId: string, executor: Pick<Exe
       ),
     )
     .limit(1);
-  return Boolean(row);
+  return Boolean(row) && !(await workspaceHasGrant(organizationId, executor));
 }
 
 const cents = (usd: string | number | null | undefined) => Math.round(Number(usd ?? 0) * 100);
@@ -410,6 +430,7 @@ export async function freePlanDaySpendCents(now: Date = new Date(), executor: Pi
           select 1 from ${freePlanAccounts} f
           where f.organization_id = ${usageEvents.organizationId}
             and f.website_id is not null
+            and not ${grantActiveSql(sql`f.website_id`, now)}
             and not exists (
               select 1 from ${subscriptions} s
               where s.website_id = f.website_id

@@ -16,6 +16,8 @@ import { listPlans } from "@/lib/billing";
 import { readCheckoutReturn, startedDashboardPath } from "@/lib/billing/return-to";
 import { hasUnfinishedPayPalApproval, isTrialEligible, planScreenOffer } from "@/lib/billing/checkouts";
 import { DIRECT_PURCHASE } from "@/lib/i18n/direct-purchase";
+import { KEEP_FREE_COPY } from "@/lib/i18n/free-plan";
+import { planOfferCopy } from "@/lib/i18n/plan-offer";
 import { pricingPageCopy, type PricingTierId } from "@/lib/i18n/pricing-page";
 import { db } from "@/lib/db";
 import { getOnboardingState } from "@/lib/onboarding/steps";
@@ -28,17 +30,22 @@ import { MESSAGES_PER_DAY } from "@/lib/club/config";
 import { clubProfiles, websites } from "@/lib/db/schema";
 import { networkFunnelCopy } from "@/lib/i18n/network-funnel";
 import { NETWORK_FUNNEL_TIERS } from "@/lib/club/funnel";
+import { formatEuro } from "@/lib/club/pay-config";
+import { payMethodsFor } from "@/lib/club/pay-prices";
+import { proPrices } from "@/lib/club/shell-rules";
+import { NETWORK_JOIN_COPY } from "@/lib/i18n/network-join";
+import { NETWORK_PAY_COPY } from "@/lib/i18n/network-pay";
+import { pointsEnabled } from "@/lib/points/switch";
 import { requireOrg } from "@/lib/tenant";
 import { format } from "@/lib/i18n/format";
-import { freePlanCopy } from "@/lib/i18n/free-plan";
-import { FREE_TIER, freePlanDisplay } from "@/lib/plans/free-plan";
+import { freePlanDisplay } from "@/lib/plans/free-plan";
 import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
 import { getFreePlanCounter } from "@/lib/plans/free-plan-server";
 import { autoStartedFree } from "@/lib/plans/auto-free";
 import { OnboardingQuestions } from "@/components/onboarding/onboarding-questions";
 import { ONBOARDING_QUESTIONS_COPY } from "@/lib/i18n/onboarding-questions";
 import { CheckoutPending } from "./checkout-pending";
-import { FreeStep } from "./free-step";
+import { NetworkJoinStep } from "./network-join-step";
 import { NetworkPlanStep, type NetworkPaidCard } from "./network-plan-step";
 import { PlanStep } from "./plan-step";
 
@@ -47,7 +54,9 @@ export const metadata = { title: "Choose your plan" };
 export const dynamic = "force-dynamic";
 
 /**
- * The plan: the last step, then the dashboard (Stripe, PayPal, or Free at once).
+ * The plan: the last step, then the dashboard (Stripe or PayPal). An old
+ * ?plan=free link opens the paid plans: Free is closed for new customers
+ * (Daniel, 2026-12-19).
  *
  * The client: "I think after these steps, the user should be redirected to
  * billing page" — agreed, and this is that page, inside the onboarding shell
@@ -160,6 +169,41 @@ export default async function OnboardingPlanPage({
   }
 
   /*
+    The Network's own choice (client, 2026-12-19; the switch in Admin -> Free
+    Grow): Free or Business Pro, with the Grow plans one link away. A plan
+    named in the address is that plan's step, as below.
+  */
+  if (isNetworkSource(typeof params.source === "string" ? params.source : null) && !chosenTier && (await pointsEnabled())) {
+    const [site] = await db.select({ domain: websites.domain, brandName: websites.brandName }).from(websites).where(eq(websites.id, state.websiteId)).limit(1);
+    const pro = NETWORK_PAY_COPY[locale].pro;
+    const prices = proPrices();
+    const month = payMethodsFor("pro_month");
+    const year = payMethodsFor("pro_year");
+    const words = networkFunnelCopy(locale).plans;
+    const siteQuery = `site=${encodeURIComponent(state.websiteId)}`;
+    return (
+      <NetworkJoinStep
+        copy={NETWORK_JOIN_COPY[locale].join}
+        words={{ progressWebsite: words.progressWebsite, progressPlan: words.progressPlan, back: words.back, paypal: words.paypal }}
+        websiteId={state.websiteId}
+        businessName={site?.brandName?.trim() || site?.domain || ""}
+        freeFeatures={pro.freeFeatures}
+        proFeatures={pro.proFeatures}
+        prices={{
+          free: formatEuro(0, locale),
+          month: formatEuro(prices.monthCents, locale),
+          year: formatEuro(prices.yearCents, locale),
+          yearPerMonth: formatEuro(prices.yearPerMonthCents, locale),
+          savePercent: prices.savePercent,
+        }}
+        methods={{ month: { card: month.card, paypal: month.paypal }, year: { card: year.card, paypal: year.paypal } }}
+        websiteHref={`/onboarding/website?source=network&change=${encodeURIComponent(state.websiteId)}`}
+        growHref={`/onboarding/plan?${siteQuery}&plan=grow`}
+      />
+    );
+  }
+
+  /*
     The Network funnel (client, 2026-12-08, repget-funnel-business-pro-preview.html):
     Free first, then Grow and Scale with the Business Pro profile
     included; Free goes on to the profile review, a paid plan to checkout and
@@ -245,17 +289,6 @@ export default async function OnboardingPlanPage({
     : allPlans.filter((plan) => plan.interval === "year" && !isDirectPurchaseTier(plan.tier)).map(toPickerPlan);
   // REPGET is applied by itself (2026-11-11): the launch price, said on screen while it is on; else the win-back offer, for an account that was sent it.
   const offerOn = await planScreenOffer(db, orgId);
-  /*
-    The Free plan (2026-11-19, lib/plans/free-plan.ts), in Launch's place:
-    on screen alone when its button was pressed (?plan=free) - one click, no
-    card, no billing - and offered under a paid plan otherwise, while spots
-    are left. The paid plans keep their free trial.
-  */
-  const freeCounter = await getFreePlanCounter();
-  const freeCard = freePlanDisplay(locale, freeCounter, await freeFlowEnabled());
-  const freeWords = freePlanCopy(locale).app;
-  const sitePart = siteParam ? `site=${encodeURIComponent(siteParam)}&` : "";
-  const showFree = chosenTier === FREE_TIER && !direct;
   // What each plan includes, in the reader's language: the pricing page's own lists (lib/plans/benefits.ts).
   const benefits: Record<string, string[]> = {};
   for (const plan of [...monthlyPlans, ...annualPlans]) {
@@ -323,48 +356,33 @@ export default async function OnboardingPlanPage({
         <OnboardingQuestions websiteId={state.websiteId} t={t.app.quality} lead={ONBOARDING_QUESTIONS_COPY[locale].lead} />
         <div className="grid items-stretch gap-10 lg:grid-cols-2 lg:gap-12">
           <div>
-            {showFree ? (
-              <FreeStep
-                websiteId={state.websiteId}
-                card={freeCard}
-                // Free already started for this website: pressing it only goes on, no code to ask (startFreePlan).
-                emailVerified={session.user.emailVerified === true || choosing}
-                email={session.user.email}
-                paidHref={`/onboarding/plan?${sitePart}plan=grow`}
-                paidLabel={format(freeWords.seePaid, { days: TRIAL_DAYS })}
-                title={freeWords.stepTitle}
-              />
-            ) : (
-              <>
-                <PlanStep
-                  initialTier={chosenTier}
-                  t={t.app.onboarding}
-                  monthlyPlans={monthlyPlans}
-                  annualPlans={annualPlans}
-                  paypalAvailable={paypalAvailable}
-                  offerCopy={offerOn === "repget" ? OFFER_CODE[locale] : offerOn === "winback" ? WINBACK_OFFER_CODE[locale] : null}
-                  directPurchase={direct ? DIRECT_PURCHASE[locale] : null}
-                  paypalPlanIds={paypalPlanIds}
-                  paypalTrialPlanIds={paypalTrialPlanIds}
-                  websiteId={state.websiteId}
-                  trialEligible={trialEligible}
-                  emailVerified={session.user.emailVerified === true}
-                  email={session.user.email}
-                  benefits={benefits}
-                  descriptions={descriptions}
-                  usageNote={page.compare.usageNote}
-                  paypalPendingCopy={PAYPAL_PENDING_COPY[locale]}
-                />
-                {/* Free, offered beside the paid plan while spots are left (never beside a direct purchase). */}
-                {!direct && !freeCard.counter?.full ? (
-                  <p className="mt-4 text-center text-sm text-muted-foreground">
-                    <a href={`/onboarding/plan?${sitePart}plan=${FREE_TIER}`} className="font-medium text-foreground underline underline-offset-2">
-                      {freeWords.preferFree}
-                    </a>
-                  </p>
-                ) : null}
-              </>
-            )}
+            <PlanStep
+              initialTier={chosenTier}
+              t={t.app.onboarding}
+              monthlyPlans={monthlyPlans}
+              annualPlans={annualPlans}
+              paypalAvailable={paypalAvailable}
+              offerCopy={offerOn === "repget" ? OFFER_CODE[locale] : offerOn === "winback" ? WINBACK_OFFER_CODE[locale] : null}
+              directPurchase={direct ? DIRECT_PURCHASE[locale] : null}
+              paypalPlanIds={paypalPlanIds}
+              paypalTrialPlanIds={paypalTrialPlanIds}
+              websiteId={state.websiteId}
+              trialEligible={trialEligible}
+              emailVerified={session.user.emailVerified === true}
+              email={session.user.email}
+              benefits={benefits}
+              descriptions={descriptions}
+              usageNote={planOfferCopy(locale).compare.note}
+              paypalPendingCopy={PAYPAL_PENDING_COPY[locale]}
+            />
+            {/* Already on Free (started by RepGet itself, before Free closed for new customers): the way on without a paid plan. */}
+            {choosing ? (
+              <p className="mt-4 text-center text-sm text-muted-foreground">
+                <a href={`/dashboard?site=${encodeURIComponent(state.websiteId)}`} className="font-medium text-foreground underline underline-offset-2">
+                  {KEEP_FREE_COPY[locale]}
+                </a>
+              </p>
+            ) : null}
             {/*
               No "free trial or paid plan" comparison here any more (it was
               under the card from 2026-10-27): the 3-day trial IS the plan,

@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { PublishedLink } from "@/components/articles/published-link";
 import { PARTNER_LINK_SCOPE, PartnerLinkStyles } from "@/components/partner-link-styles";
 import { useRefreshWhile } from "@/components/refresh-while";
 import { RichTextEditor } from "@/components/rich-text-editor";
@@ -32,6 +33,7 @@ import { WorkspaceSection } from "@/components/workspace/section";
 import { useUnsavedChanges } from "@/components/workspace/use-unsaved-changes";
 import { regenerateArticle, updateArticle, type ArticleDetail } from "@/lib/articles/actions";
 import { listReusableImages, uploadInlineImage } from "@/lib/articles/image-actions";
+import { liveArticleUrl } from "@/lib/articles/live-url";
 import { articleStats } from "@/lib/articles/stats";
 import { ARTICLE_DELIVERY } from "@/lib/i18n/article-delivery";
 import { OWNER_PUBLISHED_COPY } from "@/lib/i18n/dec16-live";
@@ -43,6 +45,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { CONTENT_COPY } from "@/lib/i18n/content-improvements";
 import { format, formatNumber, intlTag, plural } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
+import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
 import { localiseFreePlanMessage } from "@/lib/plans/free-plan";
 import { publishArticle } from "@/lib/publishing/actions";
 import { ARTICLE_WAITING_STEP } from "@/lib/spending/services";
@@ -80,11 +83,6 @@ function stepLabel(step: string | null, t: Messages["app"]["editor"]): string {
   if (step === "outline") return t.planningOutline;
   if (step === "body") return t.writingBody;
   return t.starting;
-}
-
-/** Only an absolute address is a link to the customer's site (a provider can report a bare path). */
-function siteUrl(url: string | null): string | null {
-  return url && /^https?:\/\//i.test(url) ? url : null;
 }
 
 export type ArticleEditorProps = {
@@ -381,7 +379,7 @@ export function ArticleEditor({
         setPluginNotice({
           tone: "success",
           text: status === "publish" ? t.publishedToSite : t.sentAsDraftToSite,
-          href: siteUrl(publishedUrl) ?? undefined,
+          href: liveArticleUrl("published", publishedUrl) ?? undefined,
         });
       } else if (facts.destination.kind === "plugin" && queued) {
         setPluginNotice({ tone: "warning", text: t.publishViaPlugin });
@@ -490,7 +488,9 @@ export function ArticleEditor({
     slug: t.slugLabel,
     bodyHtml: t.articleContent,
   };
-  const liveUrl = siteUrl(article.publishedUrl);
+  // Only where it can really be read: a draft kept on the website has an address too.
+  const onSite = facts.liveOnSite || article.status === "published";
+  const liveUrl = liveArticleUrl(onSite ? "published" : article.status, article.publishedUrl);
   const wordPressPost =
     facts.destination.kind === "direct" && facts.destination.provider === "wordpress" && Boolean(article.publishedUrl);
 
@@ -577,6 +577,8 @@ export function ArticleEditor({
                 {t.viewOnSite}
               </a>
             </Button>
+          ) : article.status === "published" ? (
+            <PublishedLink url={null} copy={PUBLISHING_CENTER[locale]} className="shrink-0 self-start sm:pt-2" />
           ) : null}
         </div>
       </div>

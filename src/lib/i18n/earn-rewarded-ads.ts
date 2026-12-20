@@ -30,6 +30,12 @@ export type EarnRewardedAdsCopy = {
   /** "+{credits} credits added to your balance." */
   success: string;
   noFill: string;
+  /** While the card waits after "no ad": the mark beside the title, why, and "Try again in {time}". */
+  noAdsBadge: string;
+  noAdsBody: string;
+  noAdsRetry: string;
+  /** An ad was ready and did not open. */
+  notShown: string;
   blocked: string;
   unsupported: string;
   closedEarly: string;
@@ -64,6 +70,10 @@ const en: EarnRewardedAdsCopy = {
   claiming: "Adding your credits…",
   success: "+{credits} credits added to your balance.",
   noFill: "No ad is available right now. Please try again later.",
+  noAdsBadge: "No ads right now",
+  noAdsBody: "Our ad partner, Google, has no ad for you at the moment. It is nothing you did, and it did not use up an ad from your daily limit. The other ways on this page earn credits too.",
+  noAdsRetry: "Try again in {time}",
+  notShown: "The ad could not be opened, so no credits were added. Please try again.",
   blocked: "The ad could not load. An ad blocker, a privacy setting or the connection may be stopping it.",
   unsupported: "Ads cannot be shown in this browser or on this screen.",
   closedEarly: "The ad was closed before the end, so no credits were added.",
@@ -95,6 +105,10 @@ const es: EarnRewardedAdsCopy = {
   claiming: "Añadiendo sus créditos…",
   success: "+{credits} créditos añadidos a su saldo.",
   noFill: "No hay ningún anuncio disponible en este momento. Inténtelo de nuevo más tarde.",
+  noAdsBadge: "No hay anuncios ahora",
+  noAdsBody: "Google, nuestro socio publicitario, no tiene ningún anuncio para usted en este momento. No se debe a nada que haya hecho y no cuenta para su límite diario. Las demás formas de esta página también dan créditos.",
+  noAdsRetry: "Inténtelo en {time}",
+  notShown: "No se pudo abrir el anuncio, así que no se añadieron créditos. Inténtelo de nuevo.",
   blocked: "No se pudo cargar el anuncio. Puede que lo impida un bloqueador de anuncios, un ajuste de privacidad o la conexión.",
   unsupported: "No se pueden mostrar anuncios en este navegador o en esta pantalla.",
   closedEarly: "El anuncio se cerró antes del final, así que no se añadieron créditos.",
@@ -126,6 +140,10 @@ const fr: EarnRewardedAdsCopy = {
   claiming: "Ajout de vos crédits…",
   success: "+{credits} crédits ajoutés à votre solde.",
   noFill: "Aucune publicité n’est disponible pour le moment. Veuillez réessayer plus tard.",
+  noAdsBadge: "Pas de publicité pour le moment",
+  noAdsBody: "Google, notre partenaire publicitaire, n’a pas de publicité à vous proposer pour le moment. Vous n’y êtes pour rien et cela ne compte pas dans votre limite quotidienne. Les autres moyens de cette page rapportent aussi des crédits.",
+  noAdsRetry: "Réessayez dans {time}",
+  notShown: "La publicité n’a pas pu s’ouvrir : aucun crédit n’a été ajouté. Veuillez réessayer.",
   blocked: "La publicité n’a pas pu se charger. Un bloqueur de publicités, un réglage de confidentialité ou la connexion l’en empêche peut-être.",
   unsupported: "Les publicités ne peuvent pas s’afficher dans ce navigateur ou sur cet écran.",
   closedEarly: "La publicité a été fermée avant la fin : aucun crédit n’a été ajouté.",
@@ -157,6 +175,10 @@ const it: EarnRewardedAdsCopy = {
   claiming: "Aggiunta dei Suoi crediti…",
   success: "+{credits} crediti aggiunti al Suo saldo.",
   noFill: "Al momento non ci sono annunci disponibili. Riprovi più tardi.",
+  noAdsBadge: "Nessun annuncio al momento",
+  noAdsBody: "Google, il nostro partner pubblicitario, al momento non ha annunci per Lei. Non dipende da Lei e non viene conteggiato nel Suo limite giornaliero. Anche gli altri modi in questa pagina fanno guadagnare crediti.",
+  noAdsRetry: "Riprovi tra {time}",
+  notShown: "Non è stato possibile aprire l’annuncio, quindi non sono stati aggiunti crediti. Riprovi.",
   blocked: "Non è stato possibile caricare l’annuncio. Potrebbe impedirlo un blocco degli annunci, un’impostazione della privacy o la connessione.",
   unsupported: "Non è possibile mostrare annunci in questo browser o su questo schermo.",
   closedEarly: "L’annuncio è stato chiuso prima della fine, quindi non sono stati aggiunti crediti.",
@@ -188,6 +210,10 @@ const de: EarnRewardedAdsCopy = {
   claiming: "Ihre Credits werden gutgeschrieben…",
   success: "+{credits} Credits wurden Ihrem Guthaben gutgeschrieben.",
   noFill: "Im Moment ist keine Werbung verfügbar. Bitte versuchen Sie es später erneut.",
+  noAdsBadge: "Zurzeit keine Werbung",
+  noAdsBody: "Google, unser Werbepartner, hat im Moment keine Werbung für Sie. Das liegt nicht an Ihnen und wird nicht auf Ihr Tageslimit angerechnet. Auch mit den anderen Möglichkeiten auf dieser Seite verdienen Sie Credits.",
+  noAdsRetry: "Wieder in {time}",
+  notShown: "Die Werbung konnte nicht geöffnet werden, daher wurden keine Credits gutgeschrieben. Bitte versuchen Sie es erneut.",
   blocked: "Die Werbung konnte nicht geladen werden. Möglicherweise verhindert das ein Werbeblocker, eine Datenschutzeinstellung oder die Verbindung.",
   unsupported: "In diesem Browser oder auf diesem Bildschirm kann keine Werbung angezeigt werden.",
   closedEarly: "Die Werbung wurde vor dem Ende geschlossen, daher wurden keine Credits gutgeschrieben.",
@@ -219,6 +245,10 @@ const ro: EarnRewardedAdsCopy = {
   claiming: "Se adaugă creditele…",
   success: "+{credits} credite adăugate în soldul dumneavoastră.",
   noFill: "Nu este disponibilă nicio reclamă acum. Încercați din nou mai târziu.",
+  noAdsBadge: "Nicio reclamă momentan",
+  noAdsBody: "Google, partenerul nostru de publicitate, nu are momentan nicio reclamă pentru dumneavoastră. Nu depinde de dumneavoastră și nu se scade din limita zilnică. Și celelalte metode de pe această pagină aduc credite.",
+  noAdsRetry: "Încercați peste {time}",
+  notShown: "Reclama nu a putut fi deschisă, așa că nu s-au adăugat credite. Încercați din nou.",
   blocked: "Reclama nu s-a putut încărca. Este posibil să fie oprită de un blocant de reclame, de o setare de confidențialitate sau de conexiune.",
   unsupported: "Reclamele nu pot fi afișate în acest browser sau pe acest ecran.",
   closedEarly: "Reclama a fost închisă înainte de final, așa că nu s-au adăugat credite.",

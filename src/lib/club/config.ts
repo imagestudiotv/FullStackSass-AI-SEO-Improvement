@@ -33,6 +33,16 @@ export const TEAM_UPVOTERS = 3;
  */
 export const FIRST_UPVOTE_MIN_AGE_MS = 60 * 60 * 1000;
 
+/**
+ * The team profiles also follow every member profile and upvote every post,
+ * each once ever, one per profile or post per UTC day (Daniel, 2026-12-19;
+ * lib/club/team-gestures.ts). New profiles and posts get the first an hour
+ * after they appear (the hourly job), the next ones from club-daily. What
+ * existed before is caught up with a limited number per daily run.
+ */
+export const TEAM_FOLLOW = { newDays: 7, newPerRun: 300, catchUpPerRun: 50 } as const;
+export const TEAM_POST_UPVOTE = { windowDays: 30, newDays: 3, newPerRun: 300, catchUpPerRun: 100 } as const;
+
 /** New profiles the daily job also creates when the analysis event was missed: websites added in the last N days. */
 export const RECENT_WEBSITE_DAYS = 3;
 

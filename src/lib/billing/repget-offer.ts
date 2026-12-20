@@ -1,6 +1,7 @@
 /**
- * The REPGET offer, now the LAUNCH PRICE: 40% off EVERY payment of Launch, Grow
- * and Scale, monthly or yearly, for a subscription started while the offer is on
+ * The REPGET offer, now the LAUNCH PRICE: 40% off EVERY payment of Starter (since
+ * 2026-12-19: EUR 49 a month instead of 82, EUR 490 a year instead of 820),
+ * Launch, Grow and Scale, monthly or yearly, for a subscription started while the offer is on
  * (owner and client, 2026-11-11: "to win the first customers"). EUR 59 / 89 /
  * 209 a month instead of 99 / 149 / 349, EUR 590 / 890 / 2,090 a year instead
  * of 990 / 1,490 / 3,490 - the prices the pricing page shows, to the cent.
@@ -16,7 +17,7 @@
  * and subscriptions that have it keep it.
  *
  * WHY THE SERVER PICKS THE COUPON. The discount is a fixed amount per plan and
- * interval, so it is six Stripe coupons, and a Stripe promotion code points at
+ * interval, so it is one Stripe coupon per plan and interval, and a Stripe promotion code points at
  * one coupon. So REPGET is not a Stripe promotion code: this picks the coupon.
  * Each is `forever` and limited to its tier's product (scripts/plan-catalog.mjs
  * REPGET_STRIPE_COUPONS, created by scripts/stripe-setup.mjs); monthly and
@@ -38,10 +39,10 @@ export const REPGET_EVERY_PAYMENT = true;
 export const OFFER_UNAVAILABLE = `We could not apply the ${REPGET_CODE} discount just now, so nothing was started and you have not been charged. Our team has been told. Please try again later.`;
 
 /** The Stripe coupon for each plan's monthly price. */
-export const REPGET_COUPONS = { launch: "LP40_LAUNCH_M", grow: "LP40_GROW_M", scale: "LP40_SCALE_M" } as const;
+export const REPGET_COUPONS = { starter: "LP40_STARTER_M", launch: "LP40_LAUNCH_M", grow: "LP40_GROW_M", scale: "LP40_SCALE_M" } as const;
 
 /** The Stripe coupon for each plan's yearly price. */
-export const REPGET_YEARLY_COUPONS = { launch: "LP40_LAUNCH_Y", grow: "LP40_GROW_Y", scale: "LP40_SCALE_Y" } as const;
+export const REPGET_YEARLY_COUPONS = { starter: "LP40_STARTER_Y", launch: "LP40_LAUNCH_Y", grow: "LP40_GROW_Y", scale: "LP40_SCALE_Y" } as const;
 
 /** Every coupon this offer puts on a subscription, whichever interval. */
 export const ALL_REPGET_COUPONS: readonly string[] = [...Object.values(REPGET_COUPONS), ...Object.values(REPGET_YEARLY_COUPONS)];
@@ -65,6 +66,7 @@ type CouponRow = {
   equal to scripts/plan-catalog.mjs.
 */
 const COUPONS: Record<keyof typeof REPGET_COUPONS, CouponRow> = {
+  starter: { monthCents: 8200, monthOffCents: 3300, yearCents: 82000, yearOffCents: 33000 },
   launch: { monthCents: 9900, monthOffCents: 4000, yearCents: 99000, yearOffCents: 40000 },
   grow: { monthCents: 14900, monthOffCents: 6000, yearCents: 149000, yearOffCents: 60000 },
   scale: { monthCents: 34900, monthOffCents: 14000, yearCents: 349000, yearOffCents: 140000 },
@@ -91,7 +93,7 @@ function couponRow(plan: OfferPlan): { coupon: string; offCents: number } | null
 
 /**
  * The Stripe coupon for this plan, or null when the offer does not cover it: only
- * Launch, Grow and Scale at their exact catalogue price, the monthly coupon for a
+ * Starter, Launch, Grow and Scale at their exact catalogue price, the monthly coupon for a
  * monthly price and the yearly coupon for a yearly one.
  */
 export function repgetCouponFor(plan: OfferPlan): string | null {

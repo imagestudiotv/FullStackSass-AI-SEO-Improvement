@@ -3,16 +3,14 @@ import { prerender } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOCALES, type Locale } from "@/lib/i18n/config";
-import type { CollectionCard } from "@/lib/club/collections";
 import type { SearchFound } from "@/lib/club/network-search";
 import type { RankedBusiness } from "@/lib/club/rankings";
 import type { ClubViewer } from "@/lib/club/viewer";
 
 /**
- * Business Rankings, Search Network and Business Discovery as they are drawn
+ * Business Rankings and Search Network as they are drawn
  * (16 Dec 2026 design): the podium with 0 to 3 businesses, the search's
- * groups, tabs and empty states, and Discovery for a visitor, a member
- * without facts, a member with a match and a collection's owner.
+ * groups, tabs and empty states.
  */
 
 const data = vi.hoisted(() => ({
@@ -21,12 +19,6 @@ const data = vi.hoisted(() => ({
   asked: [] as unknown[],
   listings: [] as unknown[],
   found: null as unknown,
-  pick: null as unknown,
-  matches: { facts: true, matches: [] as unknown[] },
-  open: [] as unknown[],
-  mine: [] as unknown[],
-  one: null as unknown,
-  connections: {} as Record<string, unknown[]>,
 }));
 
 vi.mock("server-only", () => ({}));
@@ -60,21 +52,10 @@ vi.mock("@/lib/club/network-search", () => ({
     return data.found;
   },
 }));
-vi.mock("@/lib/club/weekly-picks", () => ({ currentWeeklyPick: async () => data.pick }));
-vi.mock("@/lib/club/matching", () => ({ businessMatches: async () => data.matches }));
-vi.mock("@/lib/club/business-connections", () => ({ connectionMarks: async () => new Map(), listConnections: async (_id: string, list: string) => data.connections[list] ?? [] }));
-vi.mock("@/lib/club/collections", () => ({
-  listPublicCollections: async () => ({ total: data.open.length, entries: data.open }),
-  listOwnCollections: async () => data.mine,
-  listSavedCollections: async () => [],
-  getCollection: async () => data.one,
-}));
-vi.mock("@/lib/club/collection-actions", () => ({}));
 vi.mock("@/lib/club/connection-actions", () => ({}));
 vi.mock("@/lib/club/engage-actions", () => ({}));
 vi.mock("@/lib/club/actions", () => ({}));
 
-import { DiscoveryPage } from "./discovery-page";
 import { RankingsPage } from "./rankings-page";
 import { SearchPage } from "./search-page";
 
@@ -94,12 +75,6 @@ beforeEach(() => {
   data.viewer = VISITOR;
   data.asked = [];
   data.listings = [];
-  data.pick = null;
-  data.matches = { facts: true, matches: [] };
-  data.open = [];
-  data.mine = [];
-  data.one = null;
-  data.connections = {};
 });
 
 describe("Business Rankings", () => {
@@ -251,89 +226,12 @@ describe("Search Network", () => {
   });
 });
 
-const other = { id: "22222222-2222-4222-8222-222222222222", handle: "hotel-nord", businessName: "Hotel Nord", logoUrl: null, category: "Hotel" };
-const collection = (over: Partial<CollectionCard> = {}): CollectionCard => ({
-  id: "33333333-3333-4333-8333-333333333333",
-  name: "Good makers",
-  description: "People we like",
-  visibility: "public",
-  createdAt: new Date(),
-  owner: { ...author },
-  businesses: [other],
-  ...over,
-});
-
-describe("Business Discovery", () => {
-  it("gives a visitor the week's business, the join prompt and the collections", async () => {
-    data.open = [collection()];
-    const out = await html(DiscoveryPage({ locale: "en", search: {} }));
-    expect(out).toContain("This week&#x27;s business has not been chosen yet.");
-    expect(out).toContain("Join with your business and see which members complement what you do");
-    expect(out).toContain("/sign-in?next=%2Fnetwork%2Fdiscovery");
-    expect(out).toContain("Explore collection");
-    expect(out).toContain('aria-label="Save collection Good makers"');
-    data.pick = { week: "2026-12-14", note: "A quiet place to work.", business: other };
-    const chosen = await html(DiscoveryPage({ locale: "en", search: {} }));
-    expect(chosen).toContain("A quiet place to work.");
-    expect(chosen).toContain('href="/@hotel-nord"');
-  });
-
-  it("tells a member why they match, and what is missing when nothing can be compared", async () => {
-    data.viewer = MEMBER;
-    data.matches = {
-      facts: true,
-      matches: [
-        { ...other, description: null, reasons: [{ kind: "fields", mine: "Photography", theirs: "Hotel" }, { kind: "open", keys: ["partnerships", "networking"] }, { kind: "language", language: "it" }] },
-        { ...other, id: "x", reasons: [] },
-      ],
-    };
-    const out = await html(DiscoveryPage({ locale: "en", search: { tab: "match" } }));
-    expect(out).toContain("You work in Photography and they work in Hotel");
-    expect(out).toContain("You are both open to: Partnerships and General networking.");
-    expect(out).toContain("Your websites are both in Italian.");
-    expect(out).toContain('href="/network/discovery?tab=match&amp;match=1"');
-    expect(out).toContain("Connect");
-    data.matches = { facts: false, matches: [] };
-    expect(await html(DiscoveryPage({ locale: "en", search: { tab: "match" } }))).toContain(`/network/profile?id=${ME.id}`);
-    data.viewer = { ...MEMBER, profiles: [], acting: null };
-    expect(await html(DiscoveryPage({ locale: "en", search: { tab: "match" } }))).toContain('href="/websites/new"');
-  });
-
-  it("gives a collection's owner its controls, others Save and Report, and a private one nobody", async () => {
-    data.viewer = MEMBER;
-    data.one = collection({ owner: { ...ME } });
-    const own = await html(DiscoveryPage({ locale: "en", search: { collection: collection().id } }));
-    for (const label of ["Add a business", "Edit", "Delete", "Remove Hotel Nord from this collection"]) expect(own).toContain(label);
-    expect(own).not.toContain("Report");
-    data.one = collection();
-    const theirs = await html(DiscoveryPage({ locale: "en", search: { collection: collection().id } }));
-    expect(theirs).toContain("Report");
-    expect(theirs).not.toContain("Remove Hotel Nord");
-    data.one = null;
-    for (const id of [collection().id, "not-an-id"]) expect(await html(DiscoveryPage({ locale: "en", search: { collection: id } }))).toContain("This collection is not available");
-  });
-
-  it("lists requests received and sent, and connections", async () => {
-    data.viewer = MEMBER;
-    const empty = await html(DiscoveryPage({ locale: "en", search: { tab: "connections" } }));
-    expect(empty).toContain("No connection requests yet.");
-    expect(empty).toContain("Discover matches");
-    const row = { ...other, connectionId: "c1", description: null, since: new Date() };
-    data.connections = { received: [row], connected: [{ ...row, connectionId: "c2" }] };
-    const out = await html(DiscoveryPage({ locale: "en", search: { tab: "connections" } }));
-    for (const label of ["Waiting for your answer", "Accept", "Decline", "Connected"]) expect(out).toContain(label);
-    expect(out).not.toContain("Requests you sent");
-  });
-});
-
 describe("every language", () => {
-  it.each(LOCALES)("draws the three screens in %s without a placeholder left", async (locale: Locale) => {
+  it.each(LOCALES)("draws both screens in %s without a placeholder left", async (locale: Locale) => {
     rank(3);
     data.found = found({ counts: { ...found().counts, all: 1, growth: 1 }, total: 1, growth: [{ ...result, kind: "growth", title: "Up" }] });
     data.viewer = MEMBER;
-    data.matches = { facts: true, matches: [{ ...other, description: null, reasons: [{ kind: "open", keys: ["affiliates"] }, { kind: "country", country: "Italy" }] }] };
-    data.open = [collection()];
-    const pages = [RankingsPage({ locale, search: {} }), SearchPage({ locale, search: { q: "up" } }), DiscoveryPage({ locale, search: {} })];
-    for (const page of pages) expect(await html(page)).not.toMatch(/\{(points|count|query|name|mine|theirs|list|country|language|group)\}|undefined/);
+    const pages = [RankingsPage({ locale, search: {} }), SearchPage({ locale, search: { q: "up" } })];
+    for (const page of pages) expect(await html(page)).not.toMatch(/\{(points|count|query|name|country|group)\}|undefined/);
   });
 });

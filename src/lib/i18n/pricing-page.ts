@@ -1,4 +1,6 @@
 import type { Locale } from "@/lib/i18n/config";
+import { format } from "@/lib/i18n/format";
+import { planOfferCopy, type SaleTier } from "@/lib/i18n/plan-offer";
 
 /**
  * The pricing page (client's design of 2026-11-11,
@@ -15,7 +17,7 @@ import type { Locale } from "@/lib/i18n/config";
  * bold.
  */
 
-export type PricingTierId = "launch" | "grow" | "scale";
+export type PricingTierId = "launch" | SaleTier;
 
 export type PerkItem = { strong: string; small: string };
 
@@ -31,14 +33,12 @@ export type PricingPlanWords = {
 
 export type PricingFaqItem = {
   q: string;
+  /** {starterArticles}, {growTerms}...: the plan rows' figures, filled in by the page. */
   a: string;
   link?: string;
-  /** The answer that lists what Free includes: replaced while the Free 3-article flow is on (dec16-free-flow.ts pricingAnswer). */
-  free?: true;
 };
 
-export type PricingPageCopy = {
-  hero: { titleLead: string; titleAccent: string; body: string; pills: [string, string, string] };
+type PricingPageWords = {
   bundle: {
     flag: string;
     /** What the bundle is, beside its flag. No saving and no struck price: the owner's decision (2026-11-27). */
@@ -46,20 +46,13 @@ export type PricingPageCopy = {
     lede: string;
     priceLabel: string;
     perMonth: string;
-    featureKicker: string;
-    /** "Get featured on *Social channels* & our *Blog.*": `*words*` in the accent colour. */
-    featureTitle: string;
-    featureBody: string;
     cta: string;
     ctaLabel: string;
     noteStrong: string;
     note: string;
-    coreEyebrow: string;
     corePill: string;
     stats: [PerkItem, PerkItem, PerkItem];
     coreFeatures: string[];
-    bonusEyebrow: string;
-    bonusPill: string;
     bonusIntro: string;
     bonuses: [PerkItem, PerkItem, PerkItem];
   };
@@ -79,29 +72,13 @@ export type PricingPageCopy = {
     perksLabel: string;
     priority: string;
   };
-  plans: Record<PricingTierId, PricingPlanWords>;
-  compare: {
-    eyebrow: string;
-    title: string;
-    body: string;
-    included: string;
-    articles: string;
-    posts: string;
-    terms: string;
-    websites: string;
-    copilot: PerkItem;
-    social: PerkItem;
-    cms: string;
-    audits: string;
-    visibility: string;
-    backlinks: string;
-    blog: PerkItem;
-    channels: PerkItem;
-    email: PerkItem;
-    custom: string;
-    statusPriority: string;
-    usageNote: string;
-  };
+  /** The line over a plan's name in Billing, /start and the growth plan. */
+  tags: Record<SaleTier, string>;
+  /** The four figures every plan's list opens with. */
+  figures: [string, string, string, string];
+  scalePerks: PerkItem[];
+  /** Launch's own words, for its subscribers' Billing; the plans on sale are built from lib/i18n/plan-offer.ts. */
+  plans: Record<"launch", PricingPlanWords>;
   faq: {
     eyebrow: string;
     titleLines: string[];
@@ -133,27 +110,17 @@ export type PricingPageCopy = {
   };
 };
 
-const en: PricingPageCopy = {
-  hero: {
-    titleLead: "One platform.",
-    titleAccent: "More ways to grow.",
-    body: "From Google and AI search to the social feeds your customers follow. Create content, build authority and track progress in one connected workspace.",
-    pills: ["Free to start", "Cancel anytime", "3-day money-back guarantee"],
-  },
+const en: PricingPageWords = {
   bundle: {
     flag: "GROWTH, AMPLIFIED.",
     includes: "THE FULL GROW PLAN + FEATURED VISIBILITY",
     lede: "The full Grow plan. Plus a bigger stage for your brand.",
     priceLabel: "Grow plus Visibility bundle, {price} per month",
     perMonth: "/ month",
-    featureKicker: "VISIBILITY INCLUDED",
-    featureTitle: "Get featured on *Social channels* & our *Blog.*",
-    featureBody: "Plus promotion to RepGet's email audience, alongside every tool in the Grow plan.",
     cta: "Buy Grow + Visibility",
     ctaLabel: "Buy Grow plus Visibility, {price} per month with no free trial",
     noteStrong: "Direct purchase.",
     note: "{price} billed at checkout, then monthly. The 3-day free trial does not apply to this offer.",
-    coreEyebrow: "01 / THE COMPLETE GROW PLAN",
     corePill: "All standard features",
     stats: [
       { strong: "branded articles / mo", small: "1 a day" },
@@ -170,8 +137,6 @@ const en: PricingPageCopy = {
       "**AI Growth Copilot** & data-informed guidance",
       "**AI Social Opportunities** & suggested replies",
     ],
-    bonusEyebrow: "02 / FEATURED VISIBILITY BENEFITS",
-    bonusPill: "INCLUDED WITH THIS BUNDLE",
     bonusIntro: "Added promotion beyond your own channels",
     bonuses: [
       { strong: "Featured on RepGet social channels", small: "Get featured across RepGet's social channels" },
@@ -201,6 +166,18 @@ const en: PricingPageCopy = {
     perksLabel: "Included promotional visibility benefits",
     priority: "PRIORITY",
   },
+  tags: { starter: "Get discovered", grow: "Reach more people", scale: "Maximum momentum" },
+  figures: [
+    "**{articles} SEO articles**",
+    "**{posts} social posts** across platforms",
+    "**{terms} search terms** researched",
+    "**1 website** connected",
+  ],
+  scalePerks: [
+    { strong: "Priority RepGet blog feature", small: "Featured editorial exposure" },
+    { strong: "Priority RepGet social channel feature", small: "Promotion across RepGet's social audience" },
+    { strong: "Priority email spotlight", small: "Promotion to RepGet's subscriber audience" },
+  ],
   plans: {
     launch: {
       tag: "Get discovered",
@@ -219,68 +196,6 @@ const en: PricingPageCopy = {
         "**AI Social Opportunities** to discover conversations and draft replies",
       ],
     },
-    grow: {
-      tag: "Reach more people",
-      desc: "For growing brands that want more consistent reach and output.",
-      cta: "Start with Grow",
-      includedLabel: "Everything in Free, plus more backlinks and more volume",
-      features: [
-        "**{articles} SEO articles**",
-        "**{posts} social posts** across platforms",
-        "**{terms} search terms** researched",
-        "**1 website** connected",
-        "Weekly AI answer checks, with web search",
-        "SEO audit, on-page optimization and backlinks",
-        "CMS auto-publishing",
-        "**AI Growth Copilot** with insights from your website data",
-        "**AI Social Opportunities** to discover conversations and draft replies",
-      ],
-    },
-    scale: {
-      tag: "Maximum momentum",
-      desc: "For ambitious teams producing more across every channel.",
-      cta: "Start with Scale",
-      includedLabel: "Everything in Grow, plus more capacity",
-      features: [
-        "**{articles} SEO articles**",
-        "**{posts} social posts** across platforms",
-        "**{terms} search terms** researched",
-        "**1 website** connected",
-        "Weekly AI answer checks, with web search",
-        "SEO audit, on-page optimization and backlinks",
-        "**Custom feature requests**",
-        "**AI Growth Copilot** with insights from your website data",
-        "**AI Social Opportunities** to discover conversations and draft replies",
-      ],
-      perks: [
-        { strong: "Priority RepGet blog feature", small: "Featured editorial exposure" },
-        { strong: "Priority RepGet social channel feature", small: "Promotion across RepGet's social audience" },
-        { strong: "Priority email spotlight", small: "Promotion to RepGet's subscriber audience" },
-      ],
-    },
-  },
-  compare: {
-    eyebrow: "Side by side",
-    title: "Compare your options.",
-    body: "Start free, then choose the monthly output that fits your business. Grow and Scale include the complete growth platform, backlinks included.",
-    included: "Included",
-    articles: "Branded SEO articles / month",
-    posts: "Social posts / month",
-    terms: "Search terms researched",
-    websites: "Websites per subscription",
-    copilot: { strong: "AI Growth Copilot", small: "Website insights, recommendations & approved actions" },
-    social: { strong: "AI Social Opportunities", small: "Find discussions, draft replies & publish with approval" },
-    cms: "CMS auto-publishing",
-    audits: "SEO site audits & article meta descriptions",
-    visibility: "Weekly AI answer checks, with web search",
-    backlinks: "Backlink partner network",
-    blog: { strong: "RepGet blog feature", small: "Featured placement on RepGet's blog" },
-    channels: { strong: "RepGet social channel feature", small: "Promotion through RepGet social channels" },
-    email: { strong: "Email spotlight", small: "Promotion to RepGet's subscribers" },
-    custom: "Custom feature requests",
-    statusPriority: "Priority",
-    usageNote:
-      "AI Growth Copilot includes five free messages per day in the current workspace, with additional messages billed in credits. Some social publishing and engagement actions also use credits. Connected channels and supported actions may vary.",
   },
   faq: {
     eyebrow: "FAQ",
@@ -298,9 +213,8 @@ const en: PricingPageCopy = {
         title: "FREE TRIAL & GETTING STARTED",
         items: [
           {
-            q: "Is the Free plan really free?",
-            free: true,
-            a: "Yes. Free costs nothing and needs no credit card: each month it includes 4 AI SEO articles, 8 social posts, 1 limited SEO audit and 1 AI visibility snapshot, with 10 search terms, 1 connected website and 3 Growth Copilot requests a day. It also takes part in the Backlink Exchange with partner websites. AI video production and advanced automation need a paid plan, and you can upgrade or buy credits at any time. Free places are limited during the launch.",
+            q: "What does the Starter plan include?",
+            a: "Starter covers one website: {starterArticles} SEO articles a month, spread over the month, {starterPosts} social posts and {starterTerms} search terms, with one SEO audit and one AI visibility snapshot a month, AI Growth Copilot, CMS publishing and the backlink partner network. Automatic content repurposing, keyword clustering, the campaign calendar, growth reports and weekly AI checks come with Grow.",
           },
           {
             q: "What happens after the free trial?",
@@ -308,7 +222,7 @@ const en: PricingPageCopy = {
           },
           {
             q: "What is included in the free trial?",
-            a: "Your free trial gives you your plan's full, normal service for three days: every feature of the plan, at the plan's daily pace, plus 15 credits per day for social distribution and content creation features. Nothing is charged today, by card or PayPal.",
+            a: "Your free trial gives you your plan's full, normal service for three days: every feature of the plan, at the plan's pace, plus 15 credits per day for social distribution and content creation features. Nothing is charged today, by card or PayPal.",
           },
           {
             q: "Do I need SEO experience to get started?",
@@ -316,7 +230,7 @@ const en: PricingPageCopy = {
           },
           {
             q: "Which plan should I choose?",
-            a: "Free lets you try RepGet at no cost, with a few articles and social posts each month. Grow offers more articles and social posts plus more backlinks, and Scale adds higher monthly volumes. Compare the article, social and research limits above to find the right fit.",
+            a: "Starter suits a business that wants two articles a week and a steady social presence. Grow publishes an article a day, turns articles into social posts and checks AI answers every week. Scale doubles Grow's volume for several campaigns. Every plan covers one website. Compare the article, social and research limits above to find the right fit.",
           },
         ],
       },
@@ -380,15 +294,15 @@ const en: PricingPageCopy = {
         items: [
           {
             q: "How does RepGet research keywords in my niche?",
-            a: "RepGet researches and clusters search terms so you can plan content around relevant topics. Research allowances depend on your plan: Free includes 10 terms, Grow includes 300, and Scale includes 1,200.",
+            a: "RepGet researches search terms so you can plan content around relevant topics, and on Grow and Scale it groups them by topic. Research allowances depend on your plan: Starter includes {starterTerms} terms, Grow includes {growTerms}, and Scale includes {scaleTerms}.",
           },
           {
             q: "Which AI assistants does RepGet check?",
-            a: "RepGet checks {assistants}. Each week it puts the questions you track (20 on Grow, 50 on Scale; Free takes one snapshot of 5 questions a month) to each assistant it checks, through the API with web search on, several times, in your language, and records in how many answers your business is named, and where. {notChecked} are not checked, so treat it as the view of the assistants named here rather than a measure of all AI search.",
+            a: "RepGet checks {assistants}. Each week it puts the questions you track ({growQuestions} on Grow, {scaleQuestions} on Scale; Starter takes one snapshot of {starterQuestions} questions a month) to each assistant it checks, through the API with web search on, several times, in your language, and records in how many answers your business is named, and where. {notChecked} are not checked, so treat it as the view of the assistants named here rather than a measure of all AI search.",
           },
           {
             q: "How do backlink credits work?",
-            a: "Every plan, Free included, takes part in RepGet's partner backlink network, the Backlink Exchange. Credit requirements vary by opportunity, and extra credits may be available to purchase. A listing or credit balance does not guarantee a specific placement.",
+            a: "Every plan takes part in RepGet's partner backlink network, the Backlink Exchange. Credit requirements vary by opportunity, and extra credits may be available to purchase. A listing or credit balance does not guarantee a specific placement.",
           },
           {
             q: "Does RepGet guarantee top Google rankings?",
@@ -430,7 +344,7 @@ const en: PricingPageCopy = {
   trial: {
     eyebrow: "Try it before your first payment",
     titleLines: ["Start with proof.", "Not promises."],
-    body: "For three days you get your plan's full, normal service: every feature, at the plan's daily pace, plus 15 credits per day for social distribution and content creation features. Nothing is charged today, and your plan starts after the trial unless you cancel before it ends.",
+    body: "For three days you get your plan's full, normal service: every feature, at the plan's pace, plus 15 credits per day for social distribution and content creation features. Nothing is charged today, and your plan starts after the trial unless you cancel before it ends.",
     points: ["3 days free", "Every plan feature", "No charge today"],
     cta: "Get started with RepGet",
     card1Kicker: "YOUR CONTENT WORKSPACE",
@@ -449,27 +363,17 @@ const en: PricingPageCopy = {
   },
 };
 
-const es: PricingPageCopy = {
-  hero: {
-    titleLead: "Una plataforma.",
-    titleAccent: "Más formas de crecer.",
-    body: "De Google y la búsqueda con IA a las redes sociales que siguen sus clientes. Cree contenido, gane autoridad y siga su progreso en un único espacio de trabajo conectado.",
-    pills: ["Empiece gratis", "Cancele cuando quiera", "Garantía de reembolso de 3 días"],
-  },
+const es: PricingPageWords = {
   bundle: {
     flag: "CRECIMIENTO, AMPLIFICADO.",
     includes: "EL PLAN GROW COMPLETO + VISIBILIDAD DESTACADA",
     lede: "El plan Grow completo. Y un escenario más grande para su marca.",
     priceLabel: "Paquete Grow más Visibility, {price} al mes",
     perMonth: "/ mes",
-    featureKicker: "VISIBILIDAD INCLUIDA",
-    featureTitle: "Aparezca en nuestras *redes sociales* y en nuestro *blog.*",
-    featureBody: "Además de promoción ante la audiencia de correo de RepGet, junto con todas las herramientas del plan Grow.",
     cta: "Comprar Grow + Visibility",
     ctaLabel: "Comprar Grow más Visibility, {price} al mes sin prueba gratuita",
     noteStrong: "Compra directa.",
     note: "Se cobran {price} al pagar y después cada mes. La prueba gratuita de 3 días no se aplica a esta oferta.",
-    coreEyebrow: "01 / EL PLAN GROW COMPLETO",
     corePill: "Todas las funciones estándar",
     stats: [
       { strong: "artículos de marca / mes", small: "1 al día" },
@@ -486,8 +390,6 @@ const es: PricingPageCopy = {
       "**AI Growth Copilot** y recomendaciones basadas en datos",
       "**AI Social Opportunities** y respuestas sugeridas",
     ],
-    bonusEyebrow: "02 / VENTAJAS DE VISIBILIDAD DESTACADA",
-    bonusPill: "INCLUIDO EN ESTE PAQUETE",
     bonusIntro: "Promoción adicional más allá de sus propios canales",
     bonuses: [
       { strong: "Presencia en las redes sociales de RepGet", small: "Aparezca en los canales sociales de RepGet" },
@@ -517,6 +419,18 @@ const es: PricingPageCopy = {
     perksLabel: "Ventajas de visibilidad promocional incluidas",
     priority: "PRIORIDAD",
   },
+  tags: { starter: "Hágase visible", grow: "Llegue a más personas", scale: "Máximo impulso" },
+  figures: [
+    "**{articles} artículos SEO**",
+    "**{posts} publicaciones sociales** en varias plataformas",
+    "**{terms} términos de búsqueda** investigados",
+    "**1 sitio web** conectado",
+  ],
+  scalePerks: [
+    { strong: "Artículo prioritario en el blog de RepGet", small: "Visibilidad editorial destacada" },
+    { strong: "Presencia prioritaria en las redes de RepGet", small: "Promoción ante la audiencia social de RepGet" },
+    { strong: "Mención prioritaria en nuestro correo", small: "Promoción ante los suscriptores de RepGet" },
+  ],
   plans: {
     launch: {
       tag: "Hágase visible",
@@ -535,68 +449,6 @@ const es: PricingPageCopy = {
         "**AI Social Opportunities** para descubrir conversaciones y redactar respuestas",
       ],
     },
-    grow: {
-      tag: "Llegue a más personas",
-      desc: "Para marcas en crecimiento que buscan un alcance y una producción más constantes.",
-      cta: "Empezar con Grow",
-      includedLabel: "Todo lo de Free, con más backlinks y más volumen",
-      features: [
-        "**{articles} artículos SEO**",
-        "**{posts} publicaciones sociales** en varias plataformas",
-        "**{terms} términos de búsqueda** investigados",
-        "**1 sitio web** conectado",
-        "Comprobación semanal de respuestas de IA, con búsqueda web",
-        "Auditoría SEO, optimización on-page y backlinks",
-        "Publicación automática en su CMS",
-        "**AI Growth Copilot** con información a partir de los datos de su sitio",
-        "**AI Social Opportunities** para descubrir conversaciones y redactar respuestas",
-      ],
-    },
-    scale: {
-      tag: "Máximo impulso",
-      desc: "Para equipos ambiciosos que producen más en todos los canales.",
-      cta: "Empezar con Scale",
-      includedLabel: "Todo lo de Grow, con más capacidad",
-      features: [
-        "**{articles} artículos SEO**",
-        "**{posts} publicaciones sociales** en varias plataformas",
-        "**{terms} términos de búsqueda** investigados",
-        "**1 sitio web** conectado",
-        "Comprobación semanal de respuestas de IA, con búsqueda web",
-        "Auditoría SEO, optimización on-page y backlinks",
-        "**Solicitudes de funciones a medida**",
-        "**AI Growth Copilot** con información a partir de los datos de su sitio",
-        "**AI Social Opportunities** para descubrir conversaciones y redactar respuestas",
-      ],
-      perks: [
-        { strong: "Artículo prioritario en el blog de RepGet", small: "Visibilidad editorial destacada" },
-        { strong: "Presencia prioritaria en las redes de RepGet", small: "Promoción ante la audiencia social de RepGet" },
-        { strong: "Mención prioritaria en nuestro correo", small: "Promoción ante los suscriptores de RepGet" },
-      ],
-    },
-  },
-  compare: {
-    eyebrow: "Cara a cara",
-    title: "Compare sus opciones.",
-    body: "Empiece gratis y elija después el volumen mensual que mejor se adapte a su negocio. Grow y Scale incluyen la plataforma de crecimiento completa, backlinks incluidos.",
-    included: "Incluido",
-    articles: "Artículos SEO de marca / mes",
-    posts: "Publicaciones sociales / mes",
-    terms: "Términos de búsqueda investigados",
-    websites: "Sitios web por suscripción",
-    copilot: { strong: "AI Growth Copilot", small: "Información del sitio, recomendaciones y acciones aprobadas" },
-    social: { strong: "AI Social Opportunities", small: "Encuentre conversaciones, redacte respuestas y publique con aprobación" },
-    cms: "Publicación automática en su CMS",
-    audits: "Auditorías SEO y metadescripciones de los artículos",
-    visibility: "Comprobación semanal de respuestas de IA, con búsqueda web",
-    backlinks: "Red de socios de backlinks",
-    blog: { strong: "Artículo en el blog de RepGet", small: "Espacio destacado en el blog de RepGet" },
-    channels: { strong: "Presencia en las redes sociales de RepGet", small: "Promoción en los canales sociales de RepGet" },
-    email: { strong: "Mención en nuestro correo", small: "Promoción ante los suscriptores de RepGet" },
-    custom: "Solicitudes de funciones a medida",
-    statusPriority: "Prioridad",
-    usageNote:
-      "AI Growth Copilot incluye cinco mensajes gratuitos al día en el espacio de trabajo actual; los mensajes adicionales se cobran en créditos. Algunas acciones de publicación e interacción en redes también usan créditos. Los canales conectados y las acciones disponibles pueden variar.",
   },
   faq: {
     eyebrow: "Preguntas frecuentes",
@@ -614,9 +466,8 @@ const es: PricingPageCopy = {
         title: "PRUEBA GRATUITA Y PRIMEROS PASOS",
         items: [
           {
-            q: "¿El plan Free es realmente gratis?",
-            free: true,
-            a: "Sí. Free no cuesta nada y no requiere tarjeta de crédito: cada mes incluye 4 artículos SEO con IA, 8 publicaciones sociales, 1 auditoría SEO limitada y 1 instantánea de visibilidad en IA, con 10 términos de búsqueda, 1 sitio web conectado y 3 consultas a Growth Copilot al día. También participa en el intercambio de backlinks con sitios socios. La producción de vídeo con IA y la automatización avanzada requieren un plan de pago, y puede mejorar su plan o comprar créditos en cualquier momento. Las plazas gratuitas son limitadas durante el lanzamiento.",
+            q: "¿Qué incluye el plan Starter?",
+            a: "Starter cubre un sitio web: {starterArticles} artículos SEO al mes, repartidos a lo largo del mes, {starterPosts} publicaciones en redes y {starterTerms} términos de búsqueda, con una auditoría SEO y una instantánea de visibilidad en IA al mes, AI Growth Copilot, publicación en su CMS y la red de socios de backlinks. La reutilización automática del contenido, la agrupación de palabras clave, el calendario de campañas, los informes de crecimiento y las comprobaciones semanales de IA vienen con Grow.",
           },
           {
             q: "¿Qué ocurre después de la prueba gratuita?",
@@ -624,7 +475,7 @@ const es: PricingPageCopy = {
           },
           {
             q: "¿Qué incluye la prueba gratuita?",
-            a: "Su prueba gratuita le da el servicio completo y normal de su plan durante tres días: todas las funciones del plan, a su ritmo diario, más 15 créditos al día para las funciones de distribución en redes y creación de contenido. Hoy no se cobra nada, con tarjeta o con PayPal.",
+            a: "Su prueba gratuita le da el servicio completo y normal de su plan durante tres días: todas las funciones del plan, a su ritmo, más 15 créditos al día para las funciones de distribución en redes y creación de contenido. Hoy no se cobra nada, con tarjeta o con PayPal.",
           },
           {
             q: "¿Necesito experiencia en SEO para empezar?",
@@ -632,7 +483,7 @@ const es: PricingPageCopy = {
           },
           {
             q: "¿Qué plan debería elegir?",
-            a: "Free le permite probar RepGet sin coste, con algunos artículos y publicaciones sociales cada mes. Grow ofrece más artículos y publicaciones sociales, además de más backlinks, y Scale añade volúmenes mensuales mayores. Compare arriba los límites de artículos, publicaciones e investigación para encontrar el más adecuado.",
+            a: "Starter es adecuado para un negocio que quiere dos artículos por semana y una presencia constante en redes. Grow publica un artículo al día, convierte los artículos en publicaciones y comprueba las respuestas de IA cada semana. Scale duplica el volumen de Grow para varias campañas. Cada plan cubre un sitio web. Compare arriba los límites de artículos, publicaciones e investigación para encontrar el más adecuado.",
           },
         ],
       },
@@ -696,15 +547,15 @@ const es: PricingPageCopy = {
         items: [
           {
             q: "¿Cómo investiga RepGet las palabras clave de mi sector?",
-            a: "RepGet investiga y agrupa términos de búsqueda para que pueda planificar contenido sobre temas relevantes. La investigación depende de su plan: Free incluye 10 términos, Grow incluye 300 y Scale incluye 1.200.",
+            a: "RepGet investiga términos de búsqueda para que pueda planificar contenido sobre temas relevantes y, en Grow y Scale, los agrupa por tema. La investigación depende de su plan: Starter incluye {starterTerms} términos, Grow incluye {growTerms} y Scale incluye {scaleTerms}.",
           },
           {
             q: "¿Qué asistentes de IA comprueba RepGet?",
-            a: "RepGet comprueba {assistants}. Cada semana hace a cada asistente que comprueba, a través de su API y con la búsqueda web activada, las preguntas que usted sigue (20 en Grow, 50 en Scale; Free hace una instantánea de 5 preguntas al mes), varias veces, en su idioma, y registra en cuántas respuestas aparece nombrado su negocio y en qué lugar. No se comprueban {notChecked}, así que considérelo la visión de los asistentes indicados aquí, no una medición de toda la búsqueda con IA.",
+            a: "RepGet comprueba {assistants}. Cada semana hace a cada asistente que comprueba, a través de su API y con la búsqueda web activada, las preguntas que usted sigue ({growQuestions} en Grow, {scaleQuestions} en Scale; Starter hace una instantánea de {starterQuestions} preguntas al mes), varias veces, en su idioma, y registra en cuántas respuestas aparece nombrado su negocio y en qué lugar. No se comprueban {notChecked}, así que considérelo la visión de los asistentes indicados aquí, no una medición de toda la búsqueda con IA.",
           },
           {
             q: "¿Cómo funcionan los créditos de backlinks?",
-            a: "Todos los planes, también Free, participan en la red de socios de backlinks de RepGet, el intercambio de backlinks. Los créditos necesarios varían según la oportunidad y es posible comprar créditos adicionales. Un listado o un saldo de créditos no garantiza una colocación concreta.",
+            a: "Todos los planes participan en la red de socios de backlinks de RepGet, el intercambio de backlinks. Los créditos necesarios varían según la oportunidad y es posible comprar créditos adicionales. Un listado o un saldo de créditos no garantiza una colocación concreta.",
           },
           {
             q: "¿Garantiza RepGet los primeros puestos en Google?",
@@ -746,7 +597,7 @@ const es: PricingPageCopy = {
   trial: {
     eyebrow: "Pruébelo antes de su primer pago",
     titleLines: ["Empiece con pruebas.", "No con promesas."],
-    body: "Durante tres días tiene el servicio completo y normal de su plan: todas las funciones, a su ritmo diario, más 15 créditos al día para las funciones de distribución en redes y creación de contenido. Hoy no se cobra nada, y su plan empieza después de la prueba salvo que cancele antes de que termine.",
+    body: "Durante tres días tiene el servicio completo y normal de su plan: todas las funciones, a su ritmo, más 15 créditos al día para las funciones de distribución en redes y creación de contenido. Hoy no se cobra nada, y su plan empieza después de la prueba salvo que cancele antes de que termine.",
     points: ["3 días gratis", "Todas las funciones del plan", "Sin cargo hoy"],
     cta: "Empezar con RepGet",
     card1Kicker: "SU ESPACIO DE CONTENIDO",
@@ -765,27 +616,17 @@ const es: PricingPageCopy = {
   },
 };
 
-const fr: PricingPageCopy = {
-  hero: {
-    titleLead: "Une plateforme.",
-    titleAccent: "Plus de façons de grandir.",
-    body: "De Google et la recherche par IA aux réseaux sociaux que suivent vos clients. Créez du contenu, renforcez votre autorité et suivez vos progrès dans un seul espace de travail connecté.",
-    pills: ["Démarrage gratuit", "Résiliable à tout moment", "Garantie satisfait ou remboursé de 3 jours"],
-  },
+const fr: PricingPageWords = {
   bundle: {
     flag: "LA CROISSANCE, AMPLIFIÉE.",
     includes: "LE PLAN GROW COMPLET + VISIBILITÉ MISE EN AVANT",
     lede: "La formule Grow complète. Et une plus grande scène pour votre marque.",
     priceLabel: "Offre Grow plus Visibility, {price} par mois",
     perMonth: "/ mois",
-    featureKicker: "VISIBILITÉ INCLUSE",
-    featureTitle: "Soyez mis en avant sur nos *réseaux sociaux* et notre *blog.*",
-    featureBody: "Avec une promotion auprès de l'audience e-mail de RepGet, en plus de tous les outils de la formule Grow.",
     cta: "Acheter Grow + Visibility",
     ctaLabel: "Acheter Grow plus Visibility, {price} par mois sans essai gratuit",
     noteStrong: "Achat direct.",
     note: "{price} facturés au paiement, puis chaque mois. L'essai gratuit de 3 jours ne s'applique pas à cette offre.",
-    coreEyebrow: "01 / LA FORMULE GROW COMPLÈTE",
     corePill: "Toutes les fonctions standard",
     stats: [
       { strong: "articles de marque / mois", small: "1 par jour" },
@@ -802,8 +643,6 @@ const fr: PricingPageCopy = {
       "**AI Growth Copilot** et conseils fondés sur vos données",
       "**AI Social Opportunities** et réponses suggérées",
     ],
-    bonusEyebrow: "02 / AVANTAGES DE VISIBILITÉ MISE EN AVANT",
-    bonusPill: "INCLUS DANS CETTE OFFRE",
     bonusIntro: "Une promotion supplémentaire au-delà de vos propres canaux",
     bonuses: [
       { strong: "Mise en avant sur les réseaux de RepGet", small: "Soyez mis en avant sur les réseaux sociaux de RepGet" },
@@ -833,6 +672,18 @@ const fr: PricingPageCopy = {
     perksLabel: "Avantages de visibilité promotionnelle inclus",
     priority: "PRIORITAIRE",
   },
+  tags: { starter: "Faites-vous connaître", grow: "Touchez plus de monde", scale: "Élan maximal" },
+  figures: [
+    "**{articles} articles SEO**",
+    "**{posts} publications sociales** sur plusieurs plateformes",
+    "**{terms} termes de recherche** étudiés",
+    "**1 site web** connecté",
+  ],
+  scalePerks: [
+    { strong: "Article prioritaire sur le blog RepGet", small: "Une visibilité éditoriale mise en avant" },
+    { strong: "Mise en avant prioritaire sur les réseaux de RepGet", small: "Promotion auprès de l'audience sociale de RepGet" },
+    { strong: "Mise en avant prioritaire par e-mail", small: "Promotion auprès des abonnés de RepGet" },
+  ],
   plans: {
     launch: {
       tag: "Faites-vous connaître",
@@ -851,68 +702,6 @@ const fr: PricingPageCopy = {
         "**AI Social Opportunities** pour trouver des conversations et rédiger des réponses",
       ],
     },
-    grow: {
-      tag: "Touchez plus de monde",
-      desc: "Pour les marques en croissance qui veulent une portée et une production plus régulières.",
-      cta: "Commencer avec Grow",
-      includedLabel: "Tout Free, avec plus de backlinks et plus de volume",
-      features: [
-        "**{articles} articles SEO**",
-        "**{posts} publications sociales** sur plusieurs plateformes",
-        "**{terms} termes de recherche** étudiés",
-        "**1 site web** connecté",
-        "Vérification hebdomadaire des réponses de l’IA, avec recherche web",
-        "Audit SEO, optimisation on-page et backlinks",
-        "Publication automatique sur votre CMS",
-        "**AI Growth Copilot** avec des analyses tirées des données de votre site",
-        "**AI Social Opportunities** pour trouver des conversations et rédiger des réponses",
-      ],
-    },
-    scale: {
-      tag: "Élan maximal",
-      desc: "Pour les équipes ambitieuses qui produisent davantage sur chaque canal.",
-      cta: "Commencer avec Scale",
-      includedLabel: "Tout Grow, avec plus de capacité",
-      features: [
-        "**{articles} articles SEO**",
-        "**{posts} publications sociales** sur plusieurs plateformes",
-        "**{terms} termes de recherche** étudiés",
-        "**1 site web** connecté",
-        "Vérification hebdomadaire des réponses de l’IA, avec recherche web",
-        "Audit SEO, optimisation on-page et backlinks",
-        "**Demandes de fonctionnalités sur mesure**",
-        "**AI Growth Copilot** avec des analyses tirées des données de votre site",
-        "**AI Social Opportunities** pour trouver des conversations et rédiger des réponses",
-      ],
-      perks: [
-        { strong: "Article prioritaire sur le blog RepGet", small: "Une visibilité éditoriale mise en avant" },
-        { strong: "Mise en avant prioritaire sur les réseaux de RepGet", small: "Promotion auprès de l'audience sociale de RepGet" },
-        { strong: "Mise en avant prioritaire par e-mail", small: "Promotion auprès des abonnés de RepGet" },
-      ],
-    },
-  },
-  compare: {
-    eyebrow: "Côte à côte",
-    title: "Comparez vos options.",
-    body: "Commencez gratuitement, puis choisissez le volume mensuel adapté à votre entreprise. Grow et Scale incluent la plateforme de croissance complète, backlinks compris.",
-    included: "Inclus",
-    articles: "Articles SEO de marque / mois",
-    posts: "Publications sociales / mois",
-    terms: "Termes de recherche étudiés",
-    websites: "Sites web par abonnement",
-    copilot: { strong: "AI Growth Copilot", small: "Analyses du site, recommandations et actions approuvées" },
-    social: { strong: "AI Social Opportunities", small: "Trouvez des discussions, rédigez des réponses et publiez après validation" },
-    cms: "Publication automatique sur votre CMS",
-    audits: "Audits SEO et méta-descriptions des articles",
-    visibility: "Vérification hebdomadaire des réponses de l’IA, avec recherche web",
-    backlinks: "Réseau de partenaires de backlinks",
-    blog: { strong: "Article sur le blog RepGet", small: "Un emplacement mis en avant sur le blog de RepGet" },
-    channels: { strong: "Mise en avant sur les réseaux de RepGet", small: "Promotion via les réseaux sociaux de RepGet" },
-    email: { strong: "Mise en avant par e-mail", small: "Promotion auprès des abonnés de RepGet" },
-    custom: "Demandes de fonctionnalités sur mesure",
-    statusPriority: "Prioritaire",
-    usageNote:
-      "AI Growth Copilot comprend cinq messages gratuits par jour dans l'espace de travail actuel ; les messages supplémentaires sont facturés en crédits. Certaines actions de publication et d'interaction sur les réseaux utilisent aussi des crédits. Les canaux connectés et les actions prises en charge peuvent varier.",
   },
   faq: {
     eyebrow: "FAQ",
@@ -930,9 +719,8 @@ const fr: PricingPageCopy = {
         title: "ESSAI GRATUIT ET PREMIERS PAS",
         items: [
           {
-            q: "Le plan Free est-il vraiment gratuit ?",
-            free: true,
-            a: "Oui. Free ne coûte rien et ne demande aucune carte bancaire : chaque mois, il comprend 4 articles SEO rédigés par l'IA, 8 publications sociales, 1 audit SEO limité et 1 instantané de visibilité IA, avec 10 termes de recherche, 1 site web connecté et 3 demandes à Growth Copilot par jour. Il participe aussi à l'échange de backlinks avec des sites partenaires. La production vidéo par l'IA et l'automatisation avancée nécessitent un plan payant, et vous pouvez passer à un plan supérieur ou acheter des crédits à tout moment. Les places gratuites sont limitées pendant le lancement.",
+            q: "Que comprend la formule Starter ?",
+            a: "Starter couvre un site web : {starterArticles} articles SEO par mois, répartis sur le mois, {starterPosts} publications sociales et {starterTerms} termes de recherche, avec un audit SEO et un instantané de visibilité IA par mois, AI Growth Copilot, la publication dans votre CMS et le réseau de partenaires backlinks. La réutilisation automatique du contenu, le regroupement de mots-clés, le calendrier de campagnes, les rapports de croissance et les vérifications IA hebdomadaires sont compris dans Grow.",
           },
           {
             q: "Que se passe-t-il après l'essai gratuit ?",
@@ -940,7 +728,7 @@ const fr: PricingPageCopy = {
           },
           {
             q: "Que comprend l'essai gratuit ?",
-            a: "Votre essai gratuit vous donne le service complet et normal de votre formule pendant trois jours : toutes les fonctions de la formule, à son rythme quotidien, plus 15 crédits par jour pour les fonctions de diffusion sur les réseaux et de création de contenu. Rien n'est facturé aujourd'hui, par carte ou PayPal.",
+            a: "Votre essai gratuit vous donne le service complet et normal de votre formule pendant trois jours : toutes les fonctions de la formule, à son rythme, plus 15 crédits par jour pour les fonctions de diffusion sur les réseaux et de création de contenu. Rien n'est facturé aujourd'hui, par carte ou PayPal.",
           },
           {
             q: "Faut-il une expérience du SEO pour commencer ?",
@@ -948,7 +736,7 @@ const fr: PricingPageCopy = {
           },
           {
             q: "Quelle formule choisir ?",
-            a: "Free vous permet d'essayer RepGet gratuitement, avec quelques articles et publications sociales chaque mois. Grow offre davantage d'articles et de publications sociales, ainsi que davantage de backlinks, et Scale ajoute des volumes mensuels plus élevés. Comparez ci-dessus les limites d'articles, de publications et de recherche pour trouver la bonne formule.",
+            a: "Starter convient à une entreprise qui veut deux articles par semaine et une présence régulière sur les réseaux. Grow publie un article par jour, transforme les articles en publications sociales et vérifie les réponses IA chaque semaine. Scale double le volume de Grow pour plusieurs campagnes. Chaque formule couvre un site web. Comparez ci-dessus les limites d'articles, de publications et de recherche pour trouver la bonne formule.",
           },
         ],
       },
@@ -1012,15 +800,15 @@ const fr: PricingPageCopy = {
         items: [
           {
             q: "Comment RepGet étudie-t-il les mots-clés de mon secteur ?",
-            a: "RepGet étudie et regroupe les termes de recherche pour vous permettre de planifier du contenu autour de sujets pertinents. Le volume de recherche dépend de votre formule : Free comprend 10 termes, Grow 300 et Scale 1 200.",
+            a: "RepGet étudie les termes de recherche pour vous permettre de planifier du contenu autour de sujets pertinents et, avec Grow et Scale, les regroupe par sujet. Le volume de recherche dépend de votre formule : Starter comprend {starterTerms} termes, Grow {growTerms} et Scale {scaleTerms}.",
           },
           {
             q: "Quels assistants d'IA RepGet vérifie-t-il ?",
-            a: "RepGet vérifie {assistants}. Chaque semaine, il pose à chaque assistant vérifié, via son API et avec la recherche web activée, les questions que vous suivez (20 avec Grow, 50 avec Scale ; Free prend un instantané de 5 questions par mois), plusieurs fois, dans votre langue, et note dans combien de réponses votre entreprise est citée, et à quel endroit. {notChecked} ne sont pas vérifiés : voyez-y le point de vue des assistants cités ici, pas une mesure de toute la recherche par IA.",
+            a: "RepGet vérifie {assistants}. Chaque semaine, il pose à chaque assistant vérifié, via son API et avec la recherche web activée, les questions que vous suivez ({growQuestions} avec Grow, {scaleQuestions} avec Scale ; Starter prend un instantané de {starterQuestions} questions par mois), plusieurs fois, dans votre langue, et note dans combien de réponses votre entreprise est citée, et à quel endroit. {notChecked} ne sont pas vérifiés : voyez-y le point de vue des assistants cités ici, pas une mesure de toute la recherche par IA.",
           },
           {
             q: "Comment fonctionnent les crédits de backlinks ?",
-            a: "Toutes les formules, Free compris, participent au réseau de partenaires de backlinks de RepGet, l'échange de backlinks. Les crédits nécessaires varient selon l'opportunité, et des crédits supplémentaires peuvent être achetés. Une annonce ou un solde de crédits ne garantit pas un emplacement précis.",
+            a: "Toutes les formules participent au réseau de partenaires de backlinks de RepGet, l'échange de backlinks. Les crédits nécessaires varient selon l'opportunité, et des crédits supplémentaires peuvent être achetés. Une annonce ou un solde de crédits ne garantit pas un emplacement précis.",
           },
           {
             q: "RepGet garantit-il les premières places sur Google ?",
@@ -1062,7 +850,7 @@ const fr: PricingPageCopy = {
   trial: {
     eyebrow: "Essayez avant votre premier paiement",
     titleLines: ["Des preuves.", "Pas des promesses."],
-    body: "Pendant trois jours, vous profitez du service complet et normal de votre formule : toutes les fonctions, à son rythme quotidien, plus 15 crédits par jour pour les fonctions de diffusion sur les réseaux et de création de contenu. Rien n'est facturé aujourd'hui, et votre formule démarre après l'essai, sauf si vous résiliez avant sa fin.",
+    body: "Pendant trois jours, vous profitez du service complet et normal de votre formule : toutes les fonctions, à son rythme, plus 15 crédits par jour pour les fonctions de diffusion sur les réseaux et de création de contenu. Rien n'est facturé aujourd'hui, et votre formule démarre après l'essai, sauf si vous résiliez avant sa fin.",
     points: ["3 jours offerts", "Toutes les fonctions", "Aucun paiement aujourd'hui"],
     cta: "Commencer avec RepGet",
     card1Kicker: "VOTRE ESPACE DE CONTENU",
@@ -1081,27 +869,17 @@ const fr: PricingPageCopy = {
   },
 };
 
-const it: PricingPageCopy = {
-  hero: {
-    titleLead: "Una piattaforma.",
-    titleAccent: "Più modi per crescere.",
-    body: "Da Google e dalla ricerca con l'IA ai social che i suoi clienti seguono. Crei contenuti, costruisca autorevolezza e segua i progressi in un unico spazio di lavoro connesso.",
-    pills: ["Inizio gratuito", "Disdetta in qualsiasi momento", "Garanzia soddisfatti o rimborsati di 3 giorni"],
-  },
+const it: PricingPageWords = {
   bundle: {
     flag: "CRESCITA, AMPLIFICATA.",
     includes: "IL PIANO GROW COMPLETO + VISIBILITÀ IN EVIDENZA",
     lede: "Il piano Grow completo. In più, un palcoscenico più grande per il suo marchio.",
     priceLabel: "Pacchetto Grow più Visibility, {price} al mese",
     perMonth: "/ mese",
-    featureKicker: "VISIBILITÀ INCLUSA",
-    featureTitle: "Compaia sui nostri *canali social* e sul nostro *blog.*",
-    featureBody: "In più, promozione presso il pubblico email di RepGet, insieme a tutti gli strumenti del piano Grow.",
     cta: "Acquista Grow + Visibility",
     ctaLabel: "Acquista Grow più Visibility, {price} al mese senza prova gratuita",
     noteStrong: "Acquisto diretto.",
     note: "{price} addebitati al pagamento, poi ogni mese. La prova gratuita di 3 giorni non si applica a questa offerta.",
-    coreEyebrow: "01 / IL PIANO GROW COMPLETO",
     corePill: "Tutte le funzioni standard",
     stats: [
       { strong: "articoli brandizzati / mese", small: "1 al giorno" },
@@ -1118,8 +896,6 @@ const it: PricingPageCopy = {
       "**AI Growth Copilot** e indicazioni basate sui dati",
       "**AI Social Opportunities** e risposte suggerite",
     ],
-    bonusEyebrow: "02 / VANTAGGI DI VISIBILITÀ IN EVIDENZA",
-    bonusPill: "INCLUSO IN QUESTO PACCHETTO",
     bonusIntro: "Promozione aggiuntiva oltre ai suoi canali",
     bonuses: [
       { strong: "Presenza sui canali social di RepGet", small: "Compaia sui canali social di RepGet" },
@@ -1149,6 +925,18 @@ const it: PricingPageCopy = {
     perksLabel: "Vantaggi di visibilità promozionale inclusi",
     priority: "PRIORITÀ",
   },
+  tags: { starter: "Si faccia trovare", grow: "Raggiunga più persone", scale: "Massimo slancio" },
+  figures: [
+    "**{articles} articoli SEO**",
+    "**{posts} post social** su più piattaforme",
+    "**{terms} termini di ricerca** analizzati",
+    "**1 sito web** collegato",
+  ],
+  scalePerks: [
+    { strong: "Articolo prioritario sul blog di RepGet", small: "Visibilità editoriale in evidenza" },
+    { strong: "Presenza prioritaria sui canali social di RepGet", small: "Promozione presso il pubblico social di RepGet" },
+    { strong: "Spazio prioritario nella nostra email", small: "Promozione presso gli iscritti di RepGet" },
+  ],
   plans: {
     launch: {
       tag: "Si faccia trovare",
@@ -1167,68 +955,6 @@ const it: PricingPageCopy = {
         "**AI Social Opportunities** per scoprire conversazioni e preparare risposte",
       ],
     },
-    grow: {
-      tag: "Raggiunga più persone",
-      desc: "Per marchi in crescita che vogliono una portata e una produzione più costanti.",
-      cta: "Inizia con Grow",
-      includedLabel: "Tutto Free, con più backlink e più volume",
-      features: [
-        "**{articles} articoli SEO**",
-        "**{posts} post social** su più piattaforme",
-        "**{terms} termini di ricerca** analizzati",
-        "**1 sito web** collegato",
-        "Controllo settimanale delle risposte dell'IA, con ricerca web",
-        "Audit SEO, ottimizzazione on-page e backlink",
-        "Pubblicazione automatica sul CMS",
-        "**AI Growth Copilot** con analisi basate sui dati del suo sito",
-        "**AI Social Opportunities** per scoprire conversazioni e preparare risposte",
-      ],
-    },
-    scale: {
-      tag: "Massimo slancio",
-      desc: "Per team ambiziosi che producono di più su ogni canale.",
-      cta: "Inizia con Scale",
-      includedLabel: "Tutto Grow, con più capacità",
-      features: [
-        "**{articles} articoli SEO**",
-        "**{posts} post social** su più piattaforme",
-        "**{terms} termini di ricerca** analizzati",
-        "**1 sito web** collegato",
-        "Controllo settimanale delle risposte dell'IA, con ricerca web",
-        "Audit SEO, ottimizzazione on-page e backlink",
-        "**Richieste di funzioni personalizzate**",
-        "**AI Growth Copilot** con analisi basate sui dati del suo sito",
-        "**AI Social Opportunities** per scoprire conversazioni e preparare risposte",
-      ],
-      perks: [
-        { strong: "Articolo prioritario sul blog di RepGet", small: "Visibilità editoriale in evidenza" },
-        { strong: "Presenza prioritaria sui canali social di RepGet", small: "Promozione presso il pubblico social di RepGet" },
-        { strong: "Spazio prioritario nella nostra email", small: "Promozione presso gli iscritti di RepGet" },
-      ],
-    },
-  },
-  compare: {
-    eyebrow: "Fianco a fianco",
-    title: "Confronti le opzioni.",
-    body: "Inizi gratis, poi scelga il volume mensile più adatto alla sua attività. Grow e Scale includono la piattaforma di crescita completa, backlink compresi.",
-    included: "Incluso",
-    articles: "Articoli SEO brandizzati / mese",
-    posts: "Post social / mese",
-    terms: "Termini di ricerca analizzati",
-    websites: "Siti web per abbonamento",
-    copilot: { strong: "AI Growth Copilot", small: "Analisi del sito, consigli e azioni approvate" },
-    social: { strong: "AI Social Opportunities", small: "Trovi discussioni, prepari risposte e pubblichi previa approvazione" },
-    cms: "Pubblicazione automatica sul CMS",
-    audits: "Audit SEO e meta description degli articoli",
-    visibility: "Controllo settimanale delle risposte dell'IA, con ricerca web",
-    backlinks: "Rete di partner per i backlink",
-    blog: { strong: "Articolo sul blog di RepGet", small: "Uno spazio in evidenza sul blog di RepGet" },
-    channels: { strong: "Presenza sui canali social di RepGet", small: "Promozione attraverso i canali social di RepGet" },
-    email: { strong: "Spazio nella nostra email", small: "Promozione presso gli iscritti di RepGet" },
-    custom: "Richieste di funzioni personalizzate",
-    statusPriority: "Priorità",
-    usageNote:
-      "AI Growth Copilot include cinque messaggi gratuiti al giorno nello spazio di lavoro attuale; i messaggi aggiuntivi sono addebitati in crediti. Anche alcune azioni di pubblicazione e interazione sui social usano crediti. I canali collegati e le azioni disponibili possono variare.",
   },
   faq: {
     eyebrow: "FAQ",
@@ -1246,9 +972,8 @@ const it: PricingPageCopy = {
         title: "PROVA GRATUITA E PRIMI PASSI",
         items: [
           {
-            q: "Il piano Free è davvero gratuito?",
-            free: true,
-            a: "Sì. Free non costa nulla e non richiede la carta di credito: ogni mese include 4 articoli SEO con IA, 8 post social, 1 audit SEO limitato e 1 istantanea di visibilità IA, con 10 termini di ricerca, 1 sito web collegato e 3 richieste a Growth Copilot al giorno. Partecipa anche allo scambio di backlink con siti partner. Produzione video con IA e automazione avanzata richiedono un piano a pagamento, e può passare a un piano superiore o acquistare crediti in qualsiasi momento. I posti gratuiti sono limitati durante il lancio.",
+            q: "Che cosa include il piano Starter?",
+            a: "Starter copre un sito web: {starterArticles} articoli SEO al mese, distribuiti nel mese, {starterPosts} post social e {starterTerms} termini di ricerca, con un audit SEO e un'istantanea di visibilità IA al mese, AI Growth Copilot, la pubblicazione nel CMS e la rete di partner per i backlink. Il riutilizzo automatico dei contenuti, il raggruppamento delle parole chiave, il calendario delle campagne, i report di crescita e i controlli IA settimanali sono inclusi in Grow.",
           },
           {
             q: "Che cosa succede dopo la prova gratuita?",
@@ -1256,7 +981,7 @@ const it: PricingPageCopy = {
           },
           {
             q: "Che cosa include la prova gratuita?",
-            a: "La prova gratuita le offre per tre giorni il servizio completo e normale del suo piano: tutte le funzioni del piano, al suo ritmo giornaliero, più 15 crediti al giorno per le funzioni di distribuzione sui social e di creazione di contenuti. Oggi non viene addebitato nulla, con carta o PayPal.",
+            a: "La prova gratuita le offre per tre giorni il servizio completo e normale del suo piano: tutte le funzioni del piano, al suo ritmo, più 15 crediti al giorno per le funzioni di distribuzione sui social e di creazione di contenuti. Oggi non viene addebitato nulla, con carta o PayPal.",
           },
           {
             q: "Serve esperienza di SEO per iniziare?",
@@ -1264,7 +989,7 @@ const it: PricingPageCopy = {
           },
           {
             q: "Quale piano scegliere?",
-            a: "Free le permette di provare RepGet senza costi, con alcuni articoli e post social ogni mese. Grow offre più articoli e post social, oltre a più backlink, e Scale aggiunge volumi mensili più alti. Confronti sopra i limiti di articoli, post e ricerca per trovare il piano giusto.",
+            a: "Starter è adatto a un'attività che vuole due articoli a settimana e una presenza costante sui social. Grow pubblica un articolo al giorno, trasforma gli articoli in post social e controlla le risposte IA ogni settimana. Scale raddoppia il volume di Grow per più campagne. Ogni piano copre un sito web. Confronti sopra i limiti di articoli, post e ricerca per trovare il piano giusto.",
           },
         ],
       },
@@ -1328,15 +1053,15 @@ const it: PricingPageCopy = {
         items: [
           {
             q: "Come ricerca RepGet le parole chiave del mio settore?",
-            a: "RepGet ricerca e raggruppa i termini di ricerca per aiutarla a pianificare contenuti su argomenti pertinenti. Il volume di ricerca dipende dal piano: Free include 10 termini, Grow 300 e Scale 1.200.",
+            a: "RepGet analizza i termini di ricerca per aiutarla a pianificare contenuti su argomenti pertinenti e, con Grow e Scale, li raggruppa per argomento. Il volume di ricerca dipende dal piano: Starter include {starterTerms} termini, Grow {growTerms} e Scale {scaleTerms}.",
           },
           {
             q: "Quali assistenti IA controlla RepGet?",
-            a: "RepGet controlla {assistants}. Ogni settimana pone a ciascun assistente controllato, tramite la sua API e con la ricerca web attiva, le domande che lei monitora (20 con Grow, 50 con Scale; Free scatta un'istantanea di 5 domande al mese), più volte, nella sua lingua, e registra in quante risposte la sua attività viene nominata, e in che punto. {notChecked} non vengono controllati: lo consideri il punto di vista degli assistenti indicati qui, non una misura di tutta la ricerca con l'IA.",
+            a: "RepGet controlla {assistants}. Ogni settimana pone a ciascun assistente controllato, tramite la sua API e con la ricerca web attiva, le domande che lei monitora ({growQuestions} con Grow, {scaleQuestions} con Scale; Starter scatta un'istantanea di {starterQuestions} domande al mese), più volte, nella sua lingua, e registra in quante risposte la sua attività viene nominata, e in che punto. {notChecked} non vengono controllati: lo consideri il punto di vista degli assistenti indicati qui, non una misura di tutta la ricerca con l'IA.",
           },
           {
             q: "Come funzionano i crediti per i backlink?",
-            a: "Tutti i piani, Free incluso, partecipano alla rete di partner per i backlink di RepGet, lo scambio di backlink. I crediti richiesti variano a seconda dell'opportunità ed è possibile acquistarne altri. Un annuncio o un saldo di crediti non garantisce un collocamento specifico.",
+            a: "Tutti i piani partecipano alla rete di partner per i backlink di RepGet, lo scambio di backlink. I crediti richiesti variano a seconda dell'opportunità ed è possibile acquistarne altri. Un annuncio o un saldo di crediti non garantisce un collocamento specifico.",
           },
           {
             q: "RepGet garantisce le prime posizioni su Google?",
@@ -1378,7 +1103,7 @@ const it: PricingPageCopy = {
   trial: {
     eyebrow: "Provi prima del primo pagamento",
     titleLines: ["Inizi con i fatti.", "Non con le promesse."],
-    body: "Per tre giorni ha il servizio completo e normale del suo piano: tutte le funzioni, al suo ritmo giornaliero, più 15 crediti al giorno per le funzioni di distribuzione sui social e di creazione di contenuti. Oggi non viene addebitato nulla e il piano parte dopo la prova, a meno che non disdica prima della fine.",
+    body: "Per tre giorni ha il servizio completo e normale del suo piano: tutte le funzioni, al suo ritmo, più 15 crediti al giorno per le funzioni di distribuzione sui social e di creazione di contenuti. Oggi non viene addebitato nulla e il piano parte dopo la prova, a meno che non disdica prima della fine.",
     points: ["3 giorni gratis", "Tutte le funzioni del piano", "Nessun addebito oggi"],
     cta: "Inizi con RepGet",
     card1Kicker: "IL SUO SPAZIO PER I CONTENUTI",
@@ -1397,27 +1122,17 @@ const it: PricingPageCopy = {
   },
 };
 
-const de: PricingPageCopy = {
-  hero: {
-    titleLead: "Eine Plattform.",
-    titleAccent: "Mehr Wege zu wachsen.",
-    body: "Von Google und KI-Suche bis zu den sozialen Netzwerken, denen Ihre Kunden folgen. Erstellen Sie Inhalte, bauen Sie Autorität auf und verfolgen Sie Ihre Fortschritte in einem vernetzten Arbeitsbereich.",
-    pills: ["Kostenlos starten", "Jederzeit kündbar", "3-Tage-Geld-zurück-Garantie"],
-  },
+const de: PricingPageWords = {
   bundle: {
     flag: "WACHSTUM, VERSTÄRKT.",
     includes: "DER KOMPLETTE GROW-PLAN + HERVORGEHOBENE SICHTBARKEIT",
     lede: "Der komplette Grow-Tarif. Dazu eine größere Bühne für Ihre Marke.",
     priceLabel: "Paket Grow plus Visibility, {price} pro Monat",
     perMonth: "/ Monat",
-    featureKicker: "SICHTBARKEIT INKLUSIVE",
-    featureTitle: "Präsentiert auf unseren *Social-Media-Kanälen* & unserem *Blog.*",
-    featureBody: "Dazu Werbung bei der E-Mail-Zielgruppe von RepGet, neben allen Werkzeugen des Grow-Tarifs.",
     cta: "Grow + Visibility kaufen",
     ctaLabel: "Grow plus Visibility kaufen, {price} pro Monat ohne kostenlose Testphase",
     noteStrong: "Direktkauf.",
     note: "{price} werden beim Bezahlen berechnet, danach monatlich. Die 3-tägige kostenlose Testphase gilt für dieses Angebot nicht.",
-    coreEyebrow: "01 / DER KOMPLETTE GROW-TARIF",
     corePill: "Alle Standardfunktionen",
     stats: [
       { strong: "Markenartikel / Monat", small: "1 täglich" },
@@ -1434,8 +1149,6 @@ const de: PricingPageCopy = {
       "**AI Growth Copilot** & datenbasierte Empfehlungen",
       "**AI Social Opportunities** & Antwortvorschläge",
     ],
-    bonusEyebrow: "02 / VORTEILE FÜR MEHR SICHTBARKEIT",
-    bonusPill: "IN DIESEM PAKET ENTHALTEN",
     bonusIntro: "Zusätzliche Werbung über Ihre eigenen Kanäle hinaus",
     bonuses: [
       { strong: "Präsentiert auf den Social-Media-Kanälen von RepGet", small: "Präsentiert auf den Social-Media-Kanälen von RepGet" },
@@ -1465,6 +1178,18 @@ const de: PricingPageCopy = {
     perksLabel: "Enthaltene Werbe- und Sichtbarkeitsvorteile",
     priority: "PRIORITÄT",
   },
+  tags: { starter: "Gefunden werden", grow: "Mehr Menschen erreichen", scale: "Maximaler Schwung" },
+  figures: [
+    "**{articles} SEO-Artikel**",
+    "**{posts} Social-Media-Beiträge** auf mehreren Plattformen",
+    "**{terms} Suchbegriffe** recherchiert",
+    "**1 Website** verbunden",
+  ],
+  scalePerks: [
+    { strong: "Bevorzugter Beitrag im RepGet-Blog", small: "Hervorgehobene redaktionelle Sichtbarkeit" },
+    { strong: "Bevorzugte Präsentation auf den RepGet-Kanälen", small: "Werbung bei der Social-Media-Zielgruppe von RepGet" },
+    { strong: "Bevorzugtes E-Mail-Spotlight", small: "Werbung bei den Abonnenten von RepGet" },
+  ],
   plans: {
     launch: {
       tag: "Gefunden werden",
@@ -1483,68 +1208,6 @@ const de: PricingPageCopy = {
         "**AI Social Opportunities**, um Gespräche zu finden und Antworten zu entwerfen",
       ],
     },
-    grow: {
-      tag: "Mehr Menschen erreichen",
-      desc: "Für wachsende Marken, die beständigere Reichweite und mehr Output wollen.",
-      cta: "Mit Grow starten",
-      includedLabel: "Alles aus Free, plus mehr Backlinks und mehr Volumen",
-      features: [
-        "**{articles} SEO-Artikel**",
-        "**{posts} Social-Media-Beiträge** auf mehreren Plattformen",
-        "**{terms} Suchbegriffe** recherchiert",
-        "**1 Website** verbunden",
-        "Wöchentliche Prüfung von KI-Antworten, mit Websuche",
-        "SEO-Audit, On-Page-Optimierung und Backlinks",
-        "Automatisches Veröffentlichen im CMS",
-        "**AI Growth Copilot** mit Erkenntnissen aus Ihren Website-Daten",
-        "**AI Social Opportunities**, um Gespräche zu finden und Antworten zu entwerfen",
-      ],
-    },
-    scale: {
-      tag: "Maximaler Schwung",
-      desc: "Für ambitionierte Teams, die auf allen Kanälen mehr produzieren.",
-      cta: "Mit Scale starten",
-      includedLabel: "Alles aus Grow, mit mehr Kapazität",
-      features: [
-        "**{articles} SEO-Artikel**",
-        "**{posts} Social-Media-Beiträge** auf mehreren Plattformen",
-        "**{terms} Suchbegriffe** recherchiert",
-        "**1 Website** verbunden",
-        "Wöchentliche Prüfung von KI-Antworten, mit Websuche",
-        "SEO-Audit, On-Page-Optimierung und Backlinks",
-        "**Individuelle Funktionswünsche**",
-        "**AI Growth Copilot** mit Erkenntnissen aus Ihren Website-Daten",
-        "**AI Social Opportunities**, um Gespräche zu finden und Antworten zu entwerfen",
-      ],
-      perks: [
-        { strong: "Bevorzugter Beitrag im RepGet-Blog", small: "Hervorgehobene redaktionelle Sichtbarkeit" },
-        { strong: "Bevorzugte Präsentation auf den RepGet-Kanälen", small: "Werbung bei der Social-Media-Zielgruppe von RepGet" },
-        { strong: "Bevorzugtes E-Mail-Spotlight", small: "Werbung bei den Abonnenten von RepGet" },
-      ],
-    },
-  },
-  compare: {
-    eyebrow: "Im direkten Vergleich",
-    title: "Vergleichen Sie Ihre Optionen.",
-    body: "Starten Sie kostenlos und wählen Sie dann das monatliche Volumen, das zu Ihrem Unternehmen passt. Grow und Scale enthalten die komplette Wachstumsplattform, Backlinks inklusive.",
-    included: "Enthalten",
-    articles: "SEO-Markenartikel / Monat",
-    posts: "Social-Media-Beiträge / Monat",
-    terms: "Recherchierte Suchbegriffe",
-    websites: "Websites pro Abonnement",
-    copilot: { strong: "AI Growth Copilot", small: "Website-Erkenntnisse, Empfehlungen & freigegebene Aktionen" },
-    social: { strong: "AI Social Opportunities", small: "Diskussionen finden, Antworten entwerfen & nach Freigabe veröffentlichen" },
-    cms: "Automatisches Veröffentlichen im CMS",
-    audits: "SEO-Audits & Meta-Beschreibungen der Artikel",
-    visibility: "Wöchentliche Prüfung von KI-Antworten, mit Websuche",
-    backlinks: "Backlink-Partnernetzwerk",
-    blog: { strong: "Beitrag im RepGet-Blog", small: "Hervorgehobene Platzierung im RepGet-Blog" },
-    channels: { strong: "Präsentation auf den RepGet-Kanälen", small: "Werbung über die Social-Media-Kanäle von RepGet" },
-    email: { strong: "E-Mail-Spotlight", small: "Werbung bei den Abonnenten von RepGet" },
-    custom: "Individuelle Funktionswünsche",
-    statusPriority: "Priorität",
-    usageNote:
-      "AI Growth Copilot enthält fünf kostenlose Nachrichten pro Tag im aktuellen Arbeitsbereich; weitere Nachrichten werden in Credits berechnet. Einige Veröffentlichungs- und Interaktionsaktionen in sozialen Netzwerken verbrauchen ebenfalls Credits. Verbundene Kanäle und unterstützte Aktionen können variieren.",
   },
   faq: {
     eyebrow: "FAQ",
@@ -1562,9 +1225,8 @@ const de: PricingPageCopy = {
         title: "KOSTENLOSE TESTPHASE & ERSTE SCHRITTE",
         items: [
           {
-            q: "Ist der Free-Plan wirklich kostenlos?",
-            free: true,
-            a: "Ja. Free kostet nichts und braucht keine Kreditkarte: Jeden Monat enthält er 4 KI-SEO-Artikel, 8 Social-Media-Beiträge, 1 eingeschränktes SEO-Audit und 1 KI-Sichtbarkeits-Momentaufnahme, dazu 10 Suchbegriffe, 1 verbundene Website und 3 Growth-Copilot-Anfragen pro Tag. Er nimmt auch am Backlink-Austausch mit Partner-Websites teil. KI-Videoproduktion und erweiterte Automatisierung erfordern einen bezahlten Plan, und Sie können jederzeit upgraden oder Credits kaufen. Die kostenlosen Plätze sind während des Starts begrenzt.",
+            q: "Was enthält der Starter-Tarif?",
+            a: "Starter gilt für eine Website: {starterArticles} SEO-Artikel pro Monat, über den Monat verteilt, {starterPosts} Social-Beiträge und {starterTerms} Suchbegriffe, dazu ein SEO-Audit und eine Momentaufnahme der KI-Sichtbarkeit pro Monat, AI Growth Copilot, Veröffentlichung im CMS und das Backlink-Partnernetzwerk. Automatische Wiederverwendung von Inhalten, Keyword-Themengruppen, Kampagnenkalender, Wachstumsberichte und wöchentliche KI-Prüfungen sind in Grow enthalten.",
           },
           {
             q: "Was passiert nach der kostenlosen Testphase?",
@@ -1572,7 +1234,7 @@ const de: PricingPageCopy = {
           },
           {
             q: "Was ist in der kostenlosen Testphase enthalten?",
-            a: "Ihre kostenlose Testphase bietet Ihnen drei Tage lang den vollen, normalen Service Ihres Tarifs: alle Funktionen des Tarifs in seinem täglichen Tempo, dazu 15 Credits pro Tag für Funktionen zur Verbreitung in sozialen Netzwerken und zur Erstellung von Inhalten. Heute wird nichts berechnet, per Karte oder PayPal.",
+            a: "Ihre kostenlose Testphase bietet Ihnen drei Tage lang den vollen, normalen Service Ihres Tarifs: alle Funktionen des Tarifs in seinem Tempo, dazu 15 Credits pro Tag für Funktionen zur Verbreitung in sozialen Netzwerken und zur Erstellung von Inhalten. Heute wird nichts berechnet, per Karte oder PayPal.",
           },
           {
             q: "Brauche ich SEO-Erfahrung, um zu starten?",
@@ -1580,7 +1242,7 @@ const de: PricingPageCopy = {
           },
           {
             q: "Welchen Tarif sollte ich wählen?",
-            a: "Mit Free testen Sie RepGet kostenlos, mit einigen Artikeln und Social-Media-Beiträgen pro Monat. Grow bietet mehr Artikel und Social-Media-Beiträge sowie mehr Backlinks, und Scale ergänzt höhere monatliche Volumen. Vergleichen Sie oben die Grenzen für Artikel, Beiträge und Recherche, um den passenden Tarif zu finden.",
+            a: "Starter passt zu einem Unternehmen, das zwei Artikel pro Woche und eine regelmäßige Präsenz in sozialen Medien möchte. Grow veröffentlicht täglich einen Artikel, macht aus Artikeln Social-Beiträge und prüft die KI-Antworten jede Woche. Scale verdoppelt das Volumen von Grow für mehrere Kampagnen. Jeder Tarif gilt für eine Website. Vergleichen Sie oben die Grenzen für Artikel, Beiträge und Recherche, um den passenden Tarif zu finden.",
           },
         ],
       },
@@ -1644,15 +1306,15 @@ const de: PricingPageCopy = {
         items: [
           {
             q: "Wie recherchiert RepGet Keywords in meiner Branche?",
-            a: "RepGet recherchiert und gruppiert Suchbegriffe, damit Sie Inhalte zu relevanten Themen planen können. Der Rechercheumfang hängt von Ihrem Tarif ab: Free umfasst 10 Begriffe, Grow 300 und Scale 1.200.",
+            a: "RepGet recherchiert Suchbegriffe, damit Sie Inhalte zu relevanten Themen planen können, und fasst sie bei Grow und Scale nach Themen zusammen. Der Rechercheumfang hängt von Ihrem Tarif ab: Starter umfasst {starterTerms} Begriffe, Grow {growTerms} und Scale {scaleTerms}.",
           },
           {
             q: "Welche KI-Assistenten prüft RepGet?",
-            a: "RepGet prüft {assistants}. Jede Woche stellt RepGet jedem geprüften Assistenten über dessen API mit eingeschalteter Websuche die Fragen, die Sie verfolgen (20 bei Grow, 50 bei Scale; Free macht eine Momentaufnahme mit 5 Fragen pro Monat), mehrmals, in Ihrer Sprache, und erfasst, in wie vielen Antworten und an welcher Stelle Ihr Unternehmen genannt wird. {notChecked} werden nicht geprüft. Sehen Sie es als Sicht der hier genannten Assistenten, nicht als Messung der gesamten KI-Suche.",
+            a: "RepGet prüft {assistants}. Jede Woche stellt RepGet jedem geprüften Assistenten über dessen API mit eingeschalteter Websuche die Fragen, die Sie verfolgen ({growQuestions} bei Grow, {scaleQuestions} bei Scale; Starter macht eine Momentaufnahme mit {starterQuestions} Fragen pro Monat), mehrmals, in Ihrer Sprache, und erfasst, in wie vielen Antworten und an welcher Stelle Ihr Unternehmen genannt wird. {notChecked} werden nicht geprüft. Sehen Sie es als Sicht der hier genannten Assistenten, nicht als Messung der gesamten KI-Suche.",
           },
           {
             q: "Wie funktionieren Backlink-Credits?",
-            a: "Alle Tarife, auch Free, nehmen am Backlink-Partnernetzwerk von RepGet teil, dem Backlink-Austausch. Der Credit-Bedarf hängt von der jeweiligen Möglichkeit ab, und zusätzliche Credits können gekauft werden. Ein Eintrag oder ein Credit-Guthaben garantiert keine bestimmte Platzierung.",
+            a: "Alle Tarife nehmen am Backlink-Partnernetzwerk von RepGet teil, dem Backlink-Austausch. Der Credit-Bedarf hängt von der jeweiligen Möglichkeit ab, und zusätzliche Credits können gekauft werden. Ein Eintrag oder ein Credit-Guthaben garantiert keine bestimmte Platzierung.",
           },
           {
             q: "Garantiert RepGet Top-Platzierungen bei Google?",
@@ -1694,7 +1356,7 @@ const de: PricingPageCopy = {
   trial: {
     eyebrow: "Testen Sie vor Ihrer ersten Zahlung",
     titleLines: ["Beweise statt", "Versprechen."],
-    body: "Drei Tage lang erhalten Sie den vollen, normalen Service Ihres Tarifs: alle Funktionen in seinem täglichen Tempo, dazu 15 Credits pro Tag für Funktionen zur Verbreitung in sozialen Netzwerken und zur Erstellung von Inhalten. Heute wird nichts berechnet, und Ihr Tarif beginnt nach der Testphase, sofern Sie nicht vor deren Ende kündigen.",
+    body: "Drei Tage lang erhalten Sie den vollen, normalen Service Ihres Tarifs: alle Funktionen in seinem Tempo, dazu 15 Credits pro Tag für Funktionen zur Verbreitung in sozialen Netzwerken und zur Erstellung von Inhalten. Heute wird nichts berechnet, und Ihr Tarif beginnt nach der Testphase, sofern Sie nicht vor deren Ende kündigen.",
     points: ["3 Tage kostenlos", "Alle Tarif-Funktionen", "Heute keine Kosten"],
     cta: "Mit RepGet starten",
     card1Kicker: "IHR CONTENT-ARBEITSBEREICH",
@@ -1713,27 +1375,17 @@ const de: PricingPageCopy = {
   },
 };
 
-const ro: PricingPageCopy = {
-  hero: {
-    titleLead: "O singură platformă.",
-    titleAccent: "Mai multe căi de creștere.",
-    body: "De la Google și căutarea cu AI până la rețelele sociale pe care le urmăresc clienții dumneavoastră. Creați conținut, construiți autoritate și urmăriți progresul într-un singur spațiu de lucru conectat.",
-    pills: ["Începeți gratuit", "Anulați oricând", "Garanție de rambursare de 3 zile"],
-  },
+const ro: PricingPageWords = {
   bundle: {
     flag: "CREȘTERE, AMPLIFICATĂ.",
     includes: "PLANUL GROW COMPLET + VIZIBILITATE PROMOVATĂ",
     lede: "Planul Grow complet. Plus o scenă mai mare pentru brandul dumneavoastră.",
     priceLabel: "Pachetul Grow plus Visibility, {price} pe lună",
     perMonth: "/ lună",
-    featureKicker: "VIZIBILITATE INCLUSĂ",
-    featureTitle: "Apăreți pe *rețelele noastre sociale* și pe *blogul nostru.*",
-    featureBody: "Plus promovare către publicul de e-mail al RepGet, alături de toate instrumentele din planul Grow.",
     cta: "Cumpărați Grow + Visibility",
     ctaLabel: "Cumpărați Grow plus Visibility, {price} pe lună, fără perioadă de probă gratuită",
     noteStrong: "Cumpărare directă.",
     note: "{price} se facturează la plată, apoi lunar. Perioada de probă gratuită de 3 zile nu se aplică acestei oferte.",
-    coreEyebrow: "01 / PLANUL GROW COMPLET",
     corePill: "Toate funcțiile standard",
     stats: [
       { strong: "articole de brand / lună", small: "1 pe zi" },
@@ -1750,8 +1402,6 @@ const ro: PricingPageCopy = {
       "**AI Growth Copilot** și recomandări bazate pe date",
       "**AI Social Opportunities** și răspunsuri sugerate",
     ],
-    bonusEyebrow: "02 / BENEFICII DE VIZIBILITATE PROMOVATĂ",
-    bonusPill: "INCLUSE ÎN ACEST PACHET",
     bonusIntro: "Promovare suplimentară, dincolo de propriile canale",
     bonuses: [
       { strong: "Prezentare pe rețelele sociale RepGet", small: "Apăreți pe toate rețelele sociale ale RepGet" },
@@ -1781,6 +1431,18 @@ const ro: PricingPageCopy = {
     perksLabel: "Beneficii de vizibilitate promoțională incluse",
     priority: "PRIORITAR",
   },
+  tags: { starter: "Ieșiți în evidență", grow: "Ajungeți la mai mulți oameni", scale: "Avânt maxim" },
+  figures: [
+    "**{articles} de articole SEO**",
+    "**{posts} de postări sociale** pe mai multe platforme",
+    "**{terms} de termeni de căutare** cercetați",
+    "**1 site** conectat",
+  ],
+  scalePerks: [
+    { strong: "Articol prioritar pe blogul RepGet", small: "Expunere editorială dedicată" },
+    { strong: "Prezentare prioritară pe rețelele sociale RepGet", small: "Promovare către publicul RepGet de pe rețelele sociale" },
+    { strong: "Mențiune prioritară în e-mailul nostru", small: "Promovare către abonații RepGet" },
+  ],
   plans: {
     launch: {
       tag: "Ieșiți în evidență",
@@ -1799,68 +1461,6 @@ const ro: PricingPageCopy = {
         "**AI Social Opportunities** pentru a descoperi conversații și a redacta răspunsuri",
       ],
     },
-    grow: {
-      tag: "Ajungeți la mai mulți oameni",
-      desc: "Pentru brandurile în creștere care vor o acoperire și o producție mai constante.",
-      cta: "Începeți cu Grow",
-      includedLabel: "Tot ce include Free, plus mai multe backlinkuri și volum mai mare",
-      features: [
-        "**{articles} de articole SEO**",
-        "**{posts} de postări sociale** pe mai multe platforme",
-        "**{terms} de termeni de căutare** cercetați",
-        "**1 site** conectat",
-        "Verificări săptămânale ale răspunsurilor AI, cu căutare web",
-        "Audit SEO, optimizare on-page și backlinkuri",
-        "Publicare automată în CMS",
-        "**AI Growth Copilot** cu informații din datele site-ului dumneavoastră",
-        "**AI Social Opportunities** pentru a descoperi conversații și a redacta răspunsuri",
-      ],
-    },
-    scale: {
-      tag: "Avânt maxim",
-      desc: "Pentru echipele ambițioase care produc mai mult pe toate canalele.",
-      cta: "Începeți cu Scale",
-      includedLabel: "Tot ce include Grow, plus mai multă capacitate",
-      features: [
-        "**{articles} de articole SEO**",
-        "**{posts} de postări sociale** pe mai multe platforme",
-        "**{terms} de termeni de căutare** cercetați",
-        "**1 site** conectat",
-        "Verificări săptămânale ale răspunsurilor AI, cu căutare web",
-        "Audit SEO, optimizare on-page și backlinkuri",
-        "**Funcții personalizate la cerere**",
-        "**AI Growth Copilot** cu informații din datele site-ului dumneavoastră",
-        "**AI Social Opportunities** pentru a descoperi conversații și a redacta răspunsuri",
-      ],
-      perks: [
-        { strong: "Articol prioritar pe blogul RepGet", small: "Expunere editorială dedicată" },
-        { strong: "Prezentare prioritară pe rețelele sociale RepGet", small: "Promovare către publicul RepGet de pe rețelele sociale" },
-        { strong: "Mențiune prioritară în e-mailul nostru", small: "Promovare către abonații RepGet" },
-      ],
-    },
-  },
-  compare: {
-    eyebrow: "Față în față",
-    title: "Comparați opțiunile.",
-    body: "Începeți gratuit, apoi alegeți volumul lunar potrivit afacerii dumneavoastră. Grow și Scale includ platforma de creștere completă, cu backlinkuri incluse.",
-    included: "Inclus",
-    articles: "Articole SEO de brand / lună",
-    posts: "Postări sociale / lună",
-    terms: "Termeni de căutare cercetați",
-    websites: "Site-uri per abonament",
-    copilot: { strong: "AI Growth Copilot", small: "Informații despre site, recomandări și acțiuni aprobate" },
-    social: { strong: "AI Social Opportunities", small: "Găsiți discuții, redactați răspunsuri și publicați cu aprobare" },
-    cms: "Publicare automată în CMS",
-    audits: "Audituri SEO ale site-ului și meta descrieri pentru articole",
-    visibility: "Verificări săptămânale ale răspunsurilor AI, cu căutare web",
-    backlinks: "Rețea de parteneri pentru backlinkuri",
-    blog: { strong: "Articol pe blogul RepGet", small: "Loc evidențiat pe blogul RepGet" },
-    channels: { strong: "Prezentare pe rețelele sociale RepGet", small: "Promovare prin rețelele sociale RepGet" },
-    email: { strong: "Mențiune în e-mailul nostru", small: "Promovare către abonații RepGet" },
-    custom: "Funcții personalizate la cerere",
-    statusPriority: "Prioritar",
-    usageNote:
-      "AI Growth Copilot include cinci mesaje gratuite pe zi în spațiul de lucru curent; mesajele suplimentare se plătesc în credite. Unele acțiuni de publicare și interacțiune pe rețelele sociale folosesc, de asemenea, credite. Canalele conectate și acțiunile disponibile pot varia.",
   },
   faq: {
     eyebrow: "Întrebări frecvente",
@@ -1878,9 +1478,8 @@ const ro: PricingPageCopy = {
         title: "PERIOADA DE PROBĂ GRATUITĂ ȘI PRIMII PAȘI",
         items: [
           {
-            q: "Planul Free este cu adevărat gratuit?",
-            free: true,
-            a: "Da. Free nu costă nimic și nu necesită card: în fiecare lună include 4 articole SEO scrise cu AI, 8 postări sociale, 1 audit SEO limitat și 1 instantaneu al vizibilității în AI, cu 10 termeni de căutare, 1 site conectat și 3 solicitări Growth Copilot pe zi. Participă și la Schimbul de backlinkuri cu site-uri partenere. Producția de videoclipuri cu AI și automatizarea avansată necesită un plan plătit, iar dumneavoastră puteți trece oricând la un plan superior sau cumpăra credite. Locurile Free sunt limitate în perioada de lansare.",
+            q: "Ce include planul Starter?",
+            a: "Starter acoperă un site: {starterArticles} articole SEO pe lună, distribuite de-a lungul lunii, {starterPosts} de postări sociale și {starterTerms} de termeni de căutare, cu un audit SEO și un instantaneu al vizibilității în AI pe lună, AI Growth Copilot, publicare în CMS și rețeaua de parteneri pentru backlinkuri. Reutilizarea automată a conținutului, gruparea cuvintelor cheie, calendarul de campanii, rapoartele de creștere și verificările AI săptămânale sunt incluse în Grow.",
           },
           {
             q: "Ce se întâmplă după perioada de probă gratuită?",
@@ -1888,7 +1487,7 @@ const ro: PricingPageCopy = {
           },
           {
             q: "Ce include perioada de probă gratuită?",
-            a: "Perioada de probă gratuită vă oferă serviciul complet și obișnuit al planului timp de trei zile: toate funcțiile planului, în ritmul zilnic al planului, plus 15 credite pe zi pentru funcțiile de distribuție pe rețelele sociale și de creare de conținut. Astăzi nu se încasează nimic, nici cu cardul, nici prin PayPal.",
+            a: "Perioada de probă gratuită vă oferă serviciul complet și obișnuit al planului timp de trei zile: toate funcțiile planului, în ritmul planului, plus 15 credite pe zi pentru funcțiile de distribuție pe rețelele sociale și de creare de conținut. Astăzi nu se încasează nimic, nici cu cardul, nici prin PayPal.",
           },
           {
             q: "Am nevoie de experiență în SEO pentru a începe?",
@@ -1896,7 +1495,7 @@ const ro: PricingPageCopy = {
           },
           {
             q: "Ce plan ar trebui să aleg?",
-            a: "Free vă permite să încercați RepGet fără costuri, cu câteva articole și postări sociale în fiecare lună. Grow oferă mai multe articole și postări sociale, plus mai multe backlinkuri, iar Scale adaugă volume lunare mai mari. Comparați mai sus limitele pentru articole, postări sociale și cercetare ca să găsiți varianta potrivită.",
+            a: "Starter se potrivește unei afaceri care vrea două articole pe săptămână și o prezență constantă pe rețelele sociale. Grow publică un articol pe zi, transformă articolele în postări sociale și verifică răspunsurile AI în fiecare săptămână. Scale dublează volumul din Grow pentru mai multe campanii. Fiecare plan acoperă un site. Comparați mai sus limitele pentru articole, postări sociale și cercetare ca să găsiți varianta potrivită.",
           },
         ],
       },
@@ -1960,15 +1559,15 @@ const ro: PricingPageCopy = {
         items: [
           {
             q: "Cum cercetează RepGet cuvintele-cheie din nișa mea?",
-            a: "RepGet cercetează și grupează termeni de căutare, ca să vă puteți planifica conținutul în jurul subiectelor relevante. Limitele de cercetare depind de plan: Free include 10 termeni, Grow 300, iar Scale 1.200.",
+            a: "RepGet cercetează termeni de căutare, ca să vă puteți planifica conținutul în jurul subiectelor relevante, iar în Grow și Scale îi grupează pe subiecte. Limitele de cercetare depind de plan: Starter include {starterTerms} de termeni, Grow {growTerms}, iar Scale {scaleTerms}.",
           },
           {
             q: "Ce asistenți AI verifică RepGet?",
-            a: "RepGet verifică {assistants}. În fiecare săptămână adresează fiecărui asistent verificat, prin API și cu căutarea web activată, întrebările pe care le urmăriți (20 cu Grow, 50 cu Scale; Free face un instantaneu cu 5 întrebări pe lună), de mai multe ori, în limba dumneavoastră, și înregistrează în câte răspunsuri este menționată afacerea dumneavoastră și în ce loc. {notChecked} nu sunt verificați, așa că priviți rezultatul ca imaginea asistenților numiți aici, nu ca o măsură a întregii căutări cu AI.",
+            a: "RepGet verifică {assistants}. În fiecare săptămână adresează fiecărui asistent verificat, prin API și cu căutarea web activată, întrebările pe care le urmăriți ({growQuestions} cu Grow, {scaleQuestions} cu Scale; Starter face un instantaneu cu {starterQuestions} întrebări pe lună), de mai multe ori, în limba dumneavoastră, și înregistrează în câte răspunsuri este menționată afacerea dumneavoastră și în ce loc. {notChecked} nu sunt verificați, așa că priviți rezultatul ca imaginea asistenților numiți aici, nu ca o măsură a întregii căutări cu AI.",
           },
           {
             q: "Cum funcționează creditele pentru backlinkuri?",
-            a: "Toate planurile, inclusiv Free, participă la rețeaua de parteneri RepGet pentru backlinkuri, Schimbul de backlinkuri. Numărul de credite necesar variază de la o oportunitate la alta și pot fi disponibile credite suplimentare de cumpărat. O listare sau un sold de credite nu garantează un anumit plasament.",
+            a: "Toate planurile participă la rețeaua de parteneri RepGet pentru backlinkuri, Schimbul de backlinkuri. Numărul de credite necesar variază de la o oportunitate la alta și pot fi disponibile credite suplimentare de cumpărat. O listare sau un sold de credite nu garantează un anumit plasament.",
           },
           {
             q: "Garantează RepGet primele poziții în Google?",
@@ -2010,7 +1609,7 @@ const ro: PricingPageCopy = {
   trial: {
     eyebrow: "Încercați înainte de prima plată",
     titleLines: ["Începeți cu dovezi.", "Nu cu promisiuni."],
-    body: "Timp de trei zile primiți serviciul complet și obișnuit al planului: toate funcțiile, în ritmul zilnic al planului, plus 15 credite pe zi pentru funcțiile de distribuție pe rețelele sociale și de creare de conținut. Astăzi nu se încasează nimic, iar planul începe după perioada de probă, cu excepția cazului în care anulați înainte de final.",
+    body: "Timp de trei zile primiți serviciul complet și obișnuit al planului: toate funcțiile, în ritmul planului, plus 15 credite pe zi pentru funcțiile de distribuție pe rețelele sociale și de creare de conținut. Astăzi nu se încasează nimic, iar planul începe după perioada de probă, cu excepția cazului în care anulați înainte de final.",
     points: ["3 zile gratuit", "Toate funcțiile planului", "Nicio plată astăzi"],
     cta: "Începeți cu RepGet",
     card1Kicker: "SPAȚIUL DUMNEAVOASTRĂ DE CONȚINUT",
@@ -2029,8 +1628,39 @@ const ro: PricingPageCopy = {
   },
 };
 
-const COPY: Record<Locale, PricingPageCopy> = { en, es, fr, it, de, ro };
+const COPY: Record<Locale, PricingPageWords> = { en, es, fr, it, de, ro };
+
+export type PricingPageCopy = Omit<PricingPageWords, "plans"> & { plans: Record<PricingTierId, PricingPlanWords> };
+
+/**
+ * A plan on sale as Billing, the onboarding plan step, /start and the growth
+ * plan list it: the figures, then the pricing page's own bullets
+ * (lib/i18n/plan-offer.ts), so every screen says what the card says. A bullet
+ * that repeats a figure is left out, and so is Scale's line about the
+ * visibility perks, which these screens list one by one (`perks`).
+ */
+function saleWords(locale: Locale, tier: SaleTier): PricingPlanWords {
+  const page = COPY[locale];
+  const offer = planOfferCopy(locale);
+  const { tagline, bullets } = offer.tiers[tier];
+  const own = {
+    // The connected website is a figure already.
+    starter: bullets.slice(1),
+    grow: bullets.filter((bullet) => !bullet.includes("{terms}")),
+    scale: bullets.slice(0, -1).filter((bullet) => !bullet.includes("{terms}")),
+  }[tier];
+  const before = { starter: null, grow: "Starter", scale: "Grow" }[tier];
+  return {
+    tag: page.tags[tier],
+    desc: tagline,
+    cta: format(offer.choose, { plan: { starter: "Starter", grow: "Grow", scale: "Scale" }[tier] }),
+    includedLabel: before ? format(offer.everythingPlus, { plan: before }) : format(offer.includedIn, { plan: "Starter" }),
+    features: [...page.figures, ...own],
+    ...(tier === "scale" ? { perks: page.scalePerks } : {}),
+  };
+}
 
 export function pricingPageCopy(locale: Locale): PricingPageCopy {
-  return COPY[locale];
+  const page = COPY[locale];
+  return { ...page, plans: { ...page.plans, starter: saleWords(locale, "starter"), grow: saleWords(locale, "grow"), scale: saleWords(locale, "scale") } };
 }

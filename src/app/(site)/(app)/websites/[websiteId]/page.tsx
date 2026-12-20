@@ -9,6 +9,13 @@ import { freePlanCopy } from "@/lib/i18n/free-plan";
 import { calendarMonth } from "@/lib/billing/entitlement-period";
 import { FREE_PLAN } from "@/lib/plans/free-plan";
 import { freePlanAuditsThisMonth, isFreePlanWebsite } from "@/lib/plans/free-plan-server";
+import { StarterNotice } from "@/components/starter-plan/starter-notice";
+import { starterAuditRule } from "@/lib/audit/starter";
+import { usedInWindow } from "@/lib/billing/spend-quota";
+import { STARTER_COPY } from "@/lib/i18n/starter-plan";
+import { STARTER_PLAN } from "@/lib/plans/starter";
+import { starterUsedText } from "@/lib/plans/starter-messages";
+import { isStarterWebsite } from "@/lib/usage";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { requireWebsitePage } from "@/lib/tenant";
 
@@ -85,6 +92,10 @@ export default async function WebsiteHealthPage({
     ? format(freeCopy.auditNextFree, { date: formatDate(calendarMonth().end, locale, { day: "numeric", month: "long", timeZone: "UTC" }) })
     : null;
 
+  // Starter's one audit a month (startAudit): the same, at no credits, with the way to Grow above it.
+  const starter = !free && (await isStarterWebsite(site.id));
+  const starterUsed = starter && (await usedInWindow(starterAuditRule(site.id))) >= STARTER_PLAN.auditsPerMonth;
+
   const health = t.app.health;
   const blockedReason = !canEdit
     ? null
@@ -92,9 +103,9 @@ export default async function WebsiteHealthPage({
       ? health.siteNotReady
       : entitlement && !entitlement.ok
         ? localiseStartError(entitlement.error, health, t.app.workspace, locale)
-        : nextFreeCheck;
+        : (nextFreeCheck ?? (starterUsed ? starterUsedText("auditUsed", calendarMonth().end, locale) : null));
 
-  return (
+  const panel = (
     <AuditPanel
       websiteId={site.id}
       domain={site.domain}
@@ -113,6 +124,10 @@ export default async function WebsiteHealthPage({
           ? freeAuditsLeft > 0
             ? freeCopy.auditFreeLabel
             : null
+          : starter
+            ? starterUsed
+              ? null
+              : STARTER_COPY[locale].auditLabel
           : credits.prices.audit_rerun > 0
             ? plural(t.app.credits.creditsCount, credits.prices.audit_rerun)
             : null
@@ -124,5 +139,12 @@ export default async function WebsiteHealthPage({
       t={health}
       tw={t.app.workspace}
     />
+  );
+  if (!starter) return panel;
+  return (
+    <>
+      <StarterNotice locale={locale} reason="audit" websiteId={site.id} className="mb-4" />
+      {panel}
+    </>
   );
 }

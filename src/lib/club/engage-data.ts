@@ -18,7 +18,6 @@ import { pollsFor, type PollView } from "./polls";
 import { postImpressions } from "./post-stats";
 import { isMissingClubSchema } from "./profiles";
 import { rpTotal, rpTotals } from "./reputation";
-import { rewardsSummary } from "./rewards";
 import { savedIds } from "./saves";
 import { verifiedProfiles, isProfileVerified } from "./verification";
 import type { ClubViewer } from "./viewer";
@@ -65,8 +64,9 @@ export async function profileStats(profileId: string, executor: Executor = db): 
     count(executor.select({ n }).from(clubRpEvents).where(and(eq(clubRpEvents.profileId, profileId), eq(clubRpEvents.eventKey, "first_post")))),
     count(executor.select({ n }).from(clubComments).where(liveComment)),
     count(executor.select({ n }).from(clubComments).where(and(liveComment, isNotNull(clubComments.parentId)))),
-    count(executor.select({ n }).from(clubPostUpvotes).innerJoin(clubPosts, eq(clubPosts.id, clubPostUpvotes.postId)).where(livePost)),
-    count(executor.select({ n }).from(clubFollows).where(eq(clubFollows.followedProfileId, profileId))),
+    count(executor.select({ n }).from(clubPostUpvotes).innerJoin(clubPosts, eq(clubPosts.id, clubPostUpvotes.postId)).where(and(livePost, eq(clubPostUpvotes.automatic, false)))),
+    // Achievements are for what people gave: the team's automatic upvotes and follows (team-gestures.ts) do not count.
+    count(executor.select({ n }).from(clubFollows).where(and(eq(clubFollows.followedProfileId, profileId), eq(clubFollows.automatic, false)))),
     count(executor.select({ n }).from(clubFollows).where(eq(clubFollows.followerProfileId, profileId))),
     count(executor.select({ n }).from(clubRpEvents).where(and(eq(clubRpEvents.profileId, profileId), eq(clubRpEvents.kind, "helpful")))),
     count(executor.select({ n }).from(clubReferrals).where(and(eq(clubReferrals.referrerProfileId, profileId), isNotNull(clubReferrals.validatedAt)))),
@@ -152,20 +152,13 @@ export async function postExtras(posts: { id: string; kind?: string; author: { i
   }, NO_EXTRAS);
 }
 
-/** The member's rail summary (unread notifications, today's streak) and a profile's extras (verified, saved, reputation). */
-export type EngageSummary = { notifications: number; streak: { current: number; done: number; active: boolean } | null };
+/** The member's rail summary (unread notifications) and a profile's extras (verified, saved, reputation). */
+export type EngageSummary = { notifications: number };
 
 export async function loadEngageSummary(viewer: ClubViewer): Promise<EngageSummary | null> {
   if (!viewer.signedIn || viewer.profiles.length === 0) return null;
   return tolerant(async () => {
-    const [notifications, rewards] = await Promise.all([
-      unreadNotificationCount(viewer.profiles.map((profile) => profile.id)),
-      viewer.acting ? rewardsSummary(viewer.acting.id) : Promise.resolve(null),
-    ]);
-    return {
-      notifications,
-      streak: rewards ? { current: rewards.streak.current, done: rewards.todayTasks.length, active: rewards.streak.active } : null,
-    };
+    return { notifications: await unreadNotificationCount(viewer.profiles.map((profile) => profile.id)) };
   }, null);
 }
 

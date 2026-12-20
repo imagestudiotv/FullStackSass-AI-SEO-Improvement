@@ -19,6 +19,7 @@ import { breadcrumbList, organizationRef } from "@/lib/structured-data";
 import { withCopy, type LocaleCopy } from "@/lib/success-stories/image-studio-copy";
 import { imageStudioDefaults, placeFigures, type OctoberFigure } from "@/lib/success-stories/image-studio-defaults";
 import { fallbackLang, inLocale, paragraphs, type ImageStudioStory, type MonthlyUpdate } from "@/lib/success-stories/image-studio-fields";
+import { TRIAL_DAYS } from "@/lib/plans/features";
 import { cn } from "@/lib/utils";
 
 import styles from "./case-study.module.css";
@@ -636,7 +637,7 @@ export function CaseStudyPage({
                 {c.ctaPrimary}
                 <Arrow />
               </Link>
-              <p className={styles.ctaNote}>{st.ctaNote}</p>
+              <p className={styles.ctaNote}>{format(st.ctaNote, { trial: TRIAL_DAYS })}</p>
             </div>
           </section>
         </article>

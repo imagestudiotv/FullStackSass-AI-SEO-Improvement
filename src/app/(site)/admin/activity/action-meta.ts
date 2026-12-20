@@ -1,6 +1,8 @@
 import {
+  Gift,
   Award,
   Building2,
+  ChartNoAxesCombined,
   Coins,
   FileText,
   Gauge,
@@ -47,6 +49,7 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "credits.adjusted": { label: "Credits adjusted", icon: Coins },
   "credits.settings_saved": { label: "Credit prices changed", icon: Coins },
   "site.banner_saved": { label: "Site banner changed", icon: Megaphone },
+  "site.trusted_logos_saved": { label: "Homepage logos changed", icon: Megaphone },
   "free_tool.switched": { label: "Free tool switched on or off", icon: Gauge },
   "free_tool.cap_changed": { label: "Free tool daily AI cap changed", icon: Gauge },
   "earn.approved": { label: "Earn Credits claim approved", icon: Coins },
@@ -84,6 +87,16 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "article.failure_dismissed": { label: "Failed article dismissed", icon: FileText },
   "article.marked_published": { label: "Article marked as published", icon: FileText },
   "article.marked_unpublished": { label: "“Marked as published” undone", icon: FileText },
+  "free_grow.given": { label: "Free Grow given", icon: Gift },
+  "free_grow.stopped": { label: "Free Grow stopped", icon: Gift },
+  "free_grow.limit_changed": { label: "Free Grow limit changed", icon: Gift },
+
+  "impact.project_changed": { label: "Impact project changed", icon: ChartNoAxesCombined },
+  "impact.project_deleted": { label: "Impact project deleted", icon: Trash2, removal: true },
+  "impact.project_removed": { label: "Impact project taken down", icon: Trash2, removal: true },
+  "impact.project_restored": { label: "Impact project put back", icon: ChartNoAxesCombined },
+  "impact.project_featured": { label: "Impact project featured or not", icon: ChartNoAxesCombined },
+  "impact.project_sample": { label: "Impact project's sample mark changed", icon: ChartNoAxesCombined },
 
   "network.placement_added": { label: "Partner link placed", icon: Network },
   "network.placement_removed": { label: "Partner link removed", icon: Trash2, removal: true },
@@ -302,6 +315,8 @@ export function targetLink(row: Pick<AuditRow, "action" | "targetType" | "target
       return { href: "/admin/email-broadcasts", destination: "email broadcasts" };
     case "service_order":
       return { href: "/admin/service-orders", destination: "service orders" };
+    case "impact_project":
+      return id ? { href: `/admin/impact/${id}`, destination: "the Impact project" } : { href: "/admin/impact", destination: "Impact" };
     case "website_opportunity":
       return { href: id ? `/admin/opportunities?id=${id}` : "/admin/opportunities", destination: "website improvement opportunities" };
     case "platform_control":

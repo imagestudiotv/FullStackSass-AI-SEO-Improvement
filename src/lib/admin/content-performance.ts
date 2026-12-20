@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { articles, usageEvents, websites } from "@/lib/db/schema";
 import { requireAdmin } from "./guard";
 import { articleTask, type ArticleTask } from "@/lib/ai/article-tasks";
+import { liveArticleUrl } from "@/lib/articles/live-url";
 import { readResearch, researchRollout } from "@/lib/articles/research-types";
 import { reviewHashSql, shownStatusSql } from "@/lib/articles/review";
 
@@ -66,7 +67,7 @@ export async function getContentPerformance(now = new Date(), days = 30) {
       sql`${usageEvents.metadata}->>'purpose' in (${sql.join(purposes.map(purpose => sql`${purpose}`), sql`, `)})`,
     )).groupBy(task, model, version).orderBy(task, model, version),
     db.select({
-      id: articles.id, title: articles.title, domain: websites.domain, status: shownStatusSql,
+      id: articles.id, title: articles.title, domain: websites.domain, status: shownStatusSql, publishedUrl: articles.publishedUrl,
       research: articles.research, updatedAt: articles.updatedAt,
       held: sql<boolean>`${articles.researchReviewRequired} and ${articles.researchApprovedHash} is distinct from ${reviewHashSql}`,
     }).from(articles).innerJoin(websites, eq(articles.websiteId, websites.id))
@@ -83,9 +84,9 @@ export async function getContentPerformance(now = new Date(), days = 30) {
       task, label: CONTENT_TASKS[task], ...articleTask(task),
       researchModel: articleTask(task, true).model,
     })),
-    recent: recent.map(({ research: value, ...article }) => {
+    recent: recent.map(({ research: value, publishedUrl, ...article }) => {
       const research = readResearch(value);
-      return { ...article, researchStatus: research?.status ?? null,
+      return { ...article, liveUrl: liveArticleUrl(article.status, publishedUrl), researchStatus: research?.status ?? null,
         issues: research?.quality?.issues.length ?? null, checked: research?.quality?.checked ?? false };
     }),
   };

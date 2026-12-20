@@ -71,9 +71,6 @@ export type AuditReportExtraCopy = {
     /** The free account's, when it has had its trial (or no trial is offered). */
     usedBody: string;
     planTitle: string;
-    accountTitle: string;
-    accountPoints: [string, string, string];
-    accountCta: string;
     trialTitle: string;
     trialPoints: [string, string, string];
     /** The trial's length, for {days}. */
@@ -169,9 +166,6 @@ const EN: Dec16AuditCopy = {
       usedBody:
         "Your free account shows the same findings as this page. {count} more about {domain} opens with a paid plan.|Your free account shows the same findings as this page. {count} more about {domain} open with a paid plan.",
       planTitle: "Paid plan",
-      accountTitle: "Free account",
-      accountPoints: ["This report as you see it now", "One check a month of your own website, up to {freePages} pages", "No card needed"],
-      accountCta: "Create a free account",
       trialTitle: "Free trial or paid plan",
       trialPoints: ["Every finding in this report, with its pages and steps", "A check of up to {pages} pages of your website", "Trial: {days} free. Card or PayPal needed; the plan then starts unless you cancel"],
       days: "{count} day|{count} days",
@@ -292,9 +286,6 @@ const ES: Dec16AuditCopy = {
       usedBody:
         "Su cuenta gratuita muestra los mismos hallazgos que esta página. Hay {count} más sobre {domain}: se abre con un plan de pago.|Su cuenta gratuita muestra los mismos hallazgos que esta página. Hay {count} más sobre {domain}: se abren con un plan de pago.",
       planTitle: "Plan de pago",
-      accountTitle: "Cuenta gratuita",
-      accountPoints: ["Este informe tal como lo ve ahora", "Una revisión al mes de su propia web, hasta {freePages} páginas", "Sin tarjeta"],
-      accountCta: "Crear una cuenta gratuita",
       trialTitle: "Prueba gratuita o plan de pago",
       trialPoints: ["Todos los hallazgos de este informe, con sus páginas y pasos", "Una revisión de hasta {pages} páginas de su web", "Prueba: {days} gratis. Requiere tarjeta o PayPal; después empieza el plan salvo que cancele"],
       days: "{count} día|{count} días",
@@ -415,9 +406,6 @@ const FR: Dec16AuditCopy = {
       usedBody:
         "Votre compte gratuit affiche les mêmes constats que cette page. {count} autre sur {domain} s'ouvre avec une offre payante.|Votre compte gratuit affiche les mêmes constats que cette page. {count} autres sur {domain} s'ouvrent avec une offre payante.",
       planTitle: "Offre payante",
-      accountTitle: "Compte gratuit",
-      accountPoints: ["Ce rapport tel que vous le voyez", "Une analyse par mois de votre propre site, jusqu'à {freePages} pages", "Sans carte bancaire"],
-      accountCta: "Créer un compte gratuit",
       trialTitle: "Essai gratuit ou offre payante",
       trialPoints: ["Tous les constats de ce rapport, avec leurs pages et leurs étapes", "Une analyse de votre site jusqu'à {pages} pages", "Essai : {days} sans frais. Carte ou PayPal requis ; l'offre démarre ensuite, sauf résiliation"],
       days: "{count} jour|{count} jours",
@@ -538,9 +526,6 @@ const IT: Dec16AuditCopy = {
       usedBody:
         "Il suo account gratuito mostra gli stessi problemi di questa pagina. C'è {count} altro problema su {domain}: si apre con un piano a pagamento.|Il suo account gratuito mostra gli stessi problemi di questa pagina. Ci sono {count} altri problemi su {domain}: si aprono con un piano a pagamento.",
       planTitle: "Piano a pagamento",
-      accountTitle: "Account gratuito",
-      accountPoints: ["Questo report così come lo vede ora", "Un controllo al mese del suo sito, fino a {freePages} pagine", "Senza carta"],
-      accountCta: "Crea un account gratuito",
       trialTitle: "Prova gratuita o piano a pagamento",
       trialPoints: ["Tutti i problemi di questo report, con pagine e passaggi", "Un controllo del suo sito fino a {pages} pagine", "Prova: {days} gratis. Serve una carta o PayPal; poi il piano parte, a meno che non disdica"],
       days: "{count} giorno|{count} giorni",
@@ -661,9 +646,6 @@ const DE: Dec16AuditCopy = {
       usedBody:
         "Ihr kostenloses Konto zeigt dieselben Ergebnisse wie diese Seite. {count} weiteres zu {domain} öffnet sich mit einem bezahlten Tarif.|Ihr kostenloses Konto zeigt dieselben Ergebnisse wie diese Seite. {count} weitere zu {domain} öffnen sich mit einem bezahlten Tarif.",
       planTitle: "Bezahlter Tarif",
-      accountTitle: "Kostenloses Konto",
-      accountPoints: ["Dieser Bericht, wie Sie ihn jetzt sehen", "Eine Prüfung Ihrer eigenen Website pro Monat, bis zu {freePages} Seiten", "Ohne Karte"],
-      accountCta: "Kostenloses Konto erstellen",
       trialTitle: "Kostenlose Testphase oder bezahlter Tarif",
       trialPoints: ["Alle Ergebnisse dieses Berichts, mit Seiten und Schritten", "Eine Prüfung von bis zu {pages} Seiten Ihrer Website", "Testphase: {days} kostenlos. Karte oder PayPal nötig; danach startet der Tarif, wenn Sie nicht kündigen"],
       days: "{count} Tag|{count} Tage",
@@ -784,9 +766,6 @@ const RO: Dec16AuditCopy = {
       usedBody:
         "Contul gratuit arată aceleași probleme ca această pagină. Mai este {count} despre {domain}: se deschide cu un plan plătit.|Contul gratuit arată aceleași probleme ca această pagină. Mai sunt {count} despre {domain}: se deschid cu un plan plătit.|Contul gratuit arată aceleași probleme ca această pagină. Mai sunt {count} despre {domain}: se deschid cu un plan plătit.",
       planTitle: "Plan plătit",
-      accountTitle: "Cont gratuit",
-      accountPoints: ["Acest raport, așa cum îl vedeți acum", "O verificare pe lună a propriului site, până la {freePages} pagini", "Fără card"],
-      accountCta: "Creați un cont gratuit",
       trialTitle: "Perioadă de probă gratuită sau plan plătit",
       trialPoints: ["Toate problemele din acest raport, cu pagini și pași", "O verificare de până la {pages} de pagini ale site-ului", "Probă: {days} gratuit. Este nevoie de card sau PayPal; apoi planul începe, dacă nu anulați"],
       days: "{count} zi|{count} zile|{count} de zile",

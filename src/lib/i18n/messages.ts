@@ -2897,6 +2897,8 @@ export type Messages = {
       plannedArticles: string;
       /** The Network (docs/network.md): its public feed. */
       network: string;
+      /** RepGet Impact (docs/impact.md); a product name, the same in every language. */
+      impact: string;
       backlinkExchange: string;
       websiteHealth: string;
       googleResults: string;
@@ -3903,7 +3905,7 @@ const en: Messages = {
       },
       {
         label: "AI visibility",
-        body: "Whether AI answers name your business when someone asks for what you sell. Asked weekly through the assistants' APIs with web search, on questions in your language.",
+        body: "Whether AI answers name your business when someone asks for what you sell. Asked through the assistants' APIs with web search, on questions in your language.",
       },
       {
         label: "Articles published",
@@ -6260,6 +6262,7 @@ const en: Messages = {
       setUp: "Set up",
       plannedArticles: "Planned Articles",
       network: "Network",
+      impact: "Impact",
       backlinkExchange: "Backlink Exchange",
       websiteHealth: "Website Health",
       googleResults: "Google Results",
@@ -6785,7 +6788,7 @@ const en: Messages = {
       payYearly: "Pay yearly",
       paypalNoTrial: "PayPal starts your plan straight away, without the free trial.",
       paypalFreeArticles: "Start your {days}-day free trial with PayPal too. No charge today. Your paid plan starts after the trial unless you cancel before it ends.",
-      cancelAnyTime: "Cancel any time. A promotion code can be entered at checkout.",
+      cancelAnyTime: "Cancel any time.",
       whatsIncluded: "What\u2019s included",
       secureByStripe: "Secure checkout by Stripe. Your card details never reach us.",
       paymentTakingLonger: "Your payment went through. Activating the plan is taking longer than usual.",
@@ -7222,7 +7225,7 @@ const es: Messages = {
       },
       {
         label: "Visibilidad en IA",
-        body: "Si las respuestas de IA nombran su negocio cuando alguien pregunta por lo que usted vende. Preguntado cada semana a través de las API de los asistentes con búsqueda web, con preguntas en su idioma.",
+        body: "Si las respuestas de IA nombran su negocio cuando alguien pregunta por lo que usted vende. Preguntado a través de las API de los asistentes con búsqueda web, con preguntas en su idioma.",
       },
       {
         label: "Artículos publicados",
@@ -9581,6 +9584,7 @@ const es: Messages = {
       setUp: "Configuración",
       plannedArticles: "Artículos planificados",
       network: "Red",
+      impact: "Impact",
       backlinkExchange: "Red de enlaces",
       websiteHealth: "Salud del sitio",
       googleResults: "Resultados de Google",
@@ -10106,7 +10110,7 @@ const es: Messages = {
       payYearly: "Pago anual",
       paypalNoTrial: "PayPal inicia su plan de inmediato, sin la prueba gratuita.",
       paypalFreeArticles: "Empiece su prueba gratuita de {days} días también con PayPal. Hoy no se cobra nada. Su plan de pago empieza después de la prueba, salvo que cancele antes de que termine.",
-      cancelAnyTime: "Cancele cuando quiera. Puede introducir un código promocional al pagar.",
+      cancelAnyTime: "Cancele cuando quiera.",
       whatsIncluded: "Qué incluye",
       secureByStripe: "Pago seguro con Stripe. Los datos de su tarjeta nunca llegan a nosotros.",
       paymentTakingLonger: "Su pago se ha realizado. Activar el plan está tardando más de lo habitual.",
@@ -10539,7 +10543,7 @@ const fr: Messages = {
       },
       {
         label: "Visibilité IA",
-        body: "Si les réponses des IA citent votre entreprise quand on demande ce que vous vendez. Posé chaque semaine via les API des assistants avec la recherche web, sur des questions dans votre langue.",
+        body: "Si les réponses des IA citent votre entreprise quand on demande ce que vous vendez. Posé via les API des assistants avec la recherche web, sur des questions dans votre langue.",
       },
       {
         label: "Articles publiés",
@@ -12898,6 +12902,7 @@ const fr: Messages = {
       setUp: "Configuration",
       plannedArticles: "Articles planifiés",
       network: "Réseau",
+      impact: "Impact",
       backlinkExchange: "Réseau de liens",
       websiteHealth: "Santé du site",
       googleResults: "Résultats Google",
@@ -13423,7 +13428,7 @@ const fr: Messages = {
       payYearly: "Paiement annuel",
       paypalNoTrial: "PayPal démarre votre forfait immédiatement, sans l’essai gratuit.",
       paypalFreeArticles: "Commencez aussi votre essai gratuit de {days} jours avec PayPal. Rien n’est débité aujourd’hui. Votre forfait payant démarre après l’essai, sauf si vous résiliez avant sa fin.",
-      cancelAnyTime: "Annulez à tout moment. Un code promo peut être saisi au paiement.",
+      cancelAnyTime: "Annulez à tout moment.",
       whatsIncluded: "Ce qui est inclus",
       secureByStripe: "Paiement sécurisé par Stripe. Vos données bancaires ne nous parviennent jamais.",
       paymentTakingLonger: "Votre paiement est passé. L\u2019activation du forfait prend plus de temps que d\u2019habitude.",
@@ -13860,7 +13865,7 @@ const it: Messages = {
       },
       {
         label: "Visibilità IA",
-        body: "Se le risposte delle IA nominano la sua azienda quando qualcuno chiede ciò che lei vende. Chiesto ogni settimana tramite le API degli assistenti con la ricerca web, su domande nella sua lingua.",
+        body: "Se le risposte delle IA nominano la sua azienda quando qualcuno chiede ciò che lei vende. Chiesto tramite le API degli assistenti con la ricerca web, su domande nella sua lingua.",
       },
       {
         label: "Articoli pubblicati",
@@ -16218,6 +16223,7 @@ const it: Messages = {
       setUp: "Configurazione",
       plannedArticles: "Articoli pianificati",
       network: "Network",
+      impact: "Impact",
       backlinkExchange: "Rete di link",
       websiteHealth: "Salute del sito",
       googleResults: "Risultati Google",
@@ -16743,7 +16749,7 @@ const it: Messages = {
       payYearly: "Pagamento annuale",
       paypalNoTrial: "PayPal avvia subito il suo piano, senza la prova gratuita.",
       paypalFreeArticles: "Inizi la sua prova gratuita di {days} giorni anche con PayPal. Oggi non viene addebitato nulla. Il suo piano a pagamento parte dopo la prova, a meno che non disdica prima della fine.",
-      cancelAnyTime: "Disdica quando vuole. Al pagamento può inserire un codice promozionale.",
+      cancelAnyTime: "Disdica quando vuole.",
       whatsIncluded: "Che cosa include",
       secureByStripe: "Pagamento sicuro con Stripe. I dati della sua carta non arrivano mai a noi.",
       paymentTakingLonger: "Il pagamento è andato a buon fine. L\u2019attivazione del piano sta richiedendo più del solito.",
@@ -17180,7 +17186,7 @@ const de: Messages = {
       },
       {
         label: "KI-Sichtbarkeit",
-        body: "Ob KI-Antworten Ihr Unternehmen nennen, wenn jemand nach dem fragt, was Sie anbieten. Wöchentlich über die APIs der Assistenten mit Websuche gefragt, mit Fragen in Ihrer Sprache.",
+        body: "Ob KI-Antworten Ihr Unternehmen nennen, wenn jemand nach dem fragt, was Sie anbieten. Über die APIs der Assistenten mit Websuche gefragt, mit Fragen in Ihrer Sprache.",
       },
       {
         label: "Veröffentlichte Artikel",
@@ -19538,6 +19544,7 @@ const de: Messages = {
       setUp: "Einrichtung",
       plannedArticles: "Geplante Artikel",
       network: "Netzwerk",
+      impact: "Impact",
       backlinkExchange: "Link-Netzwerk",
       websiteHealth: "Website-Zustand",
       googleResults: "Google-Ergebnisse",
@@ -20063,7 +20070,7 @@ const de: Messages = {
       payYearly: "Jährlich zahlen",
       paypalNoTrial: "PayPal startet Ihren Tarif sofort, ohne die kostenlose Testphase.",
       paypalFreeArticles: "Starten Sie Ihre {days}-tägige kostenlose Testphase auch mit PayPal. Heute wird nichts abgebucht. Ihr kostenpflichtiger Tarif beginnt nach der Testphase, sofern Sie nicht vor deren Ende kündigen.",
-      cancelAnyTime: "Jederzeit kündbar. Einen Gutscheincode können Sie beim Bezahlen eingeben.",
+      cancelAnyTime: "Jederzeit kündbar.",
       whatsIncluded: "Was enthalten ist",
       secureByStripe: "Sichere Zahlung über Stripe. Ihre Kartendaten erreichen uns nie.",
       paymentTakingLonger: "Ihre Zahlung ist eingegangen. Die Aktivierung des Tarifs dauert länger als üblich.",
@@ -20486,7 +20493,7 @@ const ro: Messages = {
       },
       {
         label: "Vizibilitate în AI",
-        body: "Dacă răspunsurile AI vă numesc afacerea atunci când cineva caută ce vindeți. Întrebăm săptămânal prin API-urile asistenților, cu căutare web, la întrebări în limba dumneavoastră.",
+        body: "Dacă răspunsurile AI vă numesc afacerea atunci când cineva caută ce vindeți. Întrebăm prin API-urile asistenților, cu căutare web, la întrebări în limba dumneavoastră.",
       },
       {
         label: "Articole publicate",
@@ -22843,6 +22850,7 @@ const ro: Messages = {
       setUp: "Configurare",
       plannedArticles: "Articole planificate",
       network: "Rețea",
+      impact: "Impact",
       backlinkExchange: "Rețea de linkuri",
       websiteHealth: "Sănătatea site-ului",
       googleResults: "Rezultate Google",
@@ -23368,7 +23376,7 @@ const ro: Messages = {
       payYearly: "Plătiți anual",
       paypalNoTrial: "PayPal pornește planul imediat, fără perioada de probă gratuită.",
       paypalFreeArticles: "Începeți perioada de probă gratuită de {days} zile și cu PayPal. Nu se percepe nimic azi. Planul plătit începe după perioada de probă, dacă nu anulați înainte de încheierea ei.",
-      cancelAnyTime: "Anulați oricând. Un cod promoțional poate fi introdus la plată.",
+      cancelAnyTime: "Anulați oricând.",
       whatsIncluded: "Ce este inclus",
       secureByStripe: "Plată securizată prin Stripe. Datele cardului dumneavoastră nu ajung niciodată la noi.",
       paymentTakingLonger: "Plata a fost efectuată. Activarea planului durează mai mult decât de obicei.",

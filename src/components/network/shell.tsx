@@ -38,7 +38,7 @@ export { SIGN_UP_HREF, signInHref };
  * .member-layout), as the design's shell() does for a member.
  */
 
-export type ActiveItem = NetworkScreen | "feed" | "explore" | "trending" | "profile" | "none" | "reputation" | "saved" | "notifications" | "verify" | "challenges";
+export type ActiveItem = NetworkScreen | "feed" | "explore" | "trending" | "profile" | "none" | "reputation" | "saved" | "notifications" | "verify" | "challenges" | "impact";
 
 function railModeOf(active: ActiveItem): RailMode {
   if (active === "feed") return "feed";
@@ -58,7 +58,7 @@ function ShellRight({ locale, viewer, active, here, topics, engage, mode, rail, 
         rail={rail}
         engage={engage}
         active={active}
-        extras={<RightExtras locale={locale} viewer={viewer} rail={rail} mode={mode} engage={engage} topics={topics} boxes={boxes} />}
+        extras={<RightExtras locale={locale} viewer={viewer} rail={rail} mode={mode} topics={topics} boxes={boxes} />}
       />
       <ShellFixtures locale={locale} viewer={viewer} rail={rail} here={here} overlays={!placeholder} />
     </>
@@ -69,7 +69,7 @@ function ShellRight({ locale, viewer, active, here, topics, engage, mode, rail, 
 async function LoadedShellRight(props: RightProps) {
   const [rail, boxes] = await Promise.all([
     props.viewer.signedIn ? safeMemberRail(props.viewer) : Promise.resolve(null),
-    props.mode === "plain" ? Promise.resolve(NO_SIDE_BOXES) : loadSideBoxes(props.viewer.profiles.map((profile) => profile.id)),
+    props.mode === "plain" ? Promise.resolve(NO_SIDE_BOXES) : loadSideBoxes(props.viewer.acting ? [props.viewer.acting.id] : []),
   ]);
   return <ShellRight {...props} rail={rail} boxes={boxes} />;
 }

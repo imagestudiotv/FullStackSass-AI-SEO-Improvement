@@ -12,7 +12,7 @@ import { compressPhoto, uploadPostPhoto } from "./photo-compress";
 /**
  * The composer's photos (Daniel, 12 Dec 2026: "more than one photo"): up to
  * the limit (10, or 1 while Admin -> Growth Club's switch is off), chosen
- * several at a time or dropped on the composer; each shrunk in the browser
+ * several at a time, dropped on the post window or pasted; each shrunk in the browser
  * (photo-compress.ts) and uploaded on its own with its progress, one after
  * another (a phone decoding ten 12 MB photos at once runs out of memory);
  * shown as tiles that can be dragged into a new order (or moved with the
@@ -59,8 +59,8 @@ export function usePhotoDraft({
   max: number;
   /** The acting profile's id; null for a visitor (previews only). */
   uploadAs: string | null;
-  /** With "tooMany" comes the limit the files were checked against (the switch's limit can arrive after the composer opens). */
-  onProblem: (problem: PhotoProblem, max?: number) => void;
+  /** With "tooMany" come the limit the files were checked against (the switch's limit can arrive after the composer opens) and how many were left out. */
+  onProblem: (problem: PhotoProblem, max?: number, left?: number) => void;
 }) {
   const [tiles, setTiles] = useState<PhotoTile[]>(() => tilesFromImages(initial));
   const current = useRef(tiles);
@@ -126,7 +126,7 @@ export function usePhotoDraft({
       const room = Math.max(0, limit - current.current.length);
       const valid = files.filter((file) => !mediaProblem("photo", file));
       if (valid.length < files.length) onProblem("invalid");
-      if (valid.length > room) onProblem("tooMany", limit);
+      if (valid.length > room) onProblem("tooMany", limit, valid.length - room);
       const taken = valid.slice(0, room);
       if (taken.length === 0) return;
       const added: PhotoTile[] = taken.map((file) => {
@@ -280,7 +280,7 @@ export function PhotoTray({
   );
 }
 
-/** Image files in a drop (anything else - text, a link, a tile - is not a photo). */
-export function droppedPhotos(event: DragEvent): File[] {
-  return Array.from(event.dataTransfer?.files ?? []).filter((file) => /^image\//.test(file.type));
+/** Image files in a drop or a paste (anything else - text, a link, a tile - is not a photo), in their order. */
+export function droppedPhotos(data: DataTransfer | null): File[] {
+  return Array.from(data?.files ?? []).filter((file) => /^image\//.test(file.type));
 }

@@ -82,8 +82,17 @@ describe("which coupon a plan gets", () => {
     expect([99000, 149000, 349000].map((cents, i) => repgetFirstPaymentCents(year(["launch", "grow", "scale"][i], cents)))).toEqual([59000, 89000, 209000]);
   });
 
+  it("Starter's launch price: EUR 49 a month off 82, EUR 490 a year off 820, each with its own coupon", () => {
+    expect(repgetCouponFor(month("starter", 8200))).toBe("LP40_STARTER_M");
+    expect(repgetCouponFor(year("starter", 82000))).toBe("LP40_STARTER_Y");
+    expect(repgetFirstPaymentCents(month("starter", 8200))).toBe(4900);
+    expect(repgetFirstPaymentCents(year("starter", 82000))).toBe(49000);
+    // The withdrawn EUR 1 "starter" of the first catalogue is not this plan.
+    expect(repgetCouponFor(month("starter", 100))).toBeNull();
+  });
+
   it("what is charged is exactly the price the page shows, monthly and yearly", () => {
-    for (const [tier, cents] of [["launch", 9900], ["grow", 14900], ["scale", 34900]] as const) {
+    for (const [tier, cents] of [["starter", 8200], ["launch", 9900], ["grow", 14900], ["scale", 34900]] as const) {
       expect(repgetFirstPaymentCents(month(tier, cents))).toBe(offerDisplayCents(cents, "month"));
       expect(repgetFirstPaymentCents(year(tier, cents * 10))).toBe(offerDisplayCents(cents * 10, "year"));
     }
@@ -91,12 +100,12 @@ describe("which coupon a plan gets", () => {
 
   it("the Stripe coupons the setup script creates say the same amounts", () => {
     for (const coupon of REPGET_STRIPE_COUPONS) {
-      const price = { launch: 9900, grow: 14900, scale: 34900 }[coupon.tier as "launch" | "grow" | "scale"] * (coupon.interval === "year" ? 10 : 1);
+      const price = { starter: 8200, launch: 9900, grow: 14900, scale: 34900 }[coupon.tier as "starter" | "launch" | "grow" | "scale"] * (coupon.interval === "year" ? 10 : 1);
       const plan = { tier: coupon.tier, interval: coupon.interval, currency: "eur", priceCents: price };
       expect(repgetCouponFor(plan)).toBe(coupon.id);
       expect(repgetDiscountCents(plan)).toBe(coupon.amountOffCents);
     }
-    expect(REPGET_STRIPE_COUPONS).toHaveLength(6);
+    expect(REPGET_STRIPE_COUPONS).toHaveLength(8);
   });
 
   it("the bundle: its coupon brings its EUR 299 Stripe price to the EUR 129 it costs, and the setup script agrees", () => {
@@ -339,6 +348,12 @@ describe("what a plan change owes", () => {
   it("Grow to Scale, and Scale to Grow: the new plan's coupon", () => {
     expect(offerForPlanChange(on("LP40_GROW_M"), scale)).toEqual({ coupon: "LP40_SCALE_M" });
     expect(offerForPlanChange(on("LP40_SCALE_M"), month("grow", 14900))).toEqual({ coupon: "LP40_GROW_M" });
+  });
+
+  it("to and from Starter, monthly and yearly: the new plan's coupon (2026-12-19)", () => {
+    expect(offerForPlanChange(on("LP40_STARTER_M", "active"), month("grow", 14900))).toEqual({ coupon: "LP40_GROW_M" });
+    expect(offerForPlanChange(on("LP40_SCALE_M", "active"), month("starter", 8200))).toEqual({ coupon: "LP40_STARTER_M" });
+    expect(offerForPlanChange(on("LP40_STARTER_M"), { ...month("starter", 82000), interval: "year" })).toEqual({ coupon: "LP40_STARTER_Y" });
   });
 
   it("to annual: the annual price's yearly coupon", () => {

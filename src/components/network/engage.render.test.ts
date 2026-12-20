@@ -72,17 +72,6 @@ const reputation = (extra: Partial<ReputationData> = {}): ReputationData => ({
     { id: "e1", reason: "post_upvote", amount: 5, createdAt: NOW, source: { handle: "other", businessName: "Other Co" } },
     { id: "e2", reason: "profile_complete", amount: 50, createdAt: NOW, source: null },
   ],
-  rewards: {
-    streak: { current: 8, best: 8, today: "2026-12-04", active: true },
-    todayTasks: ["contribution"],
-    milestones: [
-      { id: "streak-7", current: 8, target: 7, claimed: false, ready: true, blocked: false },
-      { id: "streak-14", current: 8, target: 14, claimed: false, ready: false, blocked: false },
-      { id: "streak-30", current: 8, target: 30, claimed: false, ready: false, blocked: false },
-      { id: "referral-5", current: 0, target: 5, claimed: false, ready: false, blocked: false },
-    ],
-    referrals: 0,
-  },
   achievements: achievementsFor(stats),
   done: ["profile_complete", "first_post"],
   credits: 12,
@@ -93,19 +82,16 @@ const reputation = (extra: Partial<ReputationData> = {}): ReputationData => ({
 const html = (element: ReturnType<typeof createElement>) => renderToStaticMarkup(element);
 
 describe("the reputation page", () => {
-  it("shows the score, the level, rewards with a claim button, the earn list, achievements and the invitation", () => {
+  it("shows the score, the level, the earn list, achievements and the invitation", () => {
     const out = html(createElement(ReputationView, { locale: "en", data: reputation() }));
     expect(out).toContain("YOUR NETWORK REPUTATION");
     expect(out).toContain("Level 2 · Contributor");
     expect(out).toContain("620 / 2,000 Reputation");
     expect(out).toContain("1,380 Reputation to Established");
     expect(out).toContain("+120 Reputation");
-    expect(out).toContain("Network Rewards");
-    expect(out).toContain("8 <span>days</span>");
-    expect(out).toContain("1/3 complete");
-    expect(out).toContain("Claim reward");
-    expect(out).toContain("6 to go");
-    expect(out).toContain("7 days of Business Pro");
+    // The former "Network Rewards" panel and its claims are gone (docs/points.md).
+    expect(out).not.toContain("Network Rewards");
+    expect(out).not.toContain("Claim");
     // One-time tasks done, the rest with their actions.
     expect(out.match(/class="rp-done"/g)).toHaveLength(2);
     expect(out).toContain('href="/network/verify"');
@@ -121,7 +107,6 @@ describe("the reputation page", () => {
   it("is in the member's language", () => {
     const out = html(createElement(ReputationView, { locale: "it", data: reputation() }));
     expect(out).toContain(ENGAGE_COPY.it.rp.kicker);
-    expect(out).toContain(ENGAGE_COPY.it.rewards.title);
     expect(out).toContain(ENGAGE_COPY.it.levels.contributor.name);
   });
 });

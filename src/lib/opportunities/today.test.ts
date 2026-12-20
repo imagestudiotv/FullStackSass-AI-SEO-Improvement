@@ -25,9 +25,9 @@ vi.mock("./snapshot", () => ({ loadSite: state.load }));
 import { opportunitiesDaily } from "@/inngest/functions/opportunities";
 import { NotAdminError } from "@/lib/admin/guard";
 
-import { getOpportunitiesAdmin, runTodaysScans, saveOpportunitySetting } from "./admin-actions";
+import { getOpportunitiesAdmin, runTodaysScans, saveOpportunitySetting, scanWebsiteNow } from "./admin-actions";
 import { candidatesQuery, recheckOne, scanWebsite, selectToday } from "./run";
-import { adminList, writeOpportunitySetting } from "./service";
+import { adminList, listForWebsite, writeOpportunitySetting } from "./service";
 import { AUTOMATIC_KEY, DAILY_LIMIT_KEY, ENABLED_KEY, MIN_AGE_KEY } from "./settings";
 import { lastAutomaticScan } from "./today";
 
@@ -75,7 +75,7 @@ async function runDaily() {
 describe("the selection's SQL", () => {
   it("names the outer website in every subquery: never a bare id, which is the inner table's own", () => {
     const text = candidatesQuery(new Date(), 2, 20).toSQL().sql;
-    expect(text.match(/website_id = "websites"\."id"/g)).toHaveLength(5);
+    expect(text.match(/website_id = "websites"\."id"/g)).toHaveLength(7);
     expect(text).toContain('|| "websites"."id"::text');
     expect(text).not.toMatch(/website_id = "id"/);
     expect(text).not.toMatch(/\|\| "id"/);
@@ -134,6 +134,54 @@ describe("selectToday", () => {
     expect((await selectToday()).websiteIds).toContain(fresh.websiteId);
     const audit = await test.db.select().from(schema.adminAuditLog).where(eq(schema.adminAuditLog.action, "opportunity.settings_saved"));
     expect(audit.map((row) => row.summary).sort()).toEqual(["Days before a website's first scan: 2 -> 7", "Days before a website's first scan: 7 -> 0"]);
+  });
+});
+
+describe("an address that is not a website (client, 19 Dec: a TikTok share link)", () => {
+  const finding = (site: { websiteId: string; orgId: string }, signature: string) =>
+    test.db.insert(schema.websiteOpportunities).values({
+      websiteId: site.websiteId,
+      organizationId: site.orgId,
+      kind: "no_faq",
+      signature,
+      pageUrl: "https://example.test/",
+      locale: "en",
+      headline: "Answer questions",
+      problem: "No answers.",
+      solution: "We add answers.",
+      status: "notified",
+    });
+
+  it("is never picked, and a real website beside it is", async () => {
+    await seedOpportunitySite(test.db, { plan: "paid", domain: "vm.tiktok.com", ageDays: 20 });
+    await seedOpportunitySite(test.db, { plan: "paid", domain: "linktr.ee", ageDays: 20 });
+    const real = await seedOpportunitySite(test.db, { plan: "paid" });
+    expect(await selectToday()).toMatchObject({ websiteIds: [real.websiteId], eligible: 1 });
+  });
+
+  it("is stopped before the page is even loaded, whoever asks, and the stop is recorded without a cost", async () => {
+    const site = await seedOpportunitySite(test.db, { plan: "paid", domain: "vm.tiktok.com" });
+    for (const trigger of ["cron", "admin", "test"] as const) expect(await scanWebsite(site.websiteId, { trigger })).toEqual({ outcome: "not_a_website", costCents: 0 });
+    expect(state.load).not.toHaveBeenCalled();
+    const runs = await test.db.select().from(schema.websiteOpportunityRuns).where(eq(schema.websiteOpportunityRuns.websiteId, site.websiteId));
+    expect(runs.map((run) => [run.status, run.outcome, run.costCents])).toEqual(Array(3).fill(["skipped", "not_a_website", 0]));
+    const asked = await scanWebsiteNow("vm.tiktok.com");
+    expect(asked.ok).toBe(false);
+    expect(!asked.ok && asked.error).toContain("not a website");
+    expect(await scansQueued()).toEqual([]);
+  });
+
+  it("is not in the Admin list, only counted, and its owner is shown nothing", async () => {
+    const link = await seedOpportunitySite(test.db, { plan: "paid", domain: "vm.tiktok.com" });
+    const real = await seedOpportunitySite(test.db, { plan: "paid" });
+    await finding(link, "a");
+    await finding(link, "b");
+    await finding(real, "c");
+    const list = await adminList({});
+    expect(list.rows.map((row) => row.domain)).toEqual([real.domain]);
+    expect(list).toMatchObject({ total: 1, notWebsites: { findings: 2, domains: ["vm.tiktok.com"] } });
+    expect(await listForWebsite(link.websiteId, link.orgId)).toEqual({ open: [], requested: [] });
+    expect((await listForWebsite(real.websiteId, real.orgId)).open).toHaveLength(1);
   });
 });
 

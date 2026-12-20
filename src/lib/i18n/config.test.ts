@@ -124,6 +124,11 @@ describe("localePath", () => {
       "/success-stories/[slug]": [],
       // Shared interactive audit reports (/audit/report/<id>): stored reports, noindex (lib/audit/interactive/report-store.ts).
       "/audit/report/[id]": [],
+      // RepGet Impact's public reports, behind a switch, canonical in English (docs/impact.md); the second leads to the first.
+      "/impact/[slug]": [],
+      "/network/impact/[slug]": [],
+      // One business's public reports: canonical in English too.
+      "/impact/portfolio/[handle]": [],
     };
     const pages: string[] = [];
     const walk = (dir: string, at: string) => {
@@ -149,9 +154,10 @@ describe("localePath", () => {
     /*
       Pages under [locale] that are not public pages, so not in TRANSLATED_PATHS
       (which gives hreflang and sitemap entries): the page Stripe returns a
-      "Get Featured" buyer to, noindex (client, 2026-10-15).
+      "Get Featured" buyer to, noindex (client, 2026-10-15), and the portfolio
+      of RepGet Impact's built-in sample report, noindex (docs/impact.md).
     */
-    const NOT_PUBLIC = new Set(["/blog/sponsorship/thanks", ...PRIVATE_TRANSLATED_PATHS]);
+    const NOT_PUBLIC = new Set(["/blog/sponsorship/thanks", "/impact/sample/portfolio", ...PRIVATE_TRANSLATED_PATHS]);
     for (const page of NOT_PUBLIC) expect(pages, `${page} is listed as not public but has no page`).toContain(page);
     // Pages in some languages only (LOCALE_ONLY_PATHS) are under [locale] too, and are not in every language.
     for (const page of Object.keys(LOCALE_ONLY_PATHS)) expect(pages, `${page} is listed as locale-only but has no page`).toContain(page);

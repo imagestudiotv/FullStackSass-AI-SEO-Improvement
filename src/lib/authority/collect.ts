@@ -6,6 +6,7 @@ import { AUTHORITY_METRIC, AUTHORITY_STALE_AFTER_DAYS, normalizeDomain } from "@
 import { paidCall, releaseUnspent, reserve } from "@/lib/billing/spend-quota";
 import { db } from "@/lib/db";
 import { domainMetrics } from "@/lib/db/schema";
+import { grantActiveSql } from "@/lib/plans/grants";
 import { bulkDomainRanks, DataForSeoError, isDataForSeoConfigured } from "@/lib/providers/dataforseo";
 import { servicePause } from "@/lib/spending/limits";
 import { trackPlatform } from "@/lib/spending/record";
@@ -81,7 +82,7 @@ export async function trackedDomains(): Promise<string[]> {
       where exists (
         select 1 from subscriptions s
         where s.website_id = w.id and s.status in ('active', 'trialing', 'past_due')
-      )
+      ) or ${grantActiveSql(sql`w.id`)}
       union
       select h.domain
       from placements p
@@ -91,7 +92,7 @@ export async function trackedDomains(): Promise<string[]> {
       where exists (
         select 1 from subscriptions s
         where s.website_id = b.id and s.status in ('active', 'trialing', 'past_due')
-      )
+      ) or ${grantActiveSql(sql`b.id`)}
     ) tracked
     limit ${TRACKED_DOMAIN_LIMIT}
   `);

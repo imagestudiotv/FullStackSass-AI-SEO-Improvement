@@ -243,7 +243,7 @@ describe("the 2026-12-16 design", () => {
         expect(level - before, `${locale}: h${before} then h${level}`).toBeLessThanOrEqual(1);
         return level;
       });
-      for (const words of [st.heroAccent, st.businessText, st.resultsTitle, st.videoTitle, st.strategyTitle, st.journalTitle, st.evidenceTitle, st.ownershipText, st.ctaNote, CASE_STUDY_COPY[locale].faqTitle, CASE_STUDY_COPY[locale].ctaTitle]) {
+      for (const words of [st.heroAccent, st.businessText, st.resultsTitle, st.videoTitle, st.strategyTitle, st.journalTitle, st.evidenceTitle, st.ownershipText, st.ctaNote.replace("{trial}", "3"), CASE_STUDY_COPY[locale].faqTitle, CASE_STUDY_COPY[locale].ctaTitle]) {
         expect(html, `${locale}: ${words}`).toContain(esc(words));
       }
       // No {marker} left in the text, and none of the design's preview notes.

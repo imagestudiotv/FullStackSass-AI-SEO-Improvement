@@ -20,6 +20,8 @@ export type SiteFrameWords = {
   featuresMenu: {
     /** Name and one line for each of the five tools, in FEATURE_TOOLS order. */
     tools: { name: string; short: string }[];
+    /** RepGet Impact's entry, shown while its pages are open (lib/impact/menu.ts); its name is also the footer's link, and its `body` the card's, which counts the tools. */
+    impact: { name: string; short: string; body: string };
     kicker: string;
     title: string;
     body: string;
@@ -58,6 +60,7 @@ const en: SiteFrameWords = {
       { name: "Social content", short: "Create for every channel" },
       { name: "Website health", short: "See what to improve next" },
     ],
+    impact: { name: "Impact Reports", short: "Show what your campaigns achieved", body: "Explore six core tools to grow your online visibility and reach more customers." },
     kicker: "One connected workspace",
     title: "Everything works together.",
     body: "Explore five core tools to grow your online visibility and reach more customers.",
@@ -97,6 +100,7 @@ const es: SiteFrameWords = {
       { name: "Contenido social", short: "Cree para cada canal" },
       { name: "Salud del sitio web", short: "Vea qué mejorar a continuación" },
     ],
+    impact: { name: "Informes de impacto", short: "Muestre lo que lograron sus campañas", body: "Descubra seis herramientas clave para aumentar su visibilidad online y llegar a más clientes." },
     kicker: "Un espacio de trabajo conectado",
     title: "Todo funciona en conjunto.",
     body: "Descubra cinco herramientas clave para aumentar su visibilidad online y llegar a más clientes.",
@@ -136,6 +140,7 @@ const fr: SiteFrameWords = {
       { name: "Contenu social", short: "Créez pour chaque réseau" },
       { name: "Santé du site", short: "Voyez quoi améliorer ensuite" },
     ],
+    impact: { name: "Rapports d'impact", short: "Montrez ce que vos campagnes ont accompli", body: "Découvrez six outils essentiels pour développer votre visibilité en ligne et toucher plus de clients." },
     kicker: "Un espace de travail connecté",
     title: "Tout fonctionne ensemble.",
     body: "Découvrez cinq outils essentiels pour développer votre visibilité en ligne et toucher plus de clients.",
@@ -175,6 +180,7 @@ const it: SiteFrameWords = {
       { name: "Contenuti social", short: "Crea per ogni canale" },
       { name: "Salute del sito", short: "Scopri cosa migliorare ora" },
     ],
+    impact: { name: "Report di impatto", short: "Mostra i risultati delle tue campagne", body: "Scopri sei strumenti essenziali per aumentare la tua visibilità online e raggiungere più clienti." },
     kicker: "Un unico spazio di lavoro connesso",
     title: "Tutto funziona insieme.",
     body: "Scopri cinque strumenti essenziali per aumentare la tua visibilità online e raggiungere più clienti.",
@@ -214,6 +220,7 @@ const de: SiteFrameWords = {
       { name: "Social-Content", short: "Für jeden Kanal erstellen" },
       { name: "Website-Zustand", short: "Sehen, was als Nächstes zu verbessern ist" },
     ],
+    impact: { name: "Impact-Berichte", short: "Zeigen, was Ihre Kampagnen erreicht haben", body: "Entdecken Sie sechs zentrale Tools, um Ihre Online-Sichtbarkeit zu steigern und mehr Kunden zu erreichen." },
     kicker: "Ein vernetzter Arbeitsbereich",
     title: "Alles arbeitet zusammen.",
     body: "Entdecken Sie fünf zentrale Tools, um Ihre Online-Sichtbarkeit zu steigern und mehr Kunden zu erreichen.",
@@ -253,6 +260,7 @@ const ro: SiteFrameWords = {
       { name: "Conținut social", short: "Creați pentru fiecare canal" },
       { name: "Sănătatea site-ului", short: "Vedeți ce să îmbunătățiți în continuare" },
     ],
+    impact: { name: "Rapoarte de impact", short: "Arătați ce au realizat campaniile", body: "Descoperiți șase instrumente esențiale pentru a vă crește vizibilitatea online și a ajunge la mai mulți clienți." },
     kicker: "Un spațiu de lucru conectat",
     title: "Totul funcționează împreună.",
     body: "Descoperiți cinci instrumente esențiale pentru a vă crește vizibilitatea online și a ajunge la mai mulți clienți.",

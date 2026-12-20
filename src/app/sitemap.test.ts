@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blogCategories, blogPosts, successStories } from "@/lib/db/schema";
+import { member, organization, user } from "@/lib/db/auth-tables";
+import { blogCategories, blogPosts, clubProfiles, impactProjects, platformControls, successStories } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
@@ -24,6 +25,7 @@ import { SCREEN_PATHS } from "@/lib/club/network-screens";
 import { discoverPath } from "@/lib/discover/paths";
 import { discoverSitemapProfiles } from "@/lib/discover/profiles";
 import { localePath, PREFIXED_LOCALES, TRANSLATED_PATHS } from "@/lib/i18n/config";
+import { IMPACT_CONTROL_KEY } from "@/lib/impact/config";
 import { INTEGRATION_DOC_PAGES, PUBLIC_PAGES, TOOL_PAGES } from "@/lib/seo/public-pages";
 import { siteUrl } from "@/lib/site-url";
 import { successStoryPath } from "@/lib/success-stories/fields";
@@ -59,6 +61,8 @@ async function legacySitemap(): Promise<MetadataRoute.Sitemap> {
     [...TRANSLATED_PATHS]
       // The Network's screens of 16 Dec 2026 are listed once they hold something (lib/club/screen-index.ts).
       .filter((path) => !SCREEN_PATHS.has(path))
+      // RepGet Impact is listed once its switch is on (below).
+      .filter((path) => path !== "/impact" && path !== "/network/impact")
       .map((path) => ({
       url: `${base}${localePath(locale, path)}`,
       lastModified: now,
@@ -183,5 +187,34 @@ describe("the sitemap", () => {
 
   it("is built per request, so a new post is listed at once (revalidate left it stuck at the deploy on Vercel)", () => {
     expect(dynamic).toBe("force-dynamic");
+  });
+});
+
+/** Last in the file: it adds a Network profile and opens RepGet Impact, which the comparison above does not know. */
+describe("RepGet Impact in the sitemap", () => {
+  const paths = async () => (await sitemap()).map((entry) => entry.url.replace(siteUrl(), ""));
+  const setSwitch = (enabled: boolean) =>
+    test.db.insert(platformControls).values({ key: IMPACT_CONTROL_KEY, enabled }).onConflictDoUpdate({ target: platformControls.key, set: { enabled } });
+
+  it("is not there while the switch is off, the list of reports only once there is one, and never a private or sample project", async () => {
+    await test.db.insert(organization).values({ id: "org_impact", name: "WS", slug: "org_impact", createdAt: NOW });
+    await test.db.insert(user).values({ id: "u_impact", name: "Owner", email: "owner@mail.test", emailVerified: true });
+    await test.db.insert(member).values({ id: "m_impact", organizationId: "org_impact", userId: "u_impact", role: "owner", createdAt: NOW });
+    await test.db.insert(clubProfiles).values({ organizationId: "org_impact", handle: "alpine-bakery", businessName: "Alpine Bakery", websiteUrl: "https://alpine.example" });
+    const project = (slug: string, more: Partial<typeof impactProjects.$inferInsert>) => ({ organizationId: "org_impact", name: slug, preparedBy: "Alpine Bakery", slug, reportReference: "RGI-" + slug.toUpperCase(), ...more });
+    await test.db.insert(impactProjects).values([project("secret-launch", { visibility: "private" }), project("example-project", { visibility: "public", isSample: true })]);
+
+    await setSwitch(false);
+    expect((await paths()).filter((path) => path.includes("impact"))).toEqual([]);
+
+    await setSwitch(true);
+    const open = (await paths()).filter((path) => path.includes("impact"));
+    expect(open.sort()).toEqual(["/impact", ...PREFIXED_LOCALES.map((locale) => `/${locale}/impact`)].sort());
+
+    await test.db.insert(impactProjects).values(project("harvest-week", { visibility: "public", publishedAt: NOW }));
+    const listed = await paths();
+    for (const path of ["/impact/harvest-week", "/impact/portfolio/alpine-bakery", "/network/impact", "/it/network/impact"]) expect(listed, path).toContain(path);
+    expect(listed.filter((path) => /secret-launch|example-project|impact\/(sample|verify)/.test(path))).toEqual([]);
+    expect(listed.filter((path, i) => listed.indexOf(path) !== i)).toEqual([]);
   });
 });
