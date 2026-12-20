@@ -10,14 +10,13 @@ import type { PointsCopy } from "@/lib/i18n/network-points";
 import { cn } from "@/lib/utils";
 
 import styles from "./points.module.css";
-import { PointsPanel, Trail, type PointsLinks } from "./points-panel";
+import { nextReward, PointsPanel, Trail, type PointsLinks } from "./points-panel";
 import { usePoints } from "./points-store";
 
 /**
- * The points on a phone (docs/points.md): one slim card over the feed, with
- * the number and the gecko's place on the trail; it opens the whole box as a
- * sheet. Shown only where the side column is not beside the page
- * (points-box.tsx).
+ * The points at a glance (docs/points.md): one slim card over the feed, and
+ * on a phone's dashboard, with the number and the gecko's place on the trail.
+ * It opens the whole box: a sheet on a phone, a window beside a mouse.
  */
 export function PointsCompact({ copy, locale, links }: { copy: PointsCopy; locale: Locale; links: PointsLinks }) {
   const { summary, status } = usePoints();
@@ -35,6 +34,7 @@ export function PointsCompact({ copy, locale, links }: { copy: PointsCopy; local
         </span>
         <Trail balance={summary.balance} small />
         <ChevronRight aria-hidden="true" />
+        <span className={styles.compactNext}>{nextReward(summary.balance, copy, locale)}</span>
         <span className="sr-only">{copy.open}</span>
       </Dialog.Trigger>
       <Dialog.Portal>

@@ -57,7 +57,7 @@ Refused, each with its own sentence in the box:
 
 ## The box and the popup
 
-`src/components/points/`. The box is in the Network's side column, on the dashboard of a website without a plan, and on Earn Credits (`#points`). On phones the Network has a card that opens it as a sheet. Everything in it comes from `summary.ts`; opening it records the visit. All boxes on a page share one store (`points-store.ts`). Call `announcePoints()` after a gesture that may have earned.
+`src/components/points/`. The box is in the Network's side column, on the dashboard of a website without a plan, and on Earn Credits (`#points`). A slim card opens it from the top of the feed, and on a phone's dashboard. Everything in it comes from `summary.ts`; opening it records the visit. All boxes on a page share one store (`points-store.ts`). Call `announcePoints()` after a gesture that may have earned.
 
 **"What Pro gives"** (`pro-benefits.tsx`) opens from the box and, while points are on, from the Network's Pro buttons. Its facts are put together by `src/lib/points/benefits.ts` when it opens: the prices come from the plan rows and the Network's products, and a line shows only while its feature is on. A new line needs its feature in the code first. Business Pro lists only its own Network extras.
 

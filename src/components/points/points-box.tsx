@@ -24,7 +24,7 @@ export function PointsBox({ locale, className }: { locale: Locale; className?: s
   );
 }
 
-/** The slim card over the feed on a phone; the caller hides it where the side column stands beside the page. */
+/** The slim card that opens the box. The page needs a PointsBox too, for the popup its last button opens. */
 export function PointsCard({ locale }: { locale: Locale }) {
   return <PointsCompact copy={POINTS_COPY[locale]} locale={locale} links={linksFor(locale)} />;
 }

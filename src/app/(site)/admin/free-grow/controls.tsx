@@ -65,7 +65,7 @@ export function GiveForm() {
     <div className="space-y-4 px-4 py-4 sm:px-5">
       <form onSubmit={search} className="flex flex-wrap items-end gap-3">
         <div className="min-w-56 flex-1 space-y-1.5 sm:max-w-md">
-          <label htmlFor={`${id}-q`} className="text-sm font-medium">
+          <label htmlFor={`${id}-q`} className="block text-sm font-medium">
             Website or business
           </label>
           <Input id={`${id}-q`} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="example.com" autoComplete="off" />
@@ -109,7 +109,7 @@ export function GiveForm() {
           </p>
           <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
             <div className="space-y-1.5">
-              <label htmlFor={`${id}-d`} className="text-sm font-medium">
+              <label htmlFor={`${id}-d`} className="block text-sm font-medium">
                 Days of Grow
               </label>
               <div className="flex flex-wrap items-center gap-2">
@@ -122,7 +122,7 @@ export function GiveForm() {
               </div>
             </div>
             <div className="min-w-56 flex-1 space-y-1.5">
-              <label htmlFor={`${id}-n`} className="text-sm font-medium">
+              <label htmlFor={`${id}-n`} className="block text-sm font-medium">
                 Note, only for administrators
               </label>
               <Input id={`${id}-n`} value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} />
@@ -179,7 +179,7 @@ export function LimitForm({ limit, used }: { limit: number; used: number }) {
   return (
     <form onSubmit={save} className="flex flex-wrap items-end gap-3 px-4 py-4 sm:px-5">
       <div className="space-y-1.5">
-        <label htmlFor={id} className="text-sm font-medium">
+        <label htmlFor={id} className="block text-sm font-medium">
           Weeks of Grow a month, all members together
         </label>
         <Input id={id} type="number" min={0} max={GROW_WEEKS_MAX} step={1} value={value} onChange={(event) => setValue(event.target.value)} className="w-32" />

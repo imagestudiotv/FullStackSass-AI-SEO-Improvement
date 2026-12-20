@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Free Grow" };
 
 const day = (value: Date) => formatDate(value, "en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const weeks = (value: number) => `${value} ${value === 1 ? "week" : "weeks"}`;
 const count = (value: number) => new Intl.NumberFormat("en").format(value);
 
 /**
@@ -30,8 +31,8 @@ export default async function FreeGrowPage() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <AdminStat label="Running now" value={data.running.length} hint={`${data.running.filter((row) => row.source === "admin").length} given by you, ${data.running.filter((row) => row.source === "points").length} with points`} />
         <AdminStat label="Weeks from points this month" value={`${data.used.points} / ${data.limit}`} hint={left ? `${left} still free. A month counts as 4.` : "Used up: members are told to come back next month."} />
-        <AdminStat label="Members with points" value={count(data.points.members)} hint={`${count(data.points.ready)} have the ${REWARDS[0].points} for a week`} />
-        <AdminStat label="Points earned" value={count(data.points.earned)} hint={`${count(data.points.today)} today · ${count(data.points.spent)} spent · ${count(data.points.invites)} businesses invited`} />
+        <AdminStat label="Members with points" value={count(data.points.members)} hint={`With ${REWARDS[0].points} or more, enough for a week: ${count(data.points.ready)}`} />
+        <AdminStat label="Points earned" value={count(data.points.earned)} hint={`${count(data.points.today)} today · ${count(data.points.spent)} spent · ${count(data.points.invites)} paid for invitations`} />
       </div>
 
       <AdminSection id="give" title="Give Grow to a business" description="It starts now and stops by itself. Nothing the website made is deleted at the end." bodyClassName="p-0">
@@ -44,7 +45,7 @@ export default async function FreeGrowPage() {
 
       <PointsSwitch enabled={enabled} changed={updatedAt ? `Last changed by ${updatedBy ?? "an administrator"} on ${day(updatedAt)}.` : "Never switched on."} />
 
-      <AdminSection id="limit" title="Limit for points" description={`This month: ${data.used.points} weeks started with points${data.used.admin ? `, and ${data.used.admin} given by you, which are not counted` : ""}.`} bodyClassName="p-0">
+      <AdminSection id="limit" title="Limit for points" description={`This month: ${weeks(data.used.points)} started with points${data.used.admin ? `, and ${data.used.admin} given by you, which are not counted` : ""}.`} bodyClassName="p-0">
         <LimitForm limit={data.limit} used={data.used.points} />
       </AdminSection>
 
@@ -58,7 +59,7 @@ export default async function FreeGrowPage() {
 function Grants({ rows, empty, running = false }: { rows: GrantRow[]; empty: string; running?: boolean }) {
   if (!rows.length) return <p className="p-5 text-sm text-muted-foreground">{empty}</p>;
   return (
-    <Table>
+    <Table className="[&_td:first-child]:pl-5 [&_td:last-child]:pr-5 [&_th:first-child]:pl-5 [&_th:last-child]:pr-5">
       <TableHeader>
         <TableRow>
           <TableHead>Website</TableHead>

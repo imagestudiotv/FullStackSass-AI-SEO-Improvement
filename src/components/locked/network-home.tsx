@@ -2,7 +2,7 @@ import { ArrowRight, Coins, Globe, Lock, Paintbrush, Users, Wrench, type LucideI
 import Image from "next/image";
 import Link from "next/link";
 
-import { PointsBox } from "@/components/points/points-box";
+import { PointsBox, PointsCard } from "@/components/points/points-box";
 import type { Locale } from "@/lib/i18n/config";
 import { featuresPageCopy } from "@/lib/i18n/features-page";
 import { format } from "@/lib/i18n/format";
@@ -48,49 +48,53 @@ export function NetworkHome({ websiteId, domain, locale, nav, improvementsOn }: 
       </header>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
-        <section aria-labelledby="open-tools" className="max-xl:order-2">
-          <h2 id="open-tools" className="text-lg font-semibold tracking-tight">
-            {copy.openTitle}
-          </h2>
-          <ul className="mt-3 divide-y overflow-hidden rounded-2xl border bg-card">
-            {open.map(({ key, icon: Icon, title, body, href }) => (
-              <li key={key}>
-                <Link href={href} className="group flex items-center gap-4 p-4 transition-colors hover:bg-accent/50 sm:px-5">
-                  <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold">{title}</span>
-                    <span className="mt-0.5 block text-sm leading-6 text-pretty text-muted-foreground">{body}</span>
-                  </span>
-                  <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <div className="max-xl:order-1">
+        <div className="min-w-0 space-y-8">
+          <div className="xl:hidden">
+            <PointsCard locale={locale} />
+          </div>
+          <section aria-labelledby="open-tools">
+            <h2 id="open-tools" className="text-lg font-semibold tracking-tight">
+              {copy.openTitle}
+            </h2>
+            <ul className="mt-3 divide-y overflow-hidden rounded-2xl border bg-card">
+              {open.map(({ key, icon: Icon, title, body, href }) => (
+                <li key={key}>
+                  <Link href={href} className="group flex items-center gap-4 p-4 transition-colors hover:bg-accent/50 sm:px-5">
+                    <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-semibold">{title}</span>
+                      <span className="mt-0.5 block text-sm leading-6 text-pretty text-muted-foreground">{body}</span>
+                    </span>
+                    <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section aria-labelledby="plan-tools">
+            <h2 id="plan-tools" className="text-lg font-semibold tracking-tight">
+              {copy.toolsTitle}
+            </h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">{copy.toolsBody}</p>
+            <ul className="mt-3 grid gap-x-8 rounded-2xl border bg-card px-4 sm:grid-cols-2 sm:px-5">
+              {LOCKED_TOOLS.map((tool) => (
+                <li key={tool} className="border-b last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0">
+                  <Link href={lockedToolHref(tool, websiteId)} className="group flex items-start gap-3 py-3.5">
+                    <Lock className="mt-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold group-hover:text-primary">{nav[LOCKED_VIEW[tool].name]}</span>
+                      <span className="mt-0.5 block text-sm text-muted-foreground">{features[LOCKED_VIEW[tool].feature].title}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+        <div className="max-xl:hidden">
           <PointsBox locale={locale} />
         </div>
       </div>
-
-      <section aria-labelledby="plan-tools">
-        <h2 id="plan-tools" className="text-lg font-semibold tracking-tight">
-          {copy.toolsTitle}
-        </h2>
-        <p className="mt-0.5 text-sm text-muted-foreground">{copy.toolsBody}</p>
-        <ul className="mt-3 grid gap-x-8 rounded-2xl border bg-card px-4 sm:grid-cols-2 sm:px-5">
-          {LOCKED_TOOLS.map((tool) => (
-            <li key={tool} className="border-b last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0">
-              <Link href={lockedToolHref(tool, websiteId)} className="group flex items-start gap-3 py-3.5">
-                <Lock className="mt-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold group-hover:text-primary">{nav[LOCKED_VIEW[tool].name]}</span>
-                  <span className="mt-0.5 block text-sm text-muted-foreground">{features[LOCKED_VIEW[tool].feature].title}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
     </div>
   );
 }

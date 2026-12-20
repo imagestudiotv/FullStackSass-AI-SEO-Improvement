@@ -123,7 +123,7 @@
 @media(max-width:740px){.rgn.rgn .n17-head{align-items:flex-start}.rgn.rgn .n17-head h1{font-size:26px}}
 @media(prefers-reduced-motion:reduce){.rgn.rgn .n17-cta,.rgn.rgn .n17-filter,.rgn.rgn .n17-grow-link,.rgn.rgn .network-right .navitem{transition:none}}
 
-/* The points (19 Dec 2026, components/points): the whole box in the side column, or the slim card over the feed where that column is under the page. */
-.rgn .points-above{display:none}
-@media(max-width:1050px){.rgn .points-above:not(:empty){display:block;margin-bottom:14px}
-.rgn .points-beside{display:none}}
+/* The points (19 Dec 2026, components/points): the slim card over the feed, and the whole box in the side column under the menu. Where that column is under the page the feed has the card alone. */
+.rgn .points-above:not(:empty){margin-bottom:14px}
+@media(max-width:740px){.rgn .points-above:not(:empty){margin-top:12px}}
+@media(max-width:1050px){.rgn .points-beside{display:none}}

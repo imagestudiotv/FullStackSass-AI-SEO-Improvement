@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard", useRouter: 
 vi.mock("next/image", () => ({ default: ({ src }: { src: string }) => createElement("img", { src, alt: "" }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => createElement("a", { href, ...rest }, children) }));
 vi.mock("@/lib/websites/actions", () => ({ selectWebsite: vi.fn(async () => ({ ok: true })) }));
-vi.mock("@/components/points/points-box", () => ({ PointsBox: () => createElement("div", { "data-points": "" }) }));
+vi.mock("@/components/points/points-box", () => ({ PointsBox: () => createElement("div", { "data-points": "" }), PointsCard: () => null }));
 
 import { SidebarNav } from "@/components/sidebar-nav";
 

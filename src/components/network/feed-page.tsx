@@ -140,7 +140,7 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
         <section className="feed-main">
           {/* Back from the funnel's "Approve & publish" (?published=1). */}
           {acting && search.published === "1" ? <PublishedBanner locale={locale} profile={acting} /> : null}
-          {/* A phone's way to the points: the side column is far below there. */}
+          {/* The points at a glance; it opens the whole box, which is further down the side column. */}
           {pointsOn ? (
             <div className="points-above">
               <PointsCard locale={locale} />

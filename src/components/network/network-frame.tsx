@@ -229,7 +229,7 @@ export function overlayProps(locale: Locale, viewer: ClubViewer, rail: MemberRai
  *  - "screen": every other public page (Explore, Meet, a profile...): the member's cards and the boxes;
  *  - "plain": the member's own app pages (messages, saved...): the member's cards only.
  * A member's points come first on every one of them (components/points, docs/points.md; nothing
- * while they are switched off). Where the column is under the page, the feed has the slim card instead.
+ * while they are switched off). The feed has the slim card too, and alone where the column is under the page.
  */
 export type RailMode = "feed" | "rail" | "screen" | "plain";
 

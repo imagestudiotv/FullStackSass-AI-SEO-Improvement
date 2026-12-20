@@ -142,6 +142,7 @@
   right: 18px;
   width: 78px;
   height: auto;
+  border-radius: 50%;
   pointer-events: none;
 }
 .desc {

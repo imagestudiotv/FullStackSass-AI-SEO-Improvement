@@ -3,7 +3,7 @@
 import { ArrowRight, Check, Copy, Flag, UserPlus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { INVITE_POINTS, REWARDS, TASK_POINTS, VISIT_POINTS, type RewardId } from "@/lib/points/config";
 import { rewardProgress } from "@/lib/points/rules";
@@ -59,7 +59,6 @@ export function PointsPanel({ copy, locale, links, heading = true, className, on
 function Loaded({ summary, earned, copy, locale, links, heading, onUse, onLeave }: { summary: PointsSummary; earned: number; copy: PointsCopy; locale: Locale; links: PointsLinks; heading: boolean; onUse: (reward: RewardId) => void; onLeave?: () => void }) {
   const number = (value: number) => formatNumber(value, locale);
   const day = (iso: string) => formatDate(new Date(iso), locale, { day: "numeric", month: "long", timeZone: "UTC" });
-  const progress = rewardProgress(summary.balance);
   const { week, tasks } = summary;
   const today = week.days.find((entry) => entry.state === "today");
   const tomorrow = today ? VISIT_POINTS[today.day % VISIT_POINTS.length] : VISIT_POINTS[0];
@@ -79,7 +78,7 @@ function Loaded({ summary, earned, copy, locale, links, heading, onUse, onLeave 
         {heading ? <h2>{copy.title}</h2> : null}
         <Balance value={summary.balance} copy={copy} locale={locale} />
         <Trail balance={summary.balance} />
-        <p className={styles.next}>{progress.missing > 0 ? format(copy.next, { missing: number(progress.missing), reward: copy.rewards.names[progress.target] }) : format(copy.ready, { reward: copy.rewards.names[progress.target] })}</p>
+        <p className={styles.next}>{nextReward(summary.balance, copy, locale)}</p>
         <Celebration balance={summary.balance} copy={copy} />
       </div>
 
@@ -177,6 +176,13 @@ function Loaded({ summary, earned, copy, locale, links, heading, onUse, onLeave 
   );
 }
 
+/** "64 more for 1 week of Grow", or that there is enough. */
+export function nextReward(balance: number, copy: PointsCopy, locale: Locale): string {
+  const { missing, target } = rewardProgress(balance);
+  const reward = copy.rewards.names[target];
+  return missing > 0 ? format(copy.next, { missing: formatNumber(missing, locale), reward }) : format(copy.ready, { reward });
+}
+
 function Balance({ value, copy, locale }: { value: number; copy: PointsCopy; locale: Locale }) {
   const shown = useCountUp(value);
   // "{count} points": the number large, the word beside it, in the language's own order.
@@ -264,27 +270,38 @@ const SEEN = "repget.points.reached";
 /** Once per reward reached on this browser: a short shower of paper and one sentence. Nothing moves for someone who asked for less motion. */
 function Celebration({ balance, copy }: { balance: number; copy: PointsCopy }) {
   const [shown, setShown] = useState<RewardId | null>(null);
-  const last = useRef<number | null>(null);
   useEffect(() => {
-    if (last.current === balance) return;
-    last.current = balance;
     const reached = REWARDS.filter((entry) => balance >= entry.points).at(-1) ?? null;
+    const points = reached?.points ?? 0;
     let seen = 0;
     try {
       seen = Number(window.localStorage.getItem(SEEN)) || 0;
-      // Remembered as the reward's price; spending the points lets the next time count again.
-      window.localStorage.setItem(SEEN, String(reached?.points ?? 0));
     } catch {
       // A private window: celebrated again next time, no harm.
     }
-    if (!reached || reached.points <= seen) return;
-    const begin = setTimeout(() => setShown(reached.id), 500);
-    const end = setTimeout(() => setShown(null), 6500);
-    return () => {
-      clearTimeout(begin);
-      clearTimeout(end);
+    // Remembered as the reward's price; spending the points lets the next time count again.
+    const remember = () => {
+      try {
+        window.localStorage.setItem(SEEN, String(points));
+      } catch {
+        // As above.
+      }
     };
+    if (!reached || points <= seen) {
+      if (points < seen) remember();
+      return;
+    }
+    const begin = setTimeout(() => {
+      remember();
+      setShown(reached.id);
+    }, 500);
+    return () => clearTimeout(begin);
   }, [balance]);
+  useEffect(() => {
+    if (!shown) return;
+    const end = setTimeout(() => setShown(null), 6000);
+    return () => clearTimeout(end);
+  }, [shown]);
   if (!shown) return null;
   return (
     <div className={styles.celebrate} role="status" data-points-celebrate>
