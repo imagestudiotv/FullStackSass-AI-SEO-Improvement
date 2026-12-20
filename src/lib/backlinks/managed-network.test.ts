@@ -876,9 +876,13 @@ describe("the Backlink Exchange: ON by default, every plan, switch off kept (cli
     await test.db.update(user).set({ locale: null }).where(eq(user.id, s.hostWs.userId));
   });
 
-  it("says ON by default, Free included, in every language", () => {
-    for (const copy of Object.values(BACKLINK_EXCHANGE_COPY)) expect(copy.help).toMatch(/Free/);
-    expect(BACKLINK_EXCHANGE_COPY.en.help).toBe("Automatic partner links in your articles, on every plan including Free. On unless you switch it off.");
+  it("says ON by default, on every plan, in every language, and names no Free plan any more", () => {
+    const every = { en: "every plan", es: "todos los planes", fr: "tous les plans", it: "ogni piano", de: "jedem Plan", ro: "orice plan" };
+    for (const [locale, copy] of Object.entries(BACKLINK_EXCHANGE_COPY)) {
+      expect(copy.help).toContain(every[locale as keyof typeof every]);
+      expect(copy.help).not.toMatch(/Free/);
+    }
+    expect(BACKLINK_EXCHANGE_COPY.en.help).toBe("Automatic partner links in your articles, on every plan. On unless you switch it off.");
   });
 
   it("does not stop the RepGet team's own placements (Admin -> Partner Network), even switched off", async () => {
