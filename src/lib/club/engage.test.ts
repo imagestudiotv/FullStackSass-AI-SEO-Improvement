@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { member, organization, user } from "@/lib/db/auth-tables";
@@ -17,6 +18,7 @@ import {
   clubRpEvents,
   websites,
 } from "@/lib/db/schema";
+import * as dbSchema from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
@@ -51,7 +53,8 @@ import { awardRp, rpTotal } from "./reputation";
 import { applyPendingRewardGrants, applyRewardGrant, recordRewardGrant } from "./reward-grants";
 import { recordActivity } from "./rewards";
 import { listSavedPosts, toggleSave } from "./saves";
-import { ensureVerification, verifiedProfiles, verifyProfileDomain, type OwnershipDeps } from "./verification";
+import { checkBadges } from "./badge";
+import { checkBadgeNow, ensureVerification, verifiedProfiles, verifyProfileDomain, type OwnershipDeps } from "./verification";
 
 let test: TestDb;
 const DAY = 24 * 60 * 60 * 1000;
@@ -410,5 +413,46 @@ describe("reward grants", () => {
     expect(await applyRewardGrant(recorded.id!)).toEqual({ applied: false, reason: "no_profile" });
     const [grant] = await test.db.select().from(clubRewardGrants).where(eq(clubRewardGrants.id, recorded.id!));
     expect(grant.appliedAt).toBeNull();
+  });
+});
+
+describe("badge and ownership saves (production driver)", () => {
+  // postgres-js (production) cannot send a Date bound inside a raw sql`` fragment
+  // ("Received an instance of Date"); PGlite accepts it, so the bound values are checked here.
+  function recordingDb() {
+    const params: unknown[] = [];
+    const db = drizzle(test.client, { schema: dbSchema, logger: { logQuery: (_query, values) => params.push(...values) } });
+    return { db, dates: () => params.filter((value) => value instanceof Date) };
+  }
+  const badgePage = async () => '<a\n  href="https://www.repget.com/@someone"\n  rel="nofollow">Find us on RepGet</a>';
+
+  it("the badge check saves a found badge without binding a Date", async () => {
+    const a = await member_();
+    const { db, dates } = recordingDb();
+    const now = new Date("2026-12-21T09:12:08.482Z");
+    expect(await checkBadgeNow({ userId: a.ownerId, profileId: a.profileId, now, fetchPage: badgePage }, db)).toEqual({ ok: true, found: true });
+    expect(dates()).toEqual([]);
+    const [row] = await test.db.select().from(clubProfiles).where(eq(clubProfiles.id, a.profileId));
+    expect(row).toMatchObject({ badgeOk: true, badgeOkSince: now, badgeCheckedAt: now, dofollowSource: "badge" });
+  });
+
+  it("the weekly badge check saves found badges without binding a Date", async () => {
+    await member_();
+    const { db, dates } = recordingDb();
+    const result = await checkBadges({ limit: 5, fetchPage: badgePage }, db);
+    expect(result.checked).toBeGreaterThan(0);
+    expect(result.ok).toBe(result.checked);
+    expect(dates()).toEqual([]);
+  });
+
+  it("a passed ownership check saves without binding a Date", async () => {
+    const a = await member_();
+    const v = await ensureVerification(a.profileId);
+    const { db, dates } = recordingDb();
+    const now = new Date("2026-12-21T10:00:00Z");
+    const deps: OwnershipDeps = { resolveTxt: async () => [[v.token!]], fetchText: async () => null };
+    expect(await verifyProfileDomain({ userId: a.ownerId, profileId: a.profileId, method: "dns", now, deps }, db)).toMatchObject({ ok: true, verified: true });
+    expect(dates()).toEqual([]);
+    expect((await ensureVerification(a.profileId)).verifiedAt).toEqual(now);
   });
 });

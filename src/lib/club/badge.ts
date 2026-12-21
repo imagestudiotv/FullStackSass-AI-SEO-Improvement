@@ -72,7 +72,7 @@ export async function checkBadges(
       .set({
         badgeOk: found,
         badgeCheckedAt: now,
-        badgeOkSince: found ? sql`coalesce(${clubProfiles.badgeOkSince}, ${now})` : null,
+        badgeOkSince: found ? sql`coalesce(${clubProfiles.badgeOkSince}, ${now.toISOString()}::timestamp)` : null,
       })
       .where(eq(clubProfiles.id, profile.id));
   }
