@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { INVITE_POINTS, REWARDS, TASK_POINTS, VISIT_POINTS, type RewardId } from "@/lib/points/config";
+import type { PointsLinks } from "@/lib/points/links";
 import { rewardProgress } from "@/lib/points/rules";
 import type { PointsSummary } from "@/lib/points/summary";
 import type { Locale } from "@/lib/i18n/config";
@@ -20,8 +21,8 @@ import { readPoints, usePoints } from "./points-store";
 import { RedeemDialog } from "./redeem-dialog";
 import { lessMotion, useCountUp } from "./use-count-up";
 
-/** Where the tasks open, in the reader's language (points-box.tsx). */
-export type PointsLinks = { explore: string; compose: string };
+/** Where the tasks open, in the reader's language (lib/points/links.ts). */
+export type { PointsLinks };
 
 /**
  * The points box (19 December 2026 ticket; docs/points.md): the balance and
@@ -111,7 +112,7 @@ function Loaded({ summary, earned, copy, locale, links, heading, onUse, onLeave 
         <div className={styles.part}>
           <h3>{copy.tasks.title}</h3>
           <ul className={styles.tasks}>
-            <Task done={tasks.support.done} points={TASK_POINTS.support} label={format(copy.tasks.support, { target: tasks.support.target })} doneLabel={copy.tasks.doneLabel} href={links.explore} hint={tasks.support.done ? null : format(copy.tasks.supportCount, { count: tasks.support.count, target: tasks.support.target })} />
+            <Task done={tasks.support.done} points={TASK_POINTS.support} label={format(copy.tasks.support, { target: tasks.support.target })} doneLabel={copy.tasks.doneLabel} href={links.support} hint={tasks.support.done ? null : format(copy.tasks.supportCount, { count: tasks.support.count, target: tasks.support.target })} />
             <Task done={tasks.contribute.done} points={TASK_POINTS.contribute} label={copy.tasks.contribute} doneLabel={copy.tasks.doneLabel} href={links.compose} />
             <Task
               done={tasks.share.done}
