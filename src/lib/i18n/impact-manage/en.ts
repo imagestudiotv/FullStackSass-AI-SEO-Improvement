@@ -127,7 +127,7 @@ export const en = {
     network: "Paste the link of a RepGet Network post. Its name and numbers come from RepGet and stay live.",
     networkRow: "RepGet counts this post's numbers live, so only its relationship and visibility can be changed.",
     youtubeRow: "Views, likes and comments come from YouTube. Shares and saves are not public, so you can enter those.",
-    connectedRow: "All five numbers come from the connected Instagram account and are updated every day.",
+    connectedRow: "Likes and comments come from the connected Instagram account and are updated every day. Views, shares and saves too, once Instagram gives them; until then you can type them.",
   },
   youtube: {
     on: "YouTube's own views, likes and comments are read once a day.",

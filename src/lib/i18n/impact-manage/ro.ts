@@ -124,7 +124,7 @@ export const ro: ManageCopy = {
     network: "Lipiți linkul unei postări din RepGet Network. Numele și cifrele vin de la RepGet și rămân la zi.",
     networkRow: "RepGet numără în direct cifrele acestei postări, așa că se pot schimba doar relația și vizibilitatea.",
     youtubeRow: "Vizualizările, aprecierile și comentariile vin de la YouTube. Distribuirile și salvările nu sunt publice, așa că le puteți introduce dvs.",
-    connectedRow: "Toate cele cinci cifre vin de la contul de Instagram conectat și se actualizează în fiecare zi.",
+    connectedRow: "Aprecierile și comentariile vin de la contul de Instagram conectat și se actualizează în fiecare zi. Vizualizările, distribuirile și salvările la fel, când Instagram le oferă; până atunci le puteți scrie de mână.",
   },
   youtube: {
     on: "Vizualizările, aprecierile și comentariile de pe YouTube sunt citite o dată pe zi.",

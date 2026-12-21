@@ -123,7 +123,7 @@ export const de: ManageCopy = {
     network: "Fügen Sie den Link eines Beitrags im RepGet Network ein. Name und Zahlen kommen von RepGet und bleiben aktuell.",
     networkRow: "RepGet zählt die Zahlen dieses Beitrags live, daher lassen sich nur Beziehung und Sichtbarkeit ändern.",
     youtubeRow: "Aufrufe, Likes und Kommentare kommen von YouTube. Geteilte und gespeicherte Inhalte sind nicht öffentlich, die können Sie eintragen.",
-    connectedRow: "Alle fünf Zahlen kommen vom verbundenen Instagram-Konto und werden jeden Tag aktualisiert.",
+    connectedRow: "Likes und Kommentare kommen vom verbundenen Instagram-Konto und werden jeden Tag aktualisiert. Aufrufe, Shares und Speicherungen ebenfalls, sobald Instagram sie liefert; bis dahin können Sie sie eintragen.",
   },
   youtube: {
     on: "Aufrufe, Likes und Kommentare von YouTube werden einmal am Tag gelesen.",

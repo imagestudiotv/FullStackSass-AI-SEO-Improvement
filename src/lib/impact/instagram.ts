@@ -161,7 +161,8 @@ async function refreshRows(organizationId: string, rows: readonly Row[], executo
   for (const row of links) {
     const match = found.get(row.code);
     let numbers = match?.post.numbers ?? null;
-    if (match && (!numbers || hoursOld(numbers, now) > STALE_HOURS) && fresh < FRESH_MAX) {
+    // No views yet: Instagram's insights were not read for it (an imported post gets them from a later refresh).
+    if (match && (!numbers || numbers.views === 0 || hoursOld(numbers, now) > STALE_HOURS) && fresh < FRESH_MAX) {
       fresh += 1;
       try {
         numbers = await api.refreshImportedPost(match.post.id, TYPE);
@@ -173,9 +174,12 @@ async function refreshRows(organizationId: string, rows: readonly Row[], executo
       missing += 1;
       continue;
     }
+    // 0 views is "Instagram gave no insights", not "nobody saw it": then views, shares and
+    // saves (insights too) stay as they are, typed by hand or read before.
+    const insights = numbers.views > 0 ? { views: numbers.views, shares: numbers.shares, saves: numbers.saves } : {};
     const written = await executor
       .update(impactPublications)
-      .set({ views: numbers.views, likes: numbers.likes, comments: numbers.comments, shares: numbers.shares, saves: numbers.saves, source: "connected", recordedOn: day })
+      .set({ ...insights, likes: numbers.likes, comments: numbers.comments, source: "connected", recordedOn: day })
       // Not when its owner changed the link meanwhile.
       .where(and(eq(impactPublications.id, row.id), eq(impactPublications.url, row.url ?? "")))
       .returning({ id: impactPublications.id });
