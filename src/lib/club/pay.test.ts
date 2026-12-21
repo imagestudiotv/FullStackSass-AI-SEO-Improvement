@@ -63,7 +63,7 @@ beforeAll(async () => {
   vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://www.repget.com");
   test = await createTestDb();
   state.db = test.db;
-  for (const tier of ["grow", "scale", "grow_visibility", "launch"]) {
+  for (const tier of ["starter", "grow", "scale", "grow_visibility", "launch"]) {
     const [plan] = await test.db
       .insert(plans)
       .values({ name: tier, tier, priceCents: 9900, articleLimit: 30, keywordLimit: 100, siteLimit: 1, monthlyCredits: 0 })
@@ -96,8 +96,8 @@ async function pending(product: Parameters<typeof createPendingPurchase>[0]["pro
 }
 
 describe("Network Pro", () => {
-  it("is included with Grow, Scale and Grow + Visibility, not with other paid tiers or Free", async () => {
-    for (const tier of ["grow", "scale", "grow_visibility"]) {
+  it("is included with Starter, Grow, Scale and Grow + Visibility, not with other paid tiers or Free", async () => {
+    for (const tier of ["starter", "grow", "scale", "grow_visibility"]) {
       const who = await member_(tier);
       expect(await proState(who.profileId)).toMatchObject({ pro: true, source: "plan" });
     }

@@ -323,7 +323,7 @@ const en: NetworkPayCopy = {
     },
     showcaseLink: "Products & services showcase",
     growthTitle: "Already a RepGet Growth subscriber?",
-    growthBody: "Business Pro is included in the Grow and Scale plans.",
+    growthBody: "Business Pro is included in the Starter, Grow and Scale plans.",
     growthCta: "Explore RepGet plans",
     notice: "Business Pro is a visibility and functionality upgrade. A dofollow website link comes with a paid RepGet plan, the RepGet badge on your website or the website link upgrade.",
   },

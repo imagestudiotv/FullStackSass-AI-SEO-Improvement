@@ -10,7 +10,7 @@ import { format } from "@/lib/i18n/format";
 import { planOfferCopy, type PlanOfferCopy } from "@/lib/i18n/plan-offer";
 import { pricingPageCopy } from "@/lib/i18n/pricing-page";
 import { PRODUCT_TOOLS } from "@/lib/marketing/product-tools";
-import { GROW_VISIBILITY_TIER, signUpForPlan, TRIAL_DAYS } from "@/lib/plans/features";
+import { GROW_VISIBILITY_TIER, signUpForPlan } from "@/lib/plans/features";
 import { COMPARE_KEYS, compareValue, planBullets, planFigures, type CompareValue } from "@/lib/plans/offer";
 
 import styles from "./plans-section.module.css";
@@ -74,7 +74,6 @@ export function PlansSection({
   const Title = `h${headingLevel}` as "h1" | "h2";
   const Name = `h${headingLevel + 1}` as "h2" | "h3";
   const Small = `h${headingLevel + 2}` as "h3" | "h4";
-  const dialogId = (tier: string) => `${id}-${tier.replace("_", "-")}`;
   const before = (index: number) => cards[index - 1]?.plan.name ?? null;
 
   return (
@@ -119,7 +118,7 @@ export function PlansSection({
                   <Name className={styles.name}>{plan.name}</Name>
                   <p className={styles.tagline}>{t.tiers[tier].tagline}</p>
                   <Price t={t} prices={prices} words={page.card} />
-                  <Choose tier={tier} target={dialogId(tier)} arrow={"\u3000↗"}>
+                  <Choose tier={tier} arrow={"\u3000↗"}>
                     {format(t.choose, { plan: plan.name })}
                   </Choose>
                   <Stats t={t} plan={plan} locale={locale} />
@@ -143,7 +142,7 @@ export function PlansSection({
             <p className={styles.offerPrice}>
               <b>{formatPrice(bundle.priceCents, bundle.currency)}</b> {t.perMonth}
             </p>
-            <Choose tier={bundle.tier} target={dialogId(bundle.tier)}>
+            <Choose tier={bundle.tier}>
               {t.bundle.cta}
             </Choose>
           </aside>
@@ -197,40 +196,6 @@ export function PlansSection({
         {children}
       </div>
 
-      {cards.map(({ tier, plan, prices }, index) => (
-        <PlanDialog
-          key={tier}
-          id={dialogId(tier)}
-          t={t}
-          title={
-            <>
-              {plan.name} · <Both monthly={prices.monthly.price} yearly={(prices.yearly ?? prices.monthly).price} />
-              {t.perMonthShort}
-            </>
-          }
-          tagline={t.tiers[tier].tagline}
-          stats={<Stats t={t} plan={plan} locale={locale} />}
-          lines={[...(before(index) ? [format(t.everything, { plan: before(index)! })] : []), ...planBullets(plan, locale)]}
-          href={signUpForPlan(tier)}
-          cta={format(t.dialog.start, { days: TRIAL_DAYS })}
-          note={t.dialog.startNote}
-          heading={Name}
-        />
-      ))}
-      {bundle ? (
-        <PlanDialog
-          id={dialogId(bundle.tier)}
-          t={t}
-          title={`${bundle.name} · ${formatPrice(bundle.priceCents, bundle.currency)}${t.perMonthShort}`}
-          tagline={t.bundle.tagline}
-          stats={<Stats t={t} plan={bundle} locale={locale} />}
-          lines={planBullets(bundle, locale)}
-          href={signUpForPlan(bundle.tier)}
-          cta={format(t.dialog.buy, { plan: bundle.name })}
-          note={format(t.dialog.buyNote, { price: formatPrice(bundle.priceCents, bundle.currency) })}
-          heading={Name}
-        />
-      ) : null}
     </section>
   );
 }
@@ -277,19 +242,13 @@ function Price({ t, prices, words }: { t: PlanOfferCopy; prices: CardPrices; wor
   );
 }
 
-/** Opens the plan's dialog; without popovers in the browser, the sign-up link itself. */
-function Choose({ tier, target, arrow = " ↗", children }: { tier: string; target: string; /** With the design's wide space before it on the cards. */ arrow?: string; children: ReactNode }) {
+/** Straight to the sign-up with the plan's free trial (Daniel, 21 December 2026: no dialog in between). */
+function Choose({ tier, arrow = " ↗", children }: { tier: string; /** With the design's wide space before it on the cards. */ arrow?: string; children: ReactNode }) {
   return (
-    <>
-      <button type="button" popoverTarget={target} aria-haspopup="dialog" className={styles.cta}>
-        {children}
-        <span aria-hidden="true">{arrow}</span>
-      </button>
-      <Link prefetch={false} href={signUpForPlan(tier)} className={`${styles.cta} ${styles.noPopover}`}>
-        {children}
-        <span aria-hidden="true">{arrow}</span>
-      </Link>
-    </>
+    <Link prefetch={false} href={signUpForPlan(tier)} className={styles.cta} data-choose={tier}>
+      {children}
+      <span aria-hidden="true">{arrow}</span>
+    </Link>
   );
 }
 
@@ -316,48 +275,6 @@ function Bullets({ lines }: { lines: string[] }) {
         <li key={line}>{line}</li>
       ))}
     </ul>
-  );
-}
-
-function PlanDialog({
-  id,
-  t,
-  title,
-  tagline,
-  stats,
-  lines,
-  href,
-  cta,
-  note,
-  heading: Heading,
-}: {
-  id: string;
-  t: PlanOfferCopy;
-  title: ReactNode;
-  tagline: string;
-  stats: ReactNode;
-  lines: string[];
-  href: string;
-  cta: string;
-  note: string;
-  heading: "h2" | "h3";
-}) {
-  return (
-    <div id={id} popover="auto" role="dialog" aria-labelledby={`${id}-name`} className={styles.dialog}>
-      <Heading id={`${id}-name`} className={styles.name}>
-        {title}
-      </Heading>
-      <p className={styles.dialogText}>{tagline}</p>
-      {stats}
-      <Bullets lines={lines} />
-      <Link prefetch={false} href={href} className={`${styles.cta} ${styles.start}`}>
-        {cta} <span aria-hidden="true">↗</span>
-      </Link>
-      <p className={styles.dialogNote}>{note}</p>
-      <button type="button" popoverTarget={id} popoverTargetAction="hide" className={`${styles.cta} ${styles.back}`}>
-        {t.dialog.back}
-      </button>
-    </div>
   );
 }
 

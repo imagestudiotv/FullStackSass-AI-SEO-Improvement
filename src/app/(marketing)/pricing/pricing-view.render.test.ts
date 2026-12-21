@@ -116,40 +116,29 @@ describe("the pricing page", () => {
     expect(html).not.toContain("Launch");
     expect(html.match(/>40% off</g)).toHaveLength(3);
     expect(html).toContain("Start at €49 a month");
-    // The plan rows' allowances: articles and social posts on each card and in its dialog.
+    // The plan rows' allowances: articles and social posts on each card.
     const stats = (card: string) => [...card.matchAll(/<b>([\d,]+)<\/b>(?:SEO articles|Social posts) \/ mo/g)].map((m) => m[1]);
     expect(stats(cardOf(html, "starter"))).toEqual(["8", "30"]);
     expect(stats(cardOf(html, "grow"))).toEqual(["30", "90"]);
     expect(stats(cardOf(html, "scale"))).toEqual(["60", "180"]);
-    expect(stats(html)).toHaveLength(14);
+    expect(stats(html)).toHaveLength(6);
     expect(text(cardOf(html, "grow"))).toContain("300 search terms per month");
     expect(text(cardOf(html, "scale"))).toContain("1,200 search terms per month");
     expect(text(cardOf(html, "scale"))).toContain("AI checks for up to 50 questions");
   });
 
-  it("each card opens its plan's dialog, which signs up for that plan; without popovers the card links there itself", () => {
+  it("each card's button goes straight to the sign-up for that plan, with no dialog in between (Daniel, 21 Dec)", () => {
     const html = render();
     for (const tier of ["starter", "grow", "scale", "grow_visibility"]) {
-      const id = `plans-${tier.replace("_", "-")}`;
       const signUp = `href="/sign-up?next=%2Fonboarding%2Fwebsite%3Fplan%3D${tier}"`;
-      expect(html, tier).toMatch(new RegExp(`<button[^>]*popoverTarget="${id}"`, "i"));
-      const dialog = html.slice(html.indexOf(`<div id="${id}"`), html.indexOf("Back to plans", html.indexOf(`<div id="${id}"`)));
-      expect(dialog, tier).toContain('role="dialog"');
-      expect(dialog, tier).toContain(signUp);
-      // The dialog's button and the plain link of a browser without popovers.
-      expect(html.split(signUp), tier).toHaveLength(3);
+      expect(html, tier).toMatch(new RegExp(`<a[^>]*${signUp.replace(/[?.%]/g, "\\$&")}[^>]*data-choose="${tier}"`));
+      expect(html.split(signUp), tier).toHaveLength(2);
     }
+    expect(html).not.toContain("popover");
+    expect(html).not.toContain('role="dialog"');
     expect(html).toContain('href="/refunds"');
     expect(html).toContain('href="/contact"');
     expect(html).toContain('href="/sign-up"');
-  });
-
-  it("every plan's dialog names the 3-day free trial, the bundle's the payment at checkout", () => {
-    const html = render();
-    expect(html.match(/Start your 3-day free trial/g)).toHaveLength(3);
-    const bundle = html.slice(html.indexOf('<div id="plans-grow-visibility"'));
-    expect(bundle).toContain("Buy Grow + Visibility");
-    expect(bundle).toContain("Direct purchase: €129 is charged at checkout, then every month. There is no free trial for this offer.");
   });
 
   it("Grow + Visibility is the featured offer: EUR 129 a month, no struck price and no saving, not a card of its own", () => {
