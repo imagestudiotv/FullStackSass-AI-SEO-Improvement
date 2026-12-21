@@ -94,9 +94,10 @@ export function creditsPrice(id: ClubProductId): number {
  * Plan tiers that include Network Pro (decision default: "Grow/Scale users
  * get Network Pro included", Grow + Visibility being a Grow). A paid plan of
  * another tier (an old Launch, a legacy row) still gets the paid plan's
- * dofollow and 30 messages, not Pro. Add or remove a tier here.
+ * dofollow and 30 messages, not Pro. Add or remove a tier here. Starter
+ * joined on 21 December 2026 (Daniel: "Let’s include also in Starter").
  */
-export const PRO_INCLUDED_TIERS: readonly string[] = ["grow", "scale", "grow_visibility"];
+export const PRO_INCLUDED_TIERS: readonly string[] = ["starter", "grow", "scale", "grow_visibility"];
 
 /** Pro's monthly promo credits (decision default: 5), granted once per UTC calendar month while Pro. */
 export const PRO_MONTHLY_CREDITS = 5;
