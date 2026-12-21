@@ -57,8 +57,12 @@ export type ImpactRelationship = (typeof IMPACT_RELATIONSHIPS)[number];
 /** "External": made by somebody else, without being paid for. Partner placements are left out. */
 export const EXTERNAL_RELATIONSHIPS: readonly ImpactRelationship[] = ["mention", "repost", "contributor"];
 
-/** Who counted: RepGet (automatic), a person (manual), or YouTube's own counter (youtube, round 2). */
-export const IMPACT_SOURCES = ["automatic", "manual", "youtube"] as const;
+/**
+ * Who counted: RepGet (automatic), a person (manual), YouTube's own counter
+ * (youtube, round 2), or the platform through the customer's account
+ * connected on bundle.social (connected: Instagram, 21 Dec 2026; 0134).
+ */
+export const IMPACT_SOURCES = ["automatic", "manual", "youtube", "connected"] as const;
 export type ImpactSource = (typeof IMPACT_SOURCES)[number];
 
 export const IMPACT_APPROVALS = ["pending", "approved", "hidden"] as const;

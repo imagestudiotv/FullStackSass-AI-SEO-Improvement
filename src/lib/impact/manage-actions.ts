@@ -38,6 +38,7 @@ import {
   type RowRef,
   type TrackedArticle,
 } from "./manage";
+import { refreshProjectInstagram, type InstagramRefresh } from "./instagram";
 import { dropEvidence } from "./pictures";
 import { refreshProjectVideos, type VideoRefresh } from "./youtube";
 
@@ -109,13 +110,31 @@ export const saveResultsAction = async (projectId: string, results: Parameters<t
 
 export const decidePostsAction = async (projectId: string, posts: string[] | "pending", approval: "approved" | "hidden") => change((actor) => decidePosts(actor, projectId, posts, approval));
 
-/** Adds links, then asks YouTube about the videos among them. Links stay added when YouTube does not answer. */
-export async function addLinksAction(projectId: string, input: NewLinks): Promise<Answer<{ ids: string[]; skipped: number; secret: boolean; youtube: VideoRefresh["state"] }>> {
+/** Adds links, then asks YouTube and the connected Instagram about the posts among them. Links stay added when they do not answer. */
+export async function addLinksAction(
+  projectId: string,
+  input: NewLinks,
+): Promise<Answer<{ ids: string[]; skipped: number; secret: boolean; youtube: VideoRefresh["state"]; instagram: InstagramNews }>> {
   return change(async (actor) => {
     const answer = await addLinks(actor, projectId, input);
     if (!answer.ok) return answer;
-    return { ...answer, youtube: answer.youtube ? await askYouTube(projectId) : "none" };
+    return { ...answer, youtube: answer.youtube ? await askYouTube(projectId) : "none", instagram: answer.instagram ? await askInstagram(projectId) : "none" };
   });
+}
+
+/** What the person is told after Instagram links: numbers came, they come soon (an import runs), or nothing to say. */
+export type InstagramNews = "none" | "updated" | "importing" | "refused";
+
+async function askInstagram(projectId: string): Promise<InstagramNews> {
+  try {
+    const result = await refreshProjectInstagram({ projectId, which: "new" });
+    if (result.state === "refused") return "refused";
+    if (result.state !== "done") return "none";
+    return result.importing ? "importing" : result.updated ? "updated" : "none";
+  } catch (error) {
+    console.error("[impact] new Instagram posts were not read", error);
+    return "refused";
+  }
 }
 
 async function askYouTube(projectId: string): Promise<VideoRefresh["state"]> {
@@ -127,11 +146,15 @@ async function askYouTube(projectId: string): Promise<VideoRefresh["state"]> {
   }
 }
 
-export async function saveRowAction(projectId: string, ref: RowRef | null, fields: RowFields): Promise<Answer<{ id: string; review: boolean; secret: boolean; youtube: VideoRefresh["state"] }>> {
+export async function saveRowAction(
+  projectId: string,
+  ref: RowRef | null,
+  fields: RowFields,
+): Promise<Answer<{ id: string; review: boolean; secret: boolean; youtube: VideoRefresh["state"]; instagram: InstagramNews }>> {
   return change(async (actor) => {
     const answer = await saveRow(actor, projectId, ref, fields);
     if (!answer.ok) return answer;
-    return { ...answer, youtube: fields.channel === "youtube" ? await askYouTube(projectId) : "none" };
+    return { ...answer, youtube: fields.channel === "youtube" ? await askYouTube(projectId) : "none", instagram: fields.channel === "instagram" ? await askInstagram(projectId) : "none" };
   });
 }
 
@@ -145,6 +168,14 @@ export async function refreshVideosAction(projectId: string): Promise<Answer<{ v
   return change<{ videos: VideoRefresh }>(async (actor) => {
     if (!(await actorProject(actor, projectId))) return { ok: false, error: "not_found" };
     return { ok: true, videos: await refreshProjectVideos({ projectId, which: "all" }) };
+  });
+}
+
+/** "Refresh": the connected Instagram's numbers now, at most once in 15 minutes per project. */
+export async function refreshInstagramAction(projectId: string): Promise<Answer<{ posts: InstagramRefresh }>> {
+  return change<{ posts: InstagramRefresh }>(async (actor) => {
+    if (!(await actorProject(actor, projectId))) return { ok: false, error: "not_found" };
+    return { ok: true, posts: await refreshProjectInstagram({ projectId, which: "all" }) };
   });
 }
 

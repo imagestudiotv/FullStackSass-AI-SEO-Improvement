@@ -122,11 +122,12 @@ function AddDialog({ channel, relationship = "owned", onClose }: Extract<OpenDia
     const kind = text(form, "relationship");
     send(
       () => addLinksAction(project.id, { publisher: text(form, "publisher"), handle: text(form, "handle"), channel: text(form, "channel") || null, relationship: kind, original: text(form, "original") || null, urls: text(form, "urls") }),
-      ({ ids, skipped, secret, youtube }) => {
+      ({ ids, skipped, secret, youtube, instagram }) => {
         const notices = [counted(desk, own.notice.added, ids.length)];
         if (skipped) notices.push(counted(desk, own.notice.skipped, skipped));
         if (secret) notices.push(own.notice.secret);
         if (youtube === "refused") notices.push(own.youtube.refused);
+        if (instagram !== "none") notices.push(own.instagram[instagram]);
         desk.go(TAB_OF[kind] ?? "publications", { filters: NO_FILTERS });
         desk.say(notices.join(" "));
         onClose();
@@ -261,7 +262,7 @@ function TotalsDialog({ row, onClose }: { row: ManageRow } & Closing) {
       ) : null}
       {live ? null : (
         <>
-          <p className="note">{row.source === "youtube" ? own.desk.youtubeRow : say.totalsNote}</p>
+          <p className="note">{row.source === "youtube" ? own.desk.youtubeRow : row.source === "connected" ? own.desk.connectedRow : say.totalsNote}</p>
           <CountFields row={row} article={article} className="fields" />
         </>
       )}
@@ -272,7 +273,7 @@ function TotalsDialog({ row, onClose }: { row: ManageRow } & Closing) {
   );
 }
 
-/** The five numbers. Empty is "not known". YouTube's own three cannot be typed over. */
+/** The five numbers. Empty is "not known". YouTube's own three, and the connected Instagram's five, cannot be typed over. */
 export function CountFields({ row, article, className }: { row?: ManageRow; article: boolean; className: string }) {
   const { copy, own } = useDesk();
   return (
@@ -289,7 +290,7 @@ export function CountFields({ row, article, className }: { row?: ManageRow; arti
           step={1}
           placeholder={copy.na}
           value={row?.counts[index]}
-          readOnly={row?.source === "youtube" && index < 3 && row.counts[index] !== null}
+          readOnly={((row?.source === "youtube" && index < 3) || row?.source === "connected") && row.counts[index] !== null}
         />
       ))}
     </div>

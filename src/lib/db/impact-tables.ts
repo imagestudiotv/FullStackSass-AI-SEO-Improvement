@@ -158,7 +158,7 @@ export const impactPublications = pgTable(
       sql`${table.channel} in ('instagram', 'youtube', 'facebook', 'tiktok', 'network', 'linkedin', 'pinterest', 'x', 'threads', 'reddit', 'quora', 'bluesky', 'google_business', 'article', 'other')`,
     ),
     check("impact_publications_relationship_check", sql`${table.relationship} in ('owned', 'mention', 'repost', 'contributor', 'placement', 'unclassified')`),
-    check("impact_publications_source_check", sql`${table.source} in ('automatic', 'manual', 'youtube')`),
+    check("impact_publications_source_check", sql`${table.source} in ('automatic', 'manual', 'youtube', 'connected')`),
     check("impact_publications_approval_check", sql`${table.approval} in ('pending', 'approved', 'hidden')`),
     check("impact_publications_article_check", sql`not (${table.channel} = 'article' and ${table.relationship} = 'repost')`),
     check("impact_publications_original_check", sql`${table.originalId} is null or (${table.relationship} = 'repost' and ${table.originalId} <> ${table.id})`),

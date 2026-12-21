@@ -11,6 +11,7 @@ import { MANAGE_COPY } from "@/lib/i18n/impact-manage";
 import { impactPath } from "@/lib/impact/links";
 import { listManageProjects, readManageProject } from "@/lib/impact/manage";
 import { requireImpact } from "@/lib/impact/switch";
+import { instagramConnection } from "@/lib/impact/instagram";
 import { youtubeConfigured } from "@/lib/impact/youtube";
 
 export const metadata: Metadata = { title: "RepGet Impact" };
@@ -24,7 +25,7 @@ export default async function ImpactProjectPage({ params, searchParams }: { para
   // Administrators work on other people's projects under /admin/impact, where it is logged and said on the page.
   const found = await readManageProject({ userId: session.user.id, admin: null }, projectId);
   if (!found) notFound();
-  const [locale, projects] = await Promise.all([resolveAppLocale(session.user.id), listManageProjects(found.organizationId)]);
+  const [locale, projects, instagram] = await Promise.all([resolveAppLocale(session.user.id), listManageProjects(found.organizationId), instagramConnection(found.organizationId)]);
   return (
     <ImpactWorkspace
       key={found.project.id}
@@ -33,6 +34,7 @@ export default async function ImpactProjectPage({ params, searchParams }: { para
       base="/dashboard/impact"
       address={absoluteShareUrl(impactPath("en", found.project.slug))}
       youtube={youtubeConfigured()}
+      instagram={instagram}
       guest={null}
       start={TABS.find((key) => key === tab) ?? "overview"}
       copy={IMPACT_COPY[locale]}

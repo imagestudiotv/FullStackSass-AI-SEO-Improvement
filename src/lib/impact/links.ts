@@ -144,6 +144,28 @@ export function youtubeId(raw: string | null | undefined): string | null {
   return id && VIDEO_ID.test(id) ? id : null;
 }
 
+const POST_CODE = /^[A-Za-z0-9_-]{5,40}$/;
+
+/**
+ * The post an Instagram link opens, by its code: /p/, /reel/, /reels/, /tv/,
+ * also under a username (instagram.com/<name>/p/<code>/). Null for a profile,
+ * a story or another website. The same post's links give the same code, so a
+ * link typed in Impact meets the permalink bundle.social imported.
+ */
+export function instagramCode(raw: string | null | undefined): string | null {
+  const href = publicUrl(raw);
+  if (!href) return null;
+  const url = new URL(href);
+  const host = url.hostname.toLowerCase().replace(/^(?:www|m)\./, "");
+  if (host !== "instagram.com" && host !== "instagr.am") return null;
+  const parts = url.pathname.split("/").filter(Boolean);
+  const at = parts.findIndex((part) => ["p", "reel", "reels", "tv"].includes(part.toLowerCase()));
+  // The kind is first, or second after a username.
+  if (at < 0 || at > 1) return null;
+  const code = parts[at + 1];
+  return code && POST_CODE.test(code) ? code : null;
+}
+
 /** An uploaded evidence picture's address on this site; it opens only for who may see it (app/api/impact/evidence). */
 export const EVIDENCE_PATH = /^\/api\/impact\/evidence\/([0-9a-f-]{36})\/([0-9a-z-]{8,60}\.webp)$/;
 
@@ -175,6 +197,9 @@ export function urlKey(raw: string | null | undefined): string | null {
   // One video has several addresses: watch, youtu.be, Shorts, live.
   const video = youtubeId(href);
   if (video) return `youtube.com/watch?v=${video}`;
+  // And an Instagram post: /p/, /reel/, under the username.
+  const post = instagramCode(href);
+  if (post) return `instagram.com/p/${post}`;
   const url = new URL(href);
   url.hash = "";
   url.searchParams.sort();
