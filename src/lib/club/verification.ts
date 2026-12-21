@@ -167,7 +167,7 @@ export async function verifyProfileDomain(
     .update(clubVerifications)
     .set(
       passed
-        ? { verifiedAt: sql`coalesce(${clubVerifications.verifiedAt}, ${now})`, method: input.method, lastCheckedAt: now, lastError: null }
+        ? { verifiedAt: sql`coalesce(${clubVerifications.verifiedAt}, ${now.toISOString()}::timestamp)`, method: input.method, lastCheckedAt: now, lastError: null }
         : { lastCheckedAt: now, lastError: input.method },
     )
     .where(and(eq(clubVerifications.profileId, input.profileId), eq(clubVerifications.domain, state.domain)));
@@ -199,7 +199,7 @@ export async function checkBadgeNow(
   const found = html !== null && badgeLinksToRepget(html);
   await executor
     .update(clubProfiles)
-    .set({ badgeOk: found, badgeCheckedAt: now, badgeOkSince: found ? sql`coalesce(${clubProfiles.badgeOkSince}, ${now})` : null })
+    .set({ badgeOk: found, badgeCheckedAt: now, badgeOkSince: found ? sql`coalesce(${clubProfiles.badgeOkSince}, ${now.toISOString()}::timestamp)` : null })
     .where(eq(clubProfiles.id, input.profileId));
   await syncDofollow([input.profileId], executor, now);
   return { ok: true, found };

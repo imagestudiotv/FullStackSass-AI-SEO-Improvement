@@ -65,8 +65,9 @@ export function VerifyMethods({ profileId, domain, token, verified, copy }: { pr
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const response = await verifyDomainAction(method, profileId);
-              if (response.ok) {
+              const response = await verifyDomainAction(method, profileId).catch(() => null);
+              if (!response) setResult({ ok: false, text: copy.generic });
+              else if (response.ok) {
                 setResult(response.verified ? { ok: true, text: copy.success } : { ok: false, text: copy.failed[method] });
                 router.refresh();
               } else {
@@ -103,8 +104,10 @@ export function BadgeCheckButton({ profileId, copy }: { profileId: string; copy:
         disabled={pending}
         onClick={() =>
           start(async () => {
-            const response = await checkBadgeAction(profileId);
-            if (response.ok) {
+            // A server failure shows the generic note, never the whole-page error.
+            const response = await checkBadgeAction(profileId).catch(() => null);
+            if (!response) setNote({ ok: false, text: copy.generic });
+            else if (response.ok) {
               setNote(response.found ? { ok: true, text: copy.badgeOk } : { ok: false, text: copy.badgeMissing });
               router.refresh();
             } else setNote({ ok: false, text: copy.errors[response.error as keyof VerifyCopy["errors"]] ?? copy.generic });

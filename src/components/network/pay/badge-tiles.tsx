@@ -62,11 +62,13 @@ export function BadgeTiles({ light, dark, hint, copied, check }: { light: string
             disabled={pending}
             onClick={() =>
               start(async () => {
-                const response = await checkBadgeAction(check.profileId);
-                if (!response.ok) setNote({ ok: false, text: check.copy.errors[response.error] ?? check.copy.generic });
+                // A server failure shows the generic note, never the whole-page error.
+                const response = await checkBadgeAction(check.profileId).catch(() => null);
+                if (!response) setNote({ ok: false, text: check.copy.generic });
+                else if (!response.ok) setNote({ ok: false, text: check.copy.errors[response.error] ?? check.copy.generic });
                 else if (response.found) setNote({ ok: true, text: check.copy.found });
                 else setNote({ ok: false, text: done ? check.copy.missing : check.copy.copyFirst });
-                if (response.ok) router.refresh();
+                if (response?.ok) router.refresh();
               })
             }
           >
