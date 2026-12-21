@@ -1,13 +1,11 @@
-import { explorePath, feedPath } from "@/lib/club/links";
 import type { Locale } from "@/lib/i18n/config";
 import { POINTS_COPY } from "@/lib/i18n/network-points";
+import { pointsLinks as linksFor } from "@/lib/points/links";
 import { PRO_BENEFITS_COPY } from "@/lib/i18n/pro-benefits";
 
 import { PointsCompact } from "./points-compact";
-import { PointsPanel, type PointsLinks } from "./points-panel";
+import { PointsPanel } from "./points-panel";
 import { ProBenefits } from "./pro-benefits";
-
-const linksFor = (locale: Locale): PointsLinks => ({ explore: explorePath(locale), compose: feedPath(locale, { compose: 1 }) });
 
 /**
  * The points box for a signed-in member's page (docs/points.md), with the

@@ -16,6 +16,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("next/image", () => ({ default: ({ src }: { src: string }) => createElement("img", { src, alt: "" }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => createElement("a", { href, ...rest }, children) }));
 
+import { pointsLinks } from "@/lib/points/links";
+
 import { PointsPanel, trailPercent } from "./points-panel";
 
 function summary(change: Partial<PointsSummary> = {}): PointsSummary {
@@ -33,7 +35,7 @@ function summary(change: Partial<PointsSummary> = {}): PointsSummary {
 }
 function show(change: Partial<PointsSummary> = {}, locale: (typeof LOCALES)[number] = "en") {
   store.state = { status: "ready", earned: 0, summary: summary(change) };
-  return renderToStaticMarkup(createElement(PointsPanel, { copy: POINTS_COPY[locale], locale, links: { explore: "/network/explore", compose: "/network?compose=text" } }));
+  return renderToStaticMarkup(createElement(PointsPanel, { copy: POINTS_COPY[locale], locale, links: { support: "/network/meet", compose: "/network?compose=text" } }));
 }
 const uses = (html: string) => [...html.matchAll(/data-use-points="(\w+)"/g)].map((match) => match[1]);
 
@@ -52,7 +54,7 @@ describe("the points box", () => {
 
   it("opens the right place from a task still to do, and only ticks one that is done", () => {
     const html = show();
-    expect(html).toContain('href="/network/explore"');
+    expect(html).toContain('href="/network/meet"');
     expect(html).not.toContain('href="/network?compose=text"');
     expect(show({ tasks: { support: { done: true, count: 5, target: 5 }, contribute: { done: false }, share: { done: false } } })).toContain('href="/network?compose=text"');
   });
@@ -95,7 +97,7 @@ describe("the points box", () => {
 
   it("shows nothing while the switch is off, and a way to try again after an error", () => {
     store.state = { status: "off", summary: null, earned: 0 };
-    const panel = () => renderToStaticMarkup(createElement(PointsPanel, { copy: POINTS_COPY.en, locale: "en", links: { explore: "/", compose: "/" } }));
+    const panel = () => renderToStaticMarkup(createElement(PointsPanel, { copy: POINTS_COPY.en, locale: "en", links: { support: "/", compose: "/" } }));
     expect(panel()).toBe("");
     store.state = { status: "error", summary: null, earned: 0 };
     expect(panel()).toContain(POINTS_COPY.en.retry);
@@ -103,5 +105,12 @@ describe("the points box", () => {
 
   it("puts the two flags of the trail where the rewards are", () => {
     expect([0, 125, 250, 525, 800, 5000].map(trailPercent)).toEqual([0, 20, 40, 70, 100, 100]);
+  });
+});
+
+describe("the tasks' links (Daniel, 21 Dec: upvote or follow opens Meet Businesses)", () => {
+  it("lead to Meet Businesses and the post form, in the member's language", () => {
+    expect(pointsLinks("en")).toEqual({ support: "/network/meet", compose: "/network?compose=1" });
+    expect(pointsLinks("it").support).toBe("/it/network/meet");
   });
 });
