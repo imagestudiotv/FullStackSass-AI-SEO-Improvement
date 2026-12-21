@@ -51,7 +51,11 @@ export type Desk = Words & {
   address: string;
   /** Whether YouTube's numbers are read (a key is set). */
   youtube: boolean;
+  /** Whether Instagram's numbers can come from the workspace's connected Instagram, and where it is connected. */
+  instagram: InstagramLink;
 };
+
+export type InstagramLink = { on: boolean; connected: boolean; connectHref: string | null };
 
 const DeskContext = createContext<Desk | null>(null);
 export const DeskProvider = DeskContext.Provider;

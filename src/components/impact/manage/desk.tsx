@@ -8,7 +8,7 @@ import { format } from "@/lib/i18n/format";
 import { countsForRate, externalOf, isRepost, METRICS, socialOf, total } from "@/lib/impact/calc";
 import { IMPACT_CHANNELS, TEXT_MAX, type ImpactChannel } from "@/lib/impact/config";
 import { impactPath } from "@/lib/impact/links";
-import { clearReportAction, publishProjectAction, refreshVideosAction, removeRowAction, saveRowAction, setInReportAction } from "@/lib/impact/manage-actions";
+import { clearReportAction, publishProjectAction, refreshInstagramAction, refreshVideosAction, removeRowAction, saveRowAction, setInReportAction } from "@/lib/impact/manage-actions";
 import { isPublicRow, type ManageRow } from "@/lib/impact/manage-types";
 
 import { CountFields } from "./dialogs";
@@ -162,8 +162,18 @@ function LineForm({ channel, row, onDone }: { channel: ImpactChannel; row: Manag
           shareEvidence: ticked(data, "shareEvidence"),
           inReport,
         }),
-      ({ review, secret, youtube }) => {
-        desk.say([inReport ? own.notice.savedPublic : own.notice.savedPrivate, review ? own.notice.review : "", secret ? own.notice.secret : "", youtube === "refused" ? own.youtube.refused : ""].filter(Boolean).join(" "));
+      ({ review, secret, youtube, instagram }) => {
+        desk.say(
+          [
+            inReport ? own.notice.savedPublic : own.notice.savedPrivate,
+            review ? own.notice.review : "",
+            secret ? own.notice.secret : "",
+            youtube === "refused" ? own.youtube.refused : "",
+            instagram === "none" ? "" : own.instagram[instagram],
+          ]
+            .filter(Boolean)
+            .join(" "),
+        );
         onDone(true);
       },
     );
@@ -241,7 +251,7 @@ function LineForm({ channel, row, onDone }: { channel: ImpactChannel; row: Manag
           </button>
         </div>
       </div>
-      {live ? null : <small>{row?.source === "youtube" ? words.youtubeRow : words.manual}</small>}
+      {live ? null : <small>{row?.source === "youtube" ? words.youtubeRow : row?.source === "connected" ? words.connectedRow : words.manual}</small>}
       <p className="said bad" role="alert">
         {error}
       </p>
@@ -284,6 +294,7 @@ export function LinkTables({ channel, editing, onChannel, onEditing }: { channel
         <small>{format(own.desk.shared, { n: mine.filter(isPublicRow).length })}</small>
       </div>
       {channel === "youtube" ? <YouTubeNote on={youtube} videos={mine.length} /> : null}
+      {channel === "instagram" ? <InstagramNote posts={mine.length} /> : null}
       <LineForm
         key={`${channel}:${editing?.id ?? "new"}:${turn}`}
         channel={channel}
@@ -316,6 +327,44 @@ function YouTubeNote({ on, videos }: { on: boolean; videos: number }) {
     <div className="row head">
       <p className="note">{on ? words.on : words.off}</p>
       {on && videos ? (
+        <button type="button" className="compact" disabled={busy} onClick={refresh}>
+          {words.refresh}
+        </button>
+      ) : null}
+      <span className="said bad" role="alert">
+        {error}
+      </span>
+    </div>
+  );
+}
+
+/** Where Instagram's numbers come from: the connected account, with "Refresh", or a link to connect it. */
+function InstagramNote({ posts }: { posts: number }) {
+  const desk = useDesk();
+  const { own, project, instagram } = desk;
+  const words = own.instagram;
+  const { busy, error, send } = useChange(desk);
+  const refresh = () =>
+    send(
+      () => refreshInstagramAction(project.id),
+      ({ posts: done }) => {
+        if (done.state !== "done") return desk.say(words[done.state]);
+        desk.say(
+          [format(words.done, { updated: done.updated, checked: done.checked }), done.missing ? counted(desk, words.missing, done.missing) : "", done.importing ? words.importing : ""]
+            .filter(Boolean)
+            .join(" "),
+        );
+      },
+    );
+  return (
+    <div className="row head">
+      <p className="note">{!instagram.on ? words.off : instagram.connected ? words.on : words.notConnected}</p>
+      {instagram.on && !instagram.connected && instagram.connectHref ? (
+        <a className="button compact" href={instagram.connectHref}>
+          {words.connect}
+        </a>
+      ) : null}
+      {instagram.on && instagram.connected && posts ? (
         <button type="button" className="compact" disabled={busy} onClick={refresh}>
           {words.refresh}
         </button>

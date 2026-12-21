@@ -85,7 +85,7 @@ const project: ManageProject = {
 const words = (locale: Locale) => ({ copy: IMPACT_COPY[locale], own: MANAGE_COPY[locale], locale });
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replaceAll("&amp;", "&").replaceAll("&#x27;", "'").replace(/\s+/g, " ");
 const workspace = (start: Tab, more: Partial<ManageProject> = {}, locale: Locale = "en") =>
-  renderToStaticMarkup(createElement(ImpactWorkspace, { ...words(locale), project: { ...project, ...more }, projects: [project], base: "/dashboard/impact", address: "https://example.com/impact/hora-sample", youtube: false, guest: null, start }));
+  renderToStaticMarkup(createElement(ImpactWorkspace, { ...words(locale), project: { ...project, ...more }, projects: [project], base: "/dashboard/impact", address: "https://example.com/impact/hora-sample", youtube: false, instagram: { on: false, connected: false, connectHref: null }, guest: null, start }));
 
 describe("the Impact dashboard", () => {
   it("shows the same totals as the public report", () => {

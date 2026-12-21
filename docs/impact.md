@@ -18,6 +18,7 @@ Round 1 was the base: the data, the RepGet Network numbers, the daily totals and
 | Everything the dashboard changes | `src/lib/impact/manage.ts`, called by `manage-actions.ts`; `manage-types.ts` |
 | Dashboard screens | `/dashboard/impact`, `/admin/impact`; `src/components/impact/manage/`; words in `src/lib/i18n/impact-manage/` |
 | YouTube | `src/lib/impact/youtube.ts` |
+| Instagram | `src/lib/impact/instagram.ts`, bundle.social calls in `src/lib/social/bundle.ts`, migration `0134` (source `connected`) |
 | Covers and evidence | `src/lib/impact/pictures.ts`, `src/app/api/impact/upload`, `.../evidence` |
 | Article clicks | `src/components/impact/article-clicks.tsx`, `src/app/api/impact/click` |
 | Pages | `/impact`, `/impact/<project>` and the pages around it, `/network/impact`, all in six languages; `src/components/impact/` |
@@ -110,7 +111,7 @@ The chart shows the stored days plus today's live number. A new project shows on
 - Links to other websites are `nofollow`.
 - CSV: the selection on screen, with empty cells for N/A. A cell that looks like a formula is made text.
 
-The wording follows where the numbers come from (`figuresOf`): made up, typed in, counted by RepGet, or mixed, which names YouTube as well. Keep it that way: a manual number must never read as a RepGet count.
+The wording follows where the numbers come from (`figuresOf`): made up, typed in, counted by RepGet, or mixed, which names YouTube and the connected Instagram as well. Keep it that way: a manual number must never read as a RepGet count.
 
 A report that is not public opens for the people of its workspace and for administrators ("Preview"), with a line saying so. Everybody else gets the 404.
 
@@ -160,6 +161,16 @@ A trial counts as its plan; every paid website of a workspace adds its own. Samp
 The official Data API v3 (`videos.list`), key in `YOUTUBE_API_KEY`. Up to 50 videos a request, 1 unit each of the 10,000 a day. Read right after a link is added, every day before the totals are stored, and with "Refresh" (once in 15 minutes per project, 200 videos).
 
 Views, likes and comments come from YouTube; shares and saves are not public and stay the owner's. A number YouTube does not give never replaces one that is there. Without a key, or when YouTube refuses, nothing changes and people enter numbers by hand; the screen says which of the two it is. Each row shows its source and day.
+
+## Instagram
+
+21 Dec 2026 (Daniel: "manual work is tedious"). The numbers of a workspace's own Instagram posts come from the Instagram account it connected in RepGet: the same bundle.social Connect as for publishing videos (a website's Videos page, Settings). No Meta app of our own.
+
+- bundle.social's post history import (`POST /post-history-import/`) copies the account's posts, also the ones made in the Instagram app, with views, likes, comments, shares and saves. The first import takes the newest 50; a link that matches nothing later starts one of the newest 10, at most once in 12 hours a team. Each imported post counts against the account's import allowance (Pro: 100 a month).
+- A link in Impact matches an imported post by its post code (`instagramCode`: /p/, /reel/, /reels/, /tv/, also under a username). It gets all five numbers and source `connected`; they cannot be typed over until the link changes.
+- Read right after a link is added, every day before the totals are stored, and with "Refresh" (once in 15 minutes per project). Numbers older than 36 hours are asked for fresh (`POST /analytics/post/force`), at most 20 posts a workspace at a time.
+- **bundle.social plan**: Pro, and the imported-posts add-on (10 USD a month, flat) for ongoing numbers of imported posts. Without the add-on the numbers are the import's.
+- Instagram allows this for **Business and Creator** accounts only. Somebody else's post, or one older than the imports, keeps the numbers typed in. Without bundle.social, without a connected Instagram, or when it does not answer, nothing changes; the Instagram table says which, with a "Connect Instagram" button when none is connected.
 
 ## Administrators
 

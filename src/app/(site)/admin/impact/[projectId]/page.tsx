@@ -13,6 +13,7 @@ import { IMPACT_COPY } from "@/lib/i18n/impact";
 import { MANAGE_COPY } from "@/lib/i18n/impact-manage";
 import { impactPath } from "@/lib/impact/links";
 import { listManageProjects, readManageProject } from "@/lib/impact/manage";
+import { instagramConnection } from "@/lib/impact/instagram";
 import { youtubeConfigured } from "@/lib/impact/youtube";
 
 import { AdminPage } from "../../_ui/page";
@@ -27,7 +28,11 @@ export default async function AdminImpactProjectPage({ params, searchParams }: {
   const [{ projectId }, { tab }] = await Promise.all([params, searchParams]);
   const found = await readManageProject({ userId: session.user.id, admin: { email: admin.email } }, projectId);
   if (!found) notFound();
-  const [projects, [workspace]] = await Promise.all([listManageProjects(found.organizationId), db.select({ name: organization.name }).from(organization).where(eq(organization.id, found.organizationId)).limit(1)]);
+  const [projects, [workspace], instagram] = await Promise.all([
+    listManageProjects(found.organizationId),
+    db.select({ name: organization.name }).from(organization).where(eq(organization.id, found.organizationId)).limit(1),
+    instagramConnection(found.organizationId),
+  ]);
   return (
     <AdminPage>
       <ImpactWorkspace
@@ -37,6 +42,7 @@ export default async function AdminImpactProjectPage({ params, searchParams }: {
         base="/admin/impact"
         address={absoluteShareUrl(impactPath("en", found.project.slug))}
         youtube={youtubeConfigured()}
+        instagram={instagram}
         guest={found.guest ? (workspace?.name ?? "") : null}
         start={TABS.find((key) => key === tab) ?? "overview"}
         copy={IMPACT_COPY.en}

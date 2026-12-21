@@ -25,7 +25,7 @@ import {
   type ImpactChannel,
   type ImpactRelationship,
 } from "./config";
-import { channelOf, coverOf, EVIDENCE_PATH, hasSecret, isImpactSlug, keptLink, networkPostIdOf, publicUrl, titleFromUrl, urlKey, youtubeId } from "./links";
+import { channelOf, coverOf, EVIDENCE_PATH, hasSecret, instagramCode, isImpactSlug, keptLink, networkPostIdOf, publicUrl, titleFromUrl, urlKey, youtubeId } from "./links";
 import { isCounted, publicRowsOf, type ManageCard, type ManageError, type ManageListCard, type ManageProject, type ManageRow } from "./manage-types";
 import { projectNetworkPosts, type NetworkPost } from "./network-posts";
 import { projectRows, trendFor } from "./report";
@@ -441,7 +441,7 @@ export type NewLinks = { publisher: string; handle?: string | null; channel?: st
  * skipped; one that is not a public address stops the whole paste, so nobody
  * wonders which ones went in. Network posts bring their own name and numbers.
  */
-export function addLinks(actor: Actor, projectId: string, input: NewLinks, executor: Executor = db, now: Date = new Date()): Promise<Answer<{ ids: string[]; skipped: number; secret: boolean; youtube: number }>> {
+export function addLinks(actor: Actor, projectId: string, input: NewLinks, executor: Executor = db, now: Date = new Date()): Promise<Answer<{ ids: string[]; skipped: number; secret: boolean; youtube: number; instagram: number }>> {
   return inProject(actor, projectId, "links added", executor, now, async (work) => {
     const words = String(input.urls ?? "").split(/\s+/).filter(Boolean);
     if (words.length === 0) refuse("url");
@@ -501,7 +501,13 @@ export function addLinks(actor: Actor, projectId: string, input: NewLinks, execu
         .returning({ id: impactPublications.id });
       ids.push(row.id);
     }
-    return { ids, skipped, secret, youtube: links.filter((link) => link.channel === "youtube" && youtubeId(link.url)).length };
+    return {
+      ids,
+      skipped,
+      secret,
+      youtube: links.filter((link) => link.channel === "youtube" && youtubeId(link.url)).length,
+      instagram: links.filter((link) => link.channel === "instagram" && instagramCode(link.url)).length,
+    };
   });
 }
 
@@ -584,9 +590,10 @@ export function saveRow(actor: Actor, projectId: string, ref: RowRef | null, fie
     const recordedOn = dayOf(fields.recordedOn, utcDay(now));
     const entered = METRICS.map((_, index) => countOf(fields.counts[index])) as Counts;
     const urlChanged = row !== null && urlKey(row.url) !== key;
-    // YouTube counted these three; only YouTube changes them, until the link is another one.
-    const counted = row?.source === "youtube" && !urlChanged && channel === "youtube" ? row : null;
-    const counts: Counts = counted ? [counted.counts[0], counted.counts[1], counted.counts[2], entered[3], entered[4]] : entered;
+    // YouTube counted the first three, the connected Instagram all five; only they change them, until the link is another one.
+    const counted = !urlChanged && ((row?.source === "youtube" && channel === "youtube") || (row?.source === "connected" && channel === "instagram")) ? row : null;
+    const kept = counted?.source === "connected" ? 5 : 3;
+    const counts: Counts = counted ? (METRICS.map((_, index) => (index < kept ? counted.counts[index] : entered[index])) as Counts) : entered;
     const evidence = evidenceFor(fields.evidence, project.id, key);
     if (fields.shareEvidence && !evidence) refuse("evidence_missing");
     const review = Boolean(row && evidence && row.evidence === evidence && row.shareEvidence && (urlChanged || counts.some((value, index) => value !== row.counts[index])));
@@ -606,10 +613,10 @@ export function saveRow(actor: Actor, projectId: string, ref: RowRef | null, fie
       comments: counts[2],
       shares: counts[3],
       saves: counts[4],
-      source: counted ? "youtube" : "manual",
+      source: counted ? counted.source : "manual",
       evidenceUrl: evidence,
       shareEvidence: fields.shareEvidence === true && !review,
-      // The day YouTube was read stays with YouTube's numbers.
+      // The day YouTube or Instagram was read stays with their numbers.
       recordedOn: counted ? counted.recordedOn : recordedOn,
       inPublicReport,
       approval: "approved",

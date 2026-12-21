@@ -925,6 +925,13 @@
       "when": 1796965103111,
       "tag": "0133_impact_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1796965163111,
+      "tag": "0134_impact_connected_source",
+      "breakpoints": true
     }
   ]
 }
