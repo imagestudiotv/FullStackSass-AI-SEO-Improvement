@@ -15,6 +15,7 @@ import {
   COUNT_MAX,
   IMPACT_BRIEF_KINDS,
   IMPACT_CHANNELS,
+  RETIRED_CHANNELS,
   IMPACT_RELATIONSHIPS,
   LINKS_PER_PASTE,
   PUBLICATIONS_MAX,
@@ -410,6 +411,8 @@ function channelFor(url: string, chosen: string | null | undefined): ImpactChann
   const detected = channelOf(url);
   if (!chosen) return detected;
   const channel = IMPACT_CHANNELS.find((item) => item === chosen) ?? refuse("channel", detected);
+  // A Google Maps link is "other" now; a row already kept as Google Business Profile stays there.
+  if (RETIRED_CHANNELS.includes(channel) && detected === "other") return channel;
   return detected !== "article" && detected !== channel && channel !== "other" ? refuse("channel", detected) : channel;
 }
 

@@ -27,6 +27,17 @@ export const IMPACT_CHANNELS = [
 ] as const;
 export type ImpactChannel = (typeof IMPACT_CHANNELS)[number];
 
+/**
+ * Channels no longer offered (Daniel, 22 Dec 2026: Google Business Profile,
+ * nothing can read its numbers). A project that already has rows or a
+ * commitment on one keeps seeing it, so nothing saved is lost; new Google
+ * Maps links go to "other".
+ */
+export const RETIRED_CHANNELS: readonly ImpactChannel[] = ["google_business"];
+
+/** The channels to choose from: all but the retired ones, unless one of `kept` is. */
+export const offeredChannels = (kept: readonly (string | null | undefined)[] = []): ImpactChannel[] => IMPACT_CHANNELS.filter((channel) => !RETIRED_CHANNELS.includes(channel) || kept.includes(channel));
+
 /** The channel's name, symbol and colour. Brand names are the same in every language; "article" and "other" are named by the copy. */
 export const CHANNEL_LOOK: Record<ImpactChannel, { name: string; symbol: string; colour: string }> = {
   instagram: { name: "Instagram", symbol: "◎", colour: "linear-gradient(135deg,#8324da,#f52669,#ffa420)" },

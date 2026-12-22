@@ -6,7 +6,7 @@ import { amount, channelName, counted, percent, Select } from "@/components/impa
 import { Trend } from "@/components/impact/trend";
 import { format } from "@/lib/i18n/format";
 import { articlesOf, barWidth, METRICS, profilesOf, ranked, socialOf, summary, total, unique } from "@/lib/impact/calc";
-import { IMPACT_CHANNELS, type ImpactChannel, type ImpactRelationship } from "@/lib/impact/config";
+import { offeredChannels, type ImpactChannel, type ImpactRelationship } from "@/lib/impact/config";
 
 import { saveCsv } from "./exports";
 import { ChannelIcon, day, identity, NetworkSpot, NO_FILTERS, RowLink, SourceLine, useDesk } from "./shared";
@@ -302,7 +302,7 @@ export function Channels() {
     <section className="box panel">
       <h2>{own.channels.title}</h2>
       <p className="note">{own.channels.text}</p>
-      {IMPACT_CHANNELS.map((channel) => {
+      {offeredChannels(shown.map((row) => row.channel)).map((channel) => {
         const rows = shown.filter((row) => row.channel === channel);
         const profiles = unique(rows.map((row) => (row.handle ? `${row.publisher} • ${row.handle}` : row.publisher)));
         return (

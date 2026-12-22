@@ -6,7 +6,7 @@ import { useState } from "react";
 import { channelName, counted } from "@/components/impact/parts";
 import { format } from "@/lib/i18n/format";
 import { METRICS, sourceKeeps } from "@/lib/impact/calc";
-import { COUNT_MAX, IMPACT_BRIEF_KINDS, IMPACT_CHANNELS, TEXT_MAX, type ImpactBriefKind, type ImpactChannel } from "@/lib/impact/config";
+import { COUNT_MAX, IMPACT_BRIEF_KINDS, offeredChannels, TEXT_MAX, type ImpactBriefKind, type ImpactChannel } from "@/lib/impact/config";
 import { addLinksAction, createProjectAction, decidePostsAction, deleteProjectAction, recordBriefAction, removeRowAction, saveBriefAction, saveCommitmentsAction, saveProjectAction, saveResultsAction, saveRowAction } from "@/lib/impact/manage-actions";
 import type { ManageProject, ManageRow } from "@/lib/impact/manage-types";
 
@@ -148,7 +148,7 @@ function AddDialog({ channel, relationship = "owned", onClose }: Extract<OpenDia
         {say.channel}
         <select name="channel" defaultValue={channel ?? ""}>
           <option value="">{say.detect}</option>
-          {IMPACT_CHANNELS.map((key) => (
+          {offeredChannels([channel]).map((key) => (
             <option key={key} value={key}>
               {channelName(copy, key)}
             </option>
@@ -235,7 +235,7 @@ function TotalsDialog({ row, onClose }: { row: ManageRow } & Closing) {
           <label>
             {say.channel}
             <select name="channel" defaultValue={row.channel}>
-              {IMPACT_CHANNELS.filter((key) => key !== "network" || row.channel === "network").map((key) => (
+              {offeredChannels([row.channel]).filter((key) => key !== "network" || row.channel === "network").map((key) => (
                 <option key={key} value={key}>
                   {channelName(copy, key)}
                 </option>
@@ -301,12 +301,13 @@ function CommitmentsDialog({ onClose }: Closing) {
   const desk = useDesk();
   const { copy, own, project } = desk;
   const { busy, error, send } = useChange(desk);
-  const save = (form: FormData) => send(() => saveCommitmentsAction(project.id, Object.fromEntries(IMPACT_CHANNELS.map((channel) => [channel, text(form, channel)])) as Partial<Record<ImpactChannel, string>>), onClose);
+  const channels = offeredChannels(project.commitments.map((row) => row.channel));
+  const save = (form: FormData) => send(() => saveCommitmentsAction(project.id, Object.fromEntries(channels.map((channel) => [channel, text(form, channel)])) as Partial<Record<ImpactChannel, string>>), onClose);
   return (
     <Modal title={own.dialog.commitments} own={own} onClose={onClose} onSubmit={save} submit={own.dialog.save} busy={busy} error={error}>
       <p className="note">{own.dialog.commitmentsNote}</p>
       <div className="fields">
-        {IMPACT_CHANNELS.map((channel) => (
+        {channels.map((channel) => (
           <Field
             key={channel}
             label={channel === "article" ? own.delivery.ownArticles : channelName(copy, channel)}
