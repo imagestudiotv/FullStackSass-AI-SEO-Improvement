@@ -7,15 +7,20 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/admin/spending", () => ({ setServiceLimit: vi.fn() }));
 vi.mock("@/lib/admin/lower-cost", () => ({ addLowerCostWebsite: vi.fn(), removeLowerCostWebsite: vi.fn(), setLowerCostMode: vi.fn(), getLowerCostControl: vi.fn() }));
 vi.mock("@/lib/admin/batch-articles", () => ({ addBatchArticlesWebsite: vi.fn(), removeBatchArticlesWebsite: vi.fn(), setBatchArticlesMode: vi.fn(), getBatchArticlesControl: vi.fn() }));
+vi.mock("@/lib/admin/banner-reuse", () => ({
+  addReuseBannersWebsite: vi.fn(), removeReuseBannersWebsite: vi.fn(), setReuseBannersMode: vi.fn(), getReuseBannersControl: vi.fn(), getReuseBannersCounts: vi.fn(),
+}));
 const data = vi.hoisted(() => ({ getSpending: vi.fn() }));
 vi.mock("@/lib/admin/spending-data", () => data);
 
+import { getReuseBannersControl, getReuseBannersCounts } from "@/lib/admin/banner-reuse";
 import { getBatchArticlesControl } from "@/lib/admin/batch-articles";
 import { getLowerCostControl } from "@/lib/admin/lower-cost";
 import { QUALITY_WRITER_MODEL } from "@/lib/ai/article-tasks";
 import { lowerCostEstimate } from "@/lib/articles/article-budget";
 import { usdText } from "@/lib/spending/usd";
 import { PRICING } from "@/lib/usage";
+import { BannerReuseControl } from "./banner-reuse-control";
 import { BatchArticlesControl } from "./batch-articles-control";
 import type { ServiceSpending, Spending } from "@/lib/admin/spending-data";
 import { articleCost } from "@/lib/articles/article-cost";
@@ -62,6 +67,8 @@ describe("the page", () => {
     data.getSpending.mockResolvedValue(spending);
     vi.mocked(getLowerCostControl).mockResolvedValue({ mode: "off", websites: [], updatedBy: null, updatedAt: null });
     vi.mocked(getBatchArticlesControl).mockResolvedValue({ mode: "off", websites: [], updatedBy: null, updatedAt: null });
+    vi.mocked(getReuseBannersControl).mockResolvedValue({ mode: "off", websites: [], updatedBy: null, updatedAt: null });
+    vi.mocked(getReuseBannersCounts).mockResolvedValue({ saved: 2, reused: 7, averageCallUsd: 0.0061 });
     const html = text(renderToStaticMarkup(await AdminSpendingPage()));
     expect(html).toContain("$1.20");
     expect(html).toContain("4 written in the last 30 days");
@@ -71,6 +78,27 @@ describe("the page", () => {
     expect(html).toContain("As now");
     expect(html).toMatch(/Free plan \$\d\.\d\d 4 pictures \$\d\.\d\d 2 pictures/);
     expect(html).toContain("Half-price daily articles");
+    expect(html).toContain("Reuse article banners");
+    expect(html).toContain("Saved words used again, no call 7 articles");
+  });
+});
+
+describe("the reuse article banners setting", () => {
+  const render = (mode: "off" | "chosen" | "all", counts: Parameters<typeof BannerReuseControl>[0]["counts"] = { saved: 1, reused: 0, averageCallUsd: null }) =>
+    text(renderToStaticMarkup(createElement(BannerReuseControl, { initial: { mode, websites: [], updatedBy: null, updatedAt: null }, counts })));
+
+  it("is off by default and says its rule, limits and what it never does", () => {
+    const html = render("off");
+    expect(html).toContain("Off. No website uses it.");
+    expect(html).toContain("Every new article gets its own banner words, from one small call, as before.");
+    expect(html).toContain("saved words serve at most 5 more articles and for 90 days");
+    expect(html).toContain("Words that failed a check or fell back to the plain wording are never saved. Words are never shared between websites.");
+    expect(html).toContain("Words written and saved 1 article");
+    expect(html).toContain("Recorded cost of one banner-words call None recorded");
+  });
+  it("says when its counts cannot be read, and shows the setting in force", () => {
+    expect(render("chosen", null)).toContain("Not available: the database update for this setting is not applied");
+    expect(render("all")).toContain("On for all websites.");
   });
 });
 
@@ -116,5 +144,17 @@ describe("the cost of an article", () => {
     expect(html).toContain("Checks Not recorded");
     expect(html).toContain("Not included: analysing this website and planning its topics, $0.25");
     expect(text(renderToStaticMarkup(createElement(ArticleCostBox, { cost: null })))).toContain("Not recorded. This article is older than the cost records");
+  });
+  it("shows the banner words apart from the graphics, and $0 with 'reused' when they were saved words", () => {
+    const made = articleCost([row("article_body", 0.3), row("article_banner_text", 0.006), row("article_visual_blocks", 0.01)], { id: "a1", current: true })!;
+    const madeHtml = text(renderToStaticMarkup(createElement(ArticleCostBox, { cost: made })));
+    expect(madeHtml).toContain("HTML banners and graphics $0.02");
+    expect(madeHtml).toContain("Banner words $0.006");
+    expect(madeHtml).toContain("Graphics $0.01");
+    expect(madeHtml).not.toContain("reused");
+    const reused = articleCost([row("article_body", 0.3), row("article_visual_blocks", 0.01)], { id: "a1", current: true, bannerWordsReused: true })!;
+    const reusedHtml = text(renderToStaticMarkup(createElement(ArticleCostBox, { cost: reused })));
+    expect(reusedHtml).toContain("Banner words reused, no new call $0.00");
+    expect(reusedHtml).toContain("Graphics $0.01");
   });
 });
