@@ -74,7 +74,8 @@ export function MonthlyBannerTools({ websites, enabled }: { websites: { id: stri
       const result = await runMonthlyBannersNow().catch(() => null);
       if (!result) toast.error("The server did not finish this. Try again.");
       else if (!result.ok) toast.error(result.error);
-      else toast.success(result.data.queued === 0 ? "Every eligible website has this month's banner." : `${result.data.queued} websites queued`);
+      else if (result.data.queued + result.data.emails === 0) toast.success("Every eligible website has this month's banner and its email.");
+      else toast.success(`Queued: ${result.data.queued} banners, ${result.data.emails} emails still owed`);
       router.refresh();
     });
   }

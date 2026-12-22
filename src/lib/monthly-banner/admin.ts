@@ -15,9 +15,9 @@ import { isLocale, type Locale } from "@/lib/i18n/config";
 import { siteUrl } from "@/lib/site-url";
 import type { ActionResult } from "@/lib/websites/actions";
 
-import { monthlyBannerEvents } from "./events";
+import { monthlyBannerEvents, owedEmailEvents } from "./events";
 import { monthOf } from "./rules";
-import { monthlyCandidates, prepareBanner } from "./store";
+import { monthlyCandidates, owedEmails, prepareBanner } from "./store";
 import { MONTHLY_BANNER_CONTROL_KEY } from "./switch";
 import { bannerImageToken } from "./token";
 
@@ -127,24 +127,28 @@ export async function setMonthlyBanner(enabled: boolean): Promise<ActionResult<{
   return { ok: true, data: { enabled: on } };
 }
 
-/** Queues this month's missing banners now (the same events as the 1st's run: a website already done is not made again). */
-export async function runMonthlyBannersNow(): Promise<ActionResult<{ queued: number }>> {
+/**
+ * Queues this month's missing banners now (the same events as the 1st's run: a website already done is not made
+ * again), and the emails still owed for banners made already (Admin -> Emails was off, or the email failed).
+ */
+export async function runMonthlyBannersNow(): Promise<ActionResult<{ queued: number; emails: number }>> {
   const admin = await requireAdmin();
   const enabled = await db.select({ enabled: platformControls.enabled }).from(platformControls).where(eq(platformControls.key, MONTHLY_BANNER_CONTROL_KEY)).limit(1);
   if (!enabled[0]?.enabled) return { ok: false, error: "Switch the monthly banner and email on first." };
   const month = monthOf(new Date());
-  const websiteIds = await monthlyCandidates(month);
-  if (websiteIds.length > 0) await queueJob(monthlyBannerEvents(websiteIds, month));
+  const [websiteIds, owed] = await Promise.all([monthlyCandidates(month), owedEmails(month)]);
+  const events = [...monthlyBannerEvents(websiteIds, month), ...owedEmailEvents(owed, month)];
+  if (events.length > 0) await queueJob(events);
   await recordAdminAction({
     actorEmail: admin.email,
     action: "monthly_banner.run_now",
     targetType: "platform_control",
     targetId: MONTHLY_BANNER_CONTROL_KEY,
-    summary: `Queued this month's banners (${websiteIds.length} websites)`,
-    detail: { month, queued: websiteIds.length },
+    summary: `Queued this month's banners (${websiteIds.length} websites, ${owed.length} emails still owed)`,
+    detail: { month, queued: websiteIds.length, emails: owed.length },
   });
   revalidatePath("/admin/monthly-banners");
-  return { ok: true, data: { queued: websiteIds.length } };
+  return { ok: true, data: { queued: websiteIds.length, emails: owed.length } };
 }
 
 /** This month's email for one website, sent to the administrator only, in the chosen language. Saves nothing. */

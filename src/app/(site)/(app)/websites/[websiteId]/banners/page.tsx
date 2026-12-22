@@ -36,7 +36,9 @@ export default async function WebsiteBannersPage({ params }: PageProps<"/website
   const { locale } = await getAppMessages(ctx.userId);
   const copy = monthlyBannerPageCopy(locale);
   const owner = ctx.access === "owner";
-  const [banners, enabled] = owner ? await Promise.all([bannersForWebsite(ctx.site.id), monthlyBannerEnabled()]) : [[], false];
+  const banners = owner ? await bannersForWebsite(ctx.site.id) : [];
+  // Only the empty page says whether one is coming.
+  const enabled = owner && banners.length === 0 ? await monthlyBannerEnabled() : false;
   const domain = ctx.site.domain.replace(/^www\./i, "");
   const header = <PageHeader title={copy.title} description={format(copy.description, { domain })} />;
 

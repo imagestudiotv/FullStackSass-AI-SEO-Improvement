@@ -28,8 +28,8 @@ process.env.BETTER_AUTH_SECRET = "test-secret-for-monthly-banners";
 import { GET as imageRoute } from "@/app/api/monthly-banners/[bannerId]/route";
 import { LIFECYCLE_CONTROL_KEY, setTips } from "@/lib/email/lifecycle";
 
-import { monthlyBannerEvents } from "./events";
-import { emailMonthlyBanner, makeMonthlyBanner, monthlyCandidates, type SourceDeps } from "./store";
+import { monthlyBannerEvents, owedEmailEvents } from "./events";
+import { emailMonthlyBanner, makeMonthlyBanner, monthlyCandidates, owedEmails, type SourceDeps } from "./store";
 import { MONTHLY_BANNER_CONTROL_KEY } from "./switch";
 import { bannerImageToken } from "./token";
 
@@ -217,9 +217,13 @@ describe("the email", () => {
     if (made.status === "skipped") throw new Error("not made");
     expect(await emailMonthlyBanner(made.bannerId)).toEqual({ status: "skipped", reason: "disabled" });
     expect(sent.sendEmail).not.toHaveBeenCalled();
+    // "Make this month's banners now" finds it, under an event id of its own (the first one may be within Inngest's 24 hours).
+    expect(await owedEmails(MONTH)).toContain(one.websiteId);
+    expect(owedEmailEvents([one.websiteId], MONTH)[0].id).not.toBe(monthlyBannerEvents([one.websiteId], MONTH)[0].id);
     await control(LIFECYCLE_CONTROL_KEY, true);
     expect((await emailMonthlyBanner(made.bannerId)).status).toBe("sent");
     expect(sent.sendEmail).toHaveBeenCalledTimes(1);
+    expect(await owedEmails(MONTH)).not.toContain(one.websiteId);
   });
 });
 

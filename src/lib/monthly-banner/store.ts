@@ -303,6 +303,20 @@ export function bannerImagePath(bannerId: string, size: "wide" | "square", optio
 export const emailDue = (row: Pick<BannerRow, "emailStatus" | "emailReason">) =>
   row.emailStatus === null || row.emailStatus === "failed" || (row.emailStatus === "skipped" && row.emailReason === "disabled");
 
+/** This month's banners whose email is still owed (emailDue), for "Make this month's banners now". */
+export async function owedEmails(month: string): Promise<string[]> {
+  const rows = await db
+    .select({ websiteId: websiteMonthlyBanners.websiteId })
+    .from(websiteMonthlyBanners)
+    .where(
+      and(
+        eq(websiteMonthlyBanners.month, month),
+        sql`(${websiteMonthlyBanners.emailStatus} is null or ${websiteMonthlyBanners.emailStatus} = 'failed' or (${websiteMonthlyBanners.emailStatus} = 'skipped' and ${websiteMonthlyBanners.emailReason} = 'disabled'))`,
+      ),
+    );
+  return rows.map((row) => row.websiteId);
+}
+
 /**
  * The banner's email to the website's owner (lifecycle kind monthly_banner): once per website and month (the dedupe
  * key), in their language, with the picture and the button to the banner page. The outcome is kept on the row.

@@ -68,7 +68,8 @@ urgency, a holiday...: `claimsNothing`, the article banners' own list in nine
 languages), and generic page names ("Home", "Welcome"). A banner is shared all
 month: an offer or a number read on the 1st could be over by then, and a
 figure RepGet did not check is not repeated. Pictograms are removed (the font
-has none). Nothing is ever written by RepGet itself.
+has none). No new words are written for the banner: the analysis's
+description is the one it wrote when the website was added.
 
 ## The look
 
@@ -92,7 +93,9 @@ the reader's language (six). "A banner for {brand}, for {month}", the picture
 shows it and downloads nothing), and one button to the banner page. Once per
 website and month (dedupe key `<website>:<month>`). The outcome is kept on the
 banner's row. An email skipped because Admin -> Emails was off, or one that
-failed, is tried again by "Make this month's banners now".
+failed, is tried again by "Make this month's banners now" (`owedEmails`, under an
+event id of its own: the first one may still be within Inngest's 24-hour
+de-duplication).
 
 ## The banner page
 
