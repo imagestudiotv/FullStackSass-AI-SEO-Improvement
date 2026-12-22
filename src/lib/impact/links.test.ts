@@ -55,7 +55,7 @@ describe("a connected platform's post, from the link people copy", () => {
       ["bluesky", "https://bsky.app/profile/bakery.bsky.social/post/3kabcdefg2x", ["3kabcdefg2x"]],
       ["linkedin", "https://www.linkedin.com/feed/update/urn:li:activity:7100000000000000001/", ["7100000000000000001"]],
       ["linkedin", "https://www.linkedin.com/posts/bakery_fresh-bread-activity-7100000000000000001-AbCd", ["7100000000000000001"]],
-      ["linkedin", "https://www.linkedin.com/posts/dumitru-culiuc_activity-7100000000000000003-Xy_Z?utm_source=share&utm_medium=member_desktop", ["7100000000000000003"]],
+      ["linkedin", "https://www.linkedin.com/posts/jane-doe_activity-7100000000000000003-Xy_Z?utm_source=share&utm_medium=member_desktop", ["7100000000000000003"]],
       ["linkedin", "https://www.linkedin.com/posts/bakery_ugcPost-7100000000000000004-AbCd", ["7100000000000000004"]],
       ["facebook", "https://www.facebook.com/bakery/posts/pfbid02abcDEFghiJKLmnoPQR", ["pfbid02abcDEFghiJKLmnoPQR"]],
       ["facebook", "https://www.facebook.com/bakery/videos/fresh-bread/1234567890123/", ["1234567890123"]],
