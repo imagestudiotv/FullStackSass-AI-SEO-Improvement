@@ -5,15 +5,15 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { amount, channelName, counted } from "@/components/impact/parts";
 import { absoluteShareUrl } from "@/lib/club/post-rules";
 import { format } from "@/lib/i18n/format";
-import { countsForRate, externalOf, isRepost, METRICS, socialOf, total } from "@/lib/impact/calc";
+import { countsForRate, externalOf, isConnectedChannel, isRepost, METRICS, socialOf, total, type ConnectedChannel } from "@/lib/impact/calc";
 import { IMPACT_CHANNELS, TEXT_MAX, type ImpactChannel } from "@/lib/impact/config";
 import { impactPath } from "@/lib/impact/links";
-import { clearReportAction, publishProjectAction, refreshInstagramAction, refreshVideosAction, removeRowAction, saveRowAction, setInReportAction } from "@/lib/impact/manage-actions";
+import { clearReportAction, publishProjectAction, refreshConnectedAction, refreshVideosAction, removeRowAction, saveRowAction, setInReportAction } from "@/lib/impact/manage-actions";
 import { isPublicRow, type ManageRow } from "@/lib/impact/manage-types";
 
 import { CountFields } from "./dialogs";
 import { savePublicHtml } from "./exports";
-import { ChannelIcon, copyText, Field, refOf, refusal, RelationshipFields, RowLink, SourceLine, text, ticked, useChange, useDesk } from "./shared";
+import { ChannelIcon, connectedSaid, copyText, Field, refOf, refusal, RelationshipFields, RowLink, SourceLine, text, ticked, useChange, useDesk } from "./shared";
 import { uploadPicture } from "./upload";
 
 /** Link tables, External engagement and Visibility (design desk, externalDesk, review, adminTable, integrity). */
@@ -151,9 +151,10 @@ function LineForm({ channel, row, onDone }: { channel: ImpactChannel; row: Manag
         saveRowAction(project.id, row ? refOf(row) : null, {
           url: row?.networkPostId ? row.url : text(data, "url"),
           channel,
-          publisher: text(data, "publisher"),
-          handle: text(data, "handle"),
-          title: text(data, "title"),
+          // Not asked in the form any more: the row keeps its own; a new one gets the brand and a title from its address on the server.
+          publisher: article ? text(data, "publisher") : (row?.publisher ?? ""),
+          handle: article ? text(data, "handle") : (row?.handle ?? ""),
+          title: article ? text(data, "title") : (row?.title ?? ""),
           relationship: text(data, "relationship"),
           original: text(data, "original") || null,
           counts: METRICS.map((metric) => text(data, metric)),
@@ -162,14 +163,14 @@ function LineForm({ channel, row, onDone }: { channel: ImpactChannel; row: Manag
           shareEvidence: ticked(data, "shareEvidence"),
           inReport,
         }),
-      ({ review, secret, youtube, instagram }) => {
+      ({ review, secret, youtube, connected }) => {
         desk.say(
           [
             inReport ? own.notice.savedPublic : own.notice.savedPrivate,
             review ? own.notice.review : "",
             secret ? own.notice.secret : "",
             youtube === "refused" ? own.youtube.refused : "",
-            instagram === "none" ? "" : own.instagram[instagram],
+            ...connectedSaid(desk, connected),
           ]
             .filter(Boolean)
             .join(" "),
@@ -191,22 +192,33 @@ function LineForm({ channel, row, onDone }: { channel: ImpactChannel; row: Manag
         <>
           <div className="wide">
             <Field label={words.link} name="url" value={row?.url ? absoluteShareUrl(row.url) : ""} placeholder="https://www.repget.com/post/..." maxLength={TEXT_MAX.url} readOnly={Boolean(row)} required />
-            <RelationshipFields row={row ?? undefined} />
+            <RelationshipFields row={row ?? undefined} short />
           </div>
           <p className="note">{row ? words.networkRow : words.network}</p>
         </>
       ) : (
         <>
-          <div className="wide">
-            <Field label={words.link} name="url" value={row?.url} placeholder="https://..." inputMode="url" maxLength={TEXT_MAX.url} required={!row || row.url !== null} />
-            <Field label={words.publisher} name="publisher" value={row?.publisher} placeholder={words.publisherHint} maxLength={TEXT_MAX.publisher} required />
-            <Field label={words.account} name="handle" value={row?.handle} placeholder="@profile" maxLength={TEXT_MAX.handle} />
-          </div>
-          <div className="wide">
-            <Field label={words.postTitle} name="title" value={row?.title} placeholder={words.postTitleHint} maxLength={TEXT_MAX.title} required />
-            <RelationshipFields row={row ?? undefined} article={article} />
-            <Field label={words.recordedOn} name="recordedOn" type="date" max={project.today} value={row?.recordedOn ?? project.today} required />
-          </div>
+          {article ? (
+            <>
+              <div className="wide">
+                <Field label={words.link} name="url" value={row?.url} placeholder="https://..." inputMode="url" maxLength={TEXT_MAX.url} required={!row || row.url !== null} />
+                <Field label={words.publisher} name="publisher" value={row?.publisher} placeholder={words.publisherHint} maxLength={TEXT_MAX.publisher} required />
+                <Field label={words.account} name="handle" value={row?.handle} placeholder="@profile" maxLength={TEXT_MAX.handle} />
+              </div>
+              <div className="wide">
+                <Field label={words.postTitle} name="title" value={row?.title} placeholder={words.postTitleHint} maxLength={TEXT_MAX.title} required />
+                <RelationshipFields row={row ?? undefined} article />
+                <Field label={words.recordedOn} name="recordedOn" type="date" max={project.today} value={row?.recordedOn ?? project.today} required />
+              </div>
+            </>
+          ) : (
+            // A post: its link, what it is to the brand and the day. Publisher, account and title come by themselves (Daniel, 22 Dec 2026).
+            <div className="wide">
+              <Field label={words.link} name="url" value={row?.url} placeholder="https://..." inputMode="url" maxLength={TEXT_MAX.url} required={!row || row.url !== null} />
+              <RelationshipFields row={row ?? undefined} short />
+              <Field label={words.recordedOn} name="recordedOn" type="date" max={project.today} value={row?.recordedOn ?? project.today} required />
+            </div>
+          )}
           <CountFields row={row ?? undefined} article={article} className="metrics" />
           <div className="proof">
             <label>
@@ -251,7 +263,7 @@ function LineForm({ channel, row, onDone }: { channel: ImpactChannel; row: Manag
           </button>
         </div>
       </div>
-      {live ? null : <small>{row?.source === "youtube" ? words.youtubeRow : row?.source === "connected" ? words.connectedRow : words.manual}</small>}
+      {live ? null : <small>{row?.source === "youtube" ? words.youtubeRow : row?.source === "connected" ? format(words.connectedRow, { platform: channelName(desk.copy, channel) }) : words.manual}</small>}
       <p className="said bad" role="alert">
         {error}
       </p>
@@ -294,7 +306,7 @@ export function LinkTables({ channel, editing, onChannel, onEditing }: { channel
         <small>{format(own.desk.shared, { n: mine.filter(isPublicRow).length })}</small>
       </div>
       {channel === "youtube" ? <YouTubeNote on={youtube} videos={mine.length} /> : null}
-      {channel === "instagram" ? <InstagramNote posts={mine.length} /> : null}
+      {isConnectedChannel(channel) ? <ConnectedNote channel={channel} posts={mine.length} /> : null}
       <LineForm
         key={`${channel}:${editing?.id ?? "new"}:${turn}`}
         channel={channel}
@@ -338,35 +350,47 @@ function YouTubeNote({ on, videos }: { on: boolean; videos: number }) {
   );
 }
 
-/** Where Instagram's numbers come from: the connected account, with "Refresh", or a link to connect it. */
-function InstagramNote({ posts }: { posts: number }) {
+/** Where a platform's numbers come from: the connected account, with "Refresh", or a link to connect it. */
+function ConnectedNote({ channel, posts }: { channel: ConnectedChannel; posts: number }) {
   const desk = useDesk();
-  const { own, project, instagram } = desk;
-  const words = own.instagram;
+  const { own, project, connected } = desk;
+  const words = own.connected;
+  const platform = channelName(desk.copy, channel);
+  const link = connected.channels[channel];
+  const say = (text: string) => format(text, { platform });
   const { busy, error, send } = useChange(desk);
   const refresh = () =>
     send(
-      () => refreshInstagramAction(project.id),
+      () => refreshConnectedAction(project.id, channel),
       ({ posts: done }) => {
-        if (done.state !== "done") return desk.say(words[done.state]);
+        if (done.state !== "done") return desk.say([say(words[done.state]), done.unreadable ? counted(desk, words.unreadable, done.unreadable, { platform }) : ""].filter(Boolean).join(" "));
         desk.say(
-          [format(words.done, { updated: done.updated, checked: done.checked }), done.missing ? counted(desk, words.missing, done.missing) : "", done.importing ? words.importing : ""]
+          [
+            format(words.done, { updated: done.updated, checked: done.checked }),
+            done.missing ? counted(desk, words.missing, done.missing) : "",
+            done.unreadable ? counted(desk, words.unreadable, done.unreadable, { platform }) : "",
+            done.importing ? say(words.importing) : "",
+          ]
             .filter(Boolean)
             .join(" "),
         );
       },
     );
+  const hint = channel === "linkedin" || channel === "bluesky" ? words.hints[channel] : "";
   return (
     <div className="row head">
-      <p className="note">{!instagram.on ? words.off : instagram.connected ? words.on : words.notConnected}</p>
-      {instagram.on && !instagram.connected && instagram.connectHref ? (
-        <a className="button compact" href={instagram.connectHref}>
-          {words.connect}
+      <p className="note">
+        {say(!connected.on ? words.off : link.connected ? words.on : words.notConnected)}
+        {hint ? ` ${hint}` : ""}
+      </p>
+      {connected.on && !link.connected && link.connectHref ? (
+        <a className="button compact" href={link.connectHref}>
+          {say(words.connect)}
         </a>
       ) : null}
-      {instagram.on && instagram.connected && posts ? (
+      {connected.on && link.connected && posts ? (
         <button type="button" className="compact" disabled={busy} onClick={refresh}>
-          {words.refresh}
+          {say(words.refresh)}
         </button>
       ) : null}
       <span className="said bad" role="alert">

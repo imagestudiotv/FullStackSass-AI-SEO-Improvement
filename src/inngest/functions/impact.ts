@@ -1,5 +1,5 @@
 import { inngest } from "@/inngest/client";
-import { instagramConfigured, refreshInstagramBatch } from "@/lib/impact/instagram";
+import { connectedConfigured, refreshConnectedBatch } from "@/lib/impact/connected";
 import { isMissingImpactSchema } from "@/lib/impact/schema-missing";
 import { snapshotBatch, type SnapshotBatch } from "@/lib/impact/snapshots";
 import { refreshVideoBatch, youtubeConfigured } from "@/lib/impact/youtube";
@@ -12,15 +12,15 @@ import { refreshVideoBatch, youtubeConfigured } from "@/lib/impact/youtube";
  * or not: a chart can only show the days that were measured.
  *
  * Before that it reads the linked YouTube videos' own numbers, when there is
- * a key (lib/impact/youtube.ts), and the Instagram posts' numbers through the
- * workspace's connected Instagram (lib/impact/instagram.ts). Whatever
+ * a key (lib/impact/youtube.ts), and the posts' numbers through the
+ * workspace's connected accounts (lib/impact/connected.ts). Whatever
  * happens there, the totals are written: with the numbers that are known.
  */
 const BATCHES_MAX = 200;
 /** 500 videos each: at most 100 of the 10,000 units a key has per day. */
 const VIDEO_BATCHES_MAX = 10;
 /** 20 workspaces each. */
-const INSTAGRAM_BATCHES_MAX = 25;
+const CONNECTED_BATCHES_MAX = 25;
 
 export const impactSnapshotsDaily = inngest.createFunction(
   { id: "impact-snapshots-daily", retries: 3, concurrency: { limit: 1 }, triggers: [{ cron: "10 23 * * *" }] },
@@ -39,13 +39,13 @@ export const impactSnapshotsDaily = inngest.createFunction(
         if (!videos.more) break;
       }
     }
-    if (instagramConfigured()) {
-      for (let batch = 0; batch < INSTAGRAM_BATCHES_MAX; batch += 1) {
-        const posts = await step.run(`instagram-${batch}`, async () => {
+    if (connectedConfigured()) {
+      for (let batch = 0; batch < CONNECTED_BATCHES_MAX; batch += 1) {
+        const posts = await step.run(`connected-${batch}`, async () => {
           try {
-            return await refreshInstagramBatch();
+            return await refreshConnectedBatch();
           } catch (error) {
-            console.error("[impact] the Instagram numbers were not read", error);
+            console.error("[impact] the connected accounts' numbers were not read", error);
             return { workspaces: 0, updated: 0, more: false };
           }
         });

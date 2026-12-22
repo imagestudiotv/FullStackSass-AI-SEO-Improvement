@@ -11,10 +11,11 @@ import type { Locale } from "@/lib/i18n/config";
 import { format, formatDate } from "@/lib/i18n/format";
 import type { ImpactCopy } from "@/lib/i18n/impact";
 import type { ManageCopy } from "@/lib/i18n/impact-manage";
-import { externalOf, interactions, networkOf, networkShare, profilesOf, total } from "@/lib/impact/calc";
+import { externalOf, interactions, networkOf, networkShare, profilesOf, total, type ConnectedChannel } from "@/lib/impact/calc";
 import { countArticleOpen } from "@/lib/impact/click-beacon";
 import { CHANNEL_LOOK, type ImpactChannel, type ImpactRelationship } from "@/lib/impact/config";
 import type { Answer, RowRef } from "@/lib/impact/manage";
+import type { ConnectedNews } from "@/lib/impact/manage-actions";
 import type { ManageBrief, ManageError, ManageProject, ManageRow } from "@/lib/impact/manage-types";
 
 import type { Tab } from "./tabs";
@@ -51,11 +52,23 @@ export type Desk = Words & {
   address: string;
   /** Whether YouTube's numbers are read (a key is set). */
   youtube: boolean;
-  /** Whether Instagram's numbers can come from the workspace's connected Instagram, and where it is connected. */
-  instagram: InstagramLink;
+  /** Whether the platforms' numbers can come from the workspace's connected accounts, which are connected, and where to connect them (lib/impact/connected.ts connectedLinks). */
+  connected: ConnectedLinks;
 };
 
-export type InstagramLink = { on: boolean; connected: boolean; connectHref: string | null };
+export type ConnectedLinks = { on: boolean; channels: Record<ConnectedChannel, { connected: boolean; connectHref: string | null }> };
+
+/** What the connected platforms said after links were added or a row saved. */
+export function connectedSaid(desk: Pick<Desk, "own" | "copy" | "locale">, news: readonly ConnectedNews[]): string[] {
+  const words = desk.own.connected;
+  return news
+    .map(({ channel, news: said, count }) => {
+      const platform = CHANNEL_LOOK[channel].name;
+      if (said === "unreadable") return counted(desk, words.unreadable, count, { platform });
+      return said === "none" ? "" : format(words[said], { platform });
+    })
+    .filter(Boolean);
+}
 
 const DeskContext = createContext<Desk | null>(null);
 export const DeskProvider = DeskContext.Provider;
@@ -307,7 +320,10 @@ export const text = (form: FormData, name: string): string => String(form.get(na
 export const ticked = (form: FormData, name: string): boolean => form.get(name) !== null;
 
 /** The relationship of a publication, and its original when it is a repost. */
-export function RelationshipFields({ row, relationship, article = false }: { row?: ManageRow; relationship?: ImpactRelationship; article?: boolean }) {
+/** The relationships a post's own row offers (Daniel, 22 Dec 2026); a row that already has another keeps it in the list. */
+const SHORT_RELATIONSHIPS: readonly ImpactRelationship[] = ["owned", "contributor", "unclassified"];
+
+export function RelationshipFields({ row, relationship, article = false, short = false }: { row?: ManageRow; relationship?: ImpactRelationship; article?: boolean; short?: boolean }) {
   const { copy, own, rows } = useDesk();
   const [value, setValue] = useState<ImpactRelationship>(row?.relationship ?? relationship ?? "owned");
   const originals = rows.filter((item) => item !== row && item.channel !== "article" && item.relationship !== "repost");
@@ -319,6 +335,7 @@ export function RelationshipFields({ row, relationship, article = false }: { row
         <select name="relationship" value={value} onChange={(event) => setValue(event.target.value as ImpactRelationship)}>
           {(Object.keys(copy.relationships) as ImpactRelationship[])
             .filter((key) => !article || key !== "repost")
+            .filter((key) => !short || SHORT_RELATIONSHIPS.includes(key) || key === row?.relationship)
             .map((key) => (
               <option key={key} value={key}>
                 {copy.relationships[key]}

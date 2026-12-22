@@ -10,7 +10,7 @@ import { COUNT_MAX, IMPACT_BRIEF_KINDS, IMPACT_CHANNELS, TEXT_MAX, type ImpactBr
 import { addLinksAction, createProjectAction, decidePostsAction, deleteProjectAction, recordBriefAction, removeRowAction, saveBriefAction, saveCommitmentsAction, saveProjectAction, saveResultsAction, saveRowAction } from "@/lib/impact/manage-actions";
 import type { ManageProject, ManageRow } from "@/lib/impact/manage-types";
 
-import { ChannelIcon, copyText, Field, hrefOf, Modal, NO_FILTERS, refOf, refusal, RelationshipFields, text, ticked, useChange, useDesk, type OpenDialog, type Words } from "./shared";
+import { ChannelIcon, connectedSaid, copyText, Field, hrefOf, Modal, NO_FILTERS, refOf, refusal, RelationshipFields, text, ticked, useChange, useDesk, type OpenDialog, type Words } from "./shared";
 import type { Tab } from "./tabs";
 import { uploadPicture } from "./upload";
 
@@ -122,12 +122,12 @@ function AddDialog({ channel, relationship = "owned", onClose }: Extract<OpenDia
     const kind = text(form, "relationship");
     send(
       () => addLinksAction(project.id, { publisher: text(form, "publisher"), handle: text(form, "handle"), channel: text(form, "channel") || null, relationship: kind, original: text(form, "original") || null, urls: text(form, "urls") }),
-      ({ ids, skipped, secret, youtube, instagram }) => {
+      ({ ids, skipped, secret, youtube, connected }) => {
         const notices = [counted(desk, own.notice.added, ids.length)];
         if (skipped) notices.push(counted(desk, own.notice.skipped, skipped));
         if (secret) notices.push(own.notice.secret);
         if (youtube === "refused") notices.push(own.youtube.refused);
-        if (instagram !== "none") notices.push(own.instagram[instagram]);
+        notices.push(...connectedSaid(desk, connected));
         desk.go(TAB_OF[kind] ?? "publications", { filters: NO_FILTERS });
         desk.say(notices.join(" "));
         onClose();
@@ -262,7 +262,7 @@ function TotalsDialog({ row, onClose }: { row: ManageRow } & Closing) {
       ) : null}
       {live ? null : (
         <>
-          <p className="note">{row.source === "youtube" ? own.desk.youtubeRow : row.source === "connected" ? own.desk.connectedRow : say.totalsNote}</p>
+          <p className="note">{row.source === "youtube" ? own.desk.youtubeRow : row.source === "connected" ? format(own.desk.connectedRow, { platform: channelName(copy, row.channel) }) : say.totalsNote}</p>
           <CountFields row={row} article={article} className="fields" />
         </>
       )}
@@ -273,7 +273,7 @@ function TotalsDialog({ row, onClose }: { row: ManageRow } & Closing) {
   );
 }
 
-/** The five numbers. Empty is "not known". What YouTube or the connected Instagram read cannot be typed over (sourceKeeps). */
+/** The five numbers. Empty is "not known". What YouTube or a connected account read cannot be typed over (sourceKeeps). */
 export function CountFields({ row, article, className }: { row?: ManageRow; article: boolean; className: string }) {
   const { copy, own } = useDesk();
   return (
@@ -290,7 +290,7 @@ export function CountFields({ row, article, className }: { row?: ManageRow; arti
           step={1}
           placeholder={copy.na}
           value={row?.counts[index]}
-          readOnly={sourceKeeps(row?.source, index) && row?.counts[index] !== null}
+          readOnly={sourceKeeps(row?.source, row?.channel, index) && row?.counts[index] !== null}
         />
       ))}
     </div>
