@@ -430,7 +430,12 @@ export async function importedPosts(teamId: string, type: ImportType, offset: nu
   return { posts, total: typeof result.total === "number" ? result.total : posts.length };
 }
 
-/** Fresh numbers for one imported post now, instead of at bundle.social's next scheduled read. Uses the platform's rate limit: sparingly. */
-export async function refreshImportedPost(importedPostId: string, type: ImportType): Promise<ImportedNumbers> {
-  return numbersOf(await call<RawNumbers>("POST", "/analytics/post/force", { importedPostId, platformType: type }));
+/**
+ * Fresh numbers for one imported post now, instead of at bundle.social's next
+ * scheduled read. Uses the platform's rate limit: sparingly. The imported
+ * post's id alone: with a platform type too bundle.social refuses it (400,
+ * "Use either importedPostId OR postId + platformType, not both").
+ */
+export async function refreshImportedPost(importedPostId: string): Promise<ImportedNumbers> {
+  return numbersOf(await call<RawNumbers>("POST", "/analytics/post/force", { importedPostId }));
 }

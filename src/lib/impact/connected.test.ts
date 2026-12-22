@@ -131,7 +131,7 @@ describe("Instagram numbers from the connected account", () => {
     const old = await link(who, mine.id, "https://www.instagram.com/p/OldNumbers/");
     const api = bundle([post("OldNumbers", numbers(10, "2026-12-10T00:00:00Z"))]);
     await refreshProjectConnected({ projectId: mine.id, channel: "instagram", which: "all" }, undefined, NOW, api);
-    expect(api.refreshImportedPost).toHaveBeenCalledWith("imp_OldNumbers", "INSTAGRAM");
+    expect(api.refreshImportedPost).toHaveBeenCalledWith("imp_OldNumbers");
     expect((await rowsOf(who, mine.id)).get(old)).toMatchObject({ counts: [999, 99, 2, 3, 4], source: "connected" });
   });
 
@@ -155,7 +155,7 @@ describe("Instagram numbers from the connected account", () => {
     const api = { ...bundle([post("NoViews12", blind)]), refreshImportedPost: vi.fn(async () => blind) };
     expect(await refreshProjectConnected({ projectId: mine.id, channel: "instagram", which: "all" }, undefined, NOW, api)).toMatchObject({ state: "done", updated: 1 });
     // Fresh numbers were asked for once; still none, so the typed views, shares and saves stay.
-    expect(api.refreshImportedPost).toHaveBeenCalledWith("imp_NoViews12", "INSTAGRAM");
+    expect(api.refreshImportedPost).toHaveBeenCalledWith("imp_NoViews12");
     expect((await rowsOf(who, mine.id)).get(id)).toMatchObject({ counts: [1001, 68, 16, 5, 2], source: "connected" });
 
     // They can still be typed by hand on the connected row, and Instagram's own views replace them once it gives them.

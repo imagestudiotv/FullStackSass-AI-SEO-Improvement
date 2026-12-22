@@ -200,7 +200,7 @@ async function refreshRows(organizationId: string, channel: ConnectedChannel, ro
     if (match && (!numbers || (hasViews && numbers.views === 0) || hoursOld(numbers, now) > STALE_HOURS) && fresh < FRESH_MAX) {
       fresh += 1;
       try {
-        numbers = await api.refreshImportedPost(match.post.id, TYPES[channel]);
+        numbers = await api.refreshImportedPost(match.post.id);
       } catch (error) {
         console.warn(`[impact] fresh ${channel} numbers were not read`, error instanceof Error ? error.message.slice(0, 200) : "error");
       }
