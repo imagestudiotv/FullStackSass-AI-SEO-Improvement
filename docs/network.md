@@ -210,6 +210,9 @@ backfill only runs when an administrator presses its button.
   like" (`businesses-carousel.tsx`, `lib/club/businesses.ts`) once after the 5th post of the
   unfiltered feed, and the ad that would sit there moves one post down. A post's discussion page
   carries the unit under the thread. Comments in the feed open in place (`thread-actions.ts`).
+  The carousel shows at least 4 cards (`carouselBusinesses`, 22 Dec 2026): while there are fewer
+  Business profiles than that, the empty places go to other listed members, ones the viewer does
+  not follow first; never the profile acted as.
 - **Team upvotes** go to every visible profile created in the last 7 days (backfilled ones
   included), one team profile a day, the active blog profiles in their order (at most 3 -
   RepGet, Dumitru Culiuc, Image Studio; `TEAM_UPVOTERS`).

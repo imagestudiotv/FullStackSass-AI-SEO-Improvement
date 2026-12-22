@@ -82,7 +82,7 @@ vi.mock("@/lib/club/viewer", () => ({
 vi.mock("@/lib/club/top-posts", () => ({ topPostIds: async () => data.top }));
 vi.mock("@/lib/club/feed", () => ({ listFeed: async (options: Record<string, unknown>) => (data.asked.push(options), data.posts), getPost: async () => data.post, trendingTopics: async () => [{ topic: "Growth", posts: 3 }] }));
 vi.mock("@/lib/club/dofollow", () => ({ forceNofollowEnabled: async () => data.forced }));
-vi.mock("@/lib/club/businesses", () => ({ businessesYouMightLike: async () => data.businesses }));
+vi.mock("@/lib/club/businesses", () => ({ businessesYouMightLike: async () => data.businesses, carouselBusinesses: async () => data.businesses }));
 vi.mock("@/lib/admin/guard", () => ({ isAdmin: async () => data.admin }));
 vi.mock("@/lib/admin/growth-club", () => ({}));
 // The shell's rail (network-shell.render.test.ts tests it with data); streamed in a Suspense boundary.

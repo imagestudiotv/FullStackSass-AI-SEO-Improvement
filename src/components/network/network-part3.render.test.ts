@@ -80,7 +80,7 @@ vi.mock("@/lib/club/promotions", () => ({
     return [];
   },
 }));
-vi.mock("@/lib/club/businesses", () => ({ businessesYouMightLike: async () => [] }));
+vi.mock("@/lib/club/businesses", () => ({ businessesYouMightLike: async () => [], carouselBusinesses: async () => [] }));
 vi.mock("@/lib/club/rail-data", () => ({ safeMemberRail: async () => null }));
 vi.mock("@/lib/club/rankings", () => ({ NO_SIDE_BOXES: { discover: [], top: [] }, loadSideBoxes: async () => ({ discover: [], top: [] }) }));
 vi.mock("@/lib/club/profiles", () => ({
