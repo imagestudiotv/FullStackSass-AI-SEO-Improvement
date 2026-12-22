@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP, organization } from "better-auth/plugins";
 import { sql } from "drizzle-orm";
@@ -6,6 +7,7 @@ import { sql } from "drizzle-orm";
 import { OTP_EXPIRES_IN_SECONDS } from "@/lib/auth/otp-lifetime";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/password-policy";
 import { previewTrustedOrigins } from "@/lib/auth/preview-origin";
+import { looksLikeRandomName, RANDOM_NAME_CODE } from "@/lib/auth/random-name";
 import { AUTH_IP_HEADERS, authRateLimit, OTP_RATE_LIMIT } from "@/lib/auth/rate-limit";
 import { createAuthRateLimitStorage } from "@/lib/auth/rate-limit-store";
 import { db } from "@/lib/db";
@@ -208,6 +210,18 @@ function createAuth() {
     databaseHooks: {
       user: {
         create: {
+          /*
+            A name that is a random string of letters is a bot's (22 Dec
+            2026, lib/auth/random-name.ts): refused before the account,
+            its workspace and its welcome emails exist. The form shows its
+            own words for the code (app.auth.nameLooksRandom).
+          */
+          before: async (user) => {
+            if (looksLikeRandomName(user.name)) {
+              console.warn("[auth] a sign-up was refused: its name looks random");
+              throw APIError.from("BAD_REQUEST", { message: "Please enter your real name.", code: RANDOM_NAME_CODE });
+            }
+          },
           after: async (user, context) => {
             /**
              * Never fail signup over this.

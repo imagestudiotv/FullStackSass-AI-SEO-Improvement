@@ -132,6 +132,7 @@ function authCopy(auth: ReturnType<typeof getMessages>["app"]["auth"]): AccountA
     hidePassword: auth.hidePassword,
     tooManyAttempts: auth.tooManyAttempts,
     passwordTooLong: auth.passwordTooLong,
+    nameLooksRandom: auth.nameLooksRandom,
     createAccount: auth.createAccount,
     creatingAccount: auth.creatingAccount,
     legal: auth.legal,

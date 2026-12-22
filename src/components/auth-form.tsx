@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import styles from "@/components/auth/sign-in-compact.module.css";
 import type { NetworkSignUpCopy } from "@/lib/i18n/network-funnel";
+import { RANDOM_NAME_CODE } from "@/lib/auth/random-name";
 
 /**
  * What Better Auth's OAuth error codes mean to a customer.
@@ -200,12 +201,13 @@ export function AuthForm({
    * predict, so it is said in the reader's language. Anything else keeps
    * Better Auth's wording, or the page's own fallback.
    */
-  function failure(error: { status?: number; message?: string }, fallback: string): string {
+  function failure(error: { status?: number; message?: string; code?: string }, fallback: string): string {
+    if (error.code === RANDOM_NAME_CODE) return t.nameLooksRandom;
     return error.status === 429 ? t.tooManyAttempts : (error.message ?? fallback);
   }
 
   async function runRequest(
-    request: () => Promise<{ error?: { status?: number; message?: string } | null }>,
+    request: () => Promise<{ error?: { status?: number; message?: string; code?: string } | null }>,
     onSuccess: () => void,
     fallback: string,
     google = false,

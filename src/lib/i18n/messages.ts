@@ -3380,6 +3380,8 @@ export type Messages = {
       tooManyAttempts: string;
       /** A new password over MAX_PASSWORD_LENGTH (lib/auth/password-policy.ts). */
       passwordTooLong: string;
+      /** Sign-up refused because the name is a random string of letters (lib/auth/random-name.ts). */
+      nameLooksRandom: string;
       emailMeACode: string;
       usePasswordInstead: string;
       sendCode: string;
@@ -6689,6 +6691,7 @@ const en: Messages = {
       hidePassword: "Hide password",
       tooManyAttempts: "Too many attempts. Wait a few minutes and try again.",
       passwordTooLong: "Use at most 128 characters.",
+      nameLooksRandom: "Please enter your real name.",
       emailMeACode: "Email me a sign-in code",
       usePasswordInstead: "Sign in with password",
       sendCode: "Send sign-in code",
@@ -10011,6 +10014,7 @@ const es: Messages = {
       hidePassword: "Ocultar contraseña",
       tooManyAttempts: "Demasiados intentos. Espere unos minutos y vuelva a intentarlo.",
       passwordTooLong: "Use como máximo 128 caracteres.",
+      nameLooksRandom: "Escriba su nombre real.",
       emailMeACode: "Envíenme un código por correo",
       usePasswordInstead: "Iniciar sesión con contraseña",
       sendCode: "Enviar código de acceso",
@@ -13329,6 +13333,7 @@ const fr: Messages = {
       hidePassword: "Masquer le mot de passe",
       tooManyAttempts: "Trop de tentatives. Patientez quelques minutes et réessayez.",
       passwordTooLong: "Utilisez 128 caractères au maximum.",
+      nameLooksRandom: "Indiquez votre vrai nom.",
       emailMeACode: "Envoyez-moi un code par e-mail",
       usePasswordInstead: "Se connecter avec un mot de passe",
       sendCode: "Envoyer le code de connexion",
@@ -16650,6 +16655,7 @@ const it: Messages = {
       hidePassword: "Nascondi password",
       tooManyAttempts: "Troppi tentativi. Attenda qualche minuto e riprovi.",
       passwordTooLong: "Usi al massimo 128 caratteri.",
+      nameLooksRandom: "Inserisca il Suo nome reale.",
       emailMeACode: "Inviatemi un codice via e-mail",
       usePasswordInstead: "Acceda con la password",
       sendCode: "Invia il codice di accesso",
@@ -19971,6 +19977,7 @@ const de: Messages = {
       hidePassword: "Passwort verbergen",
       tooManyAttempts: "Zu viele Versuche. Warten Sie einige Minuten und versuchen Sie es erneut.",
       passwordTooLong: "Verwenden Sie höchstens 128 Zeichen.",
+      nameLooksRandom: "Bitte geben Sie Ihren echten Namen ein.",
       emailMeACode: "Code per E-Mail senden",
       usePasswordInstead: "Mit Passwort anmelden",
       sendCode: "Anmeldecode senden",
@@ -23277,6 +23284,7 @@ const ro: Messages = {
       hidePassword: "Ascundeți parola",
       tooManyAttempts: "Prea multe încercări. Așteptați câteva minute și încercați din nou.",
       passwordTooLong: "Folosiți cel mult 128 de caractere.",
+      nameLooksRandom: "Introduceți numele dvs. real.",
       emailMeACode: "Trimiteți-mi pe e-mail un cod de conectare",
       usePasswordInstead: "Conectați-vă cu parola",
       sendCode: "Trimiteți codul de conectare",
