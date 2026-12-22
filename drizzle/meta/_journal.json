@@ -988,6 +988,13 @@
       "when": 1796965643111,
       "tag": "0142_article_banner_words",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1796965703111,
+      "tag": "0143_monthly_banners",
+      "breakpoints": true
     }
   ]
 }

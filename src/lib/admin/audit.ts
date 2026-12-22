@@ -186,6 +186,9 @@ export type AdminAction =
   | "opportunity.marked_fixed"
   | "opportunity.settings_saved"
   | "opportunity.scans_started"
+  /* The monthly banner (lib/monthly-banner/admin.ts; 22 Dec 2026): this month's banners queued now, a test sent to the admin. */
+  | "monthly_banner.run_now"
+  | "monthly_banner.test_sent"
   /* Backlink matching v2 (lib/backlinks/v2, Dec 12 ticket). */
   | "network.matching_settings_changed"
   | "network.profiles_recomputed"

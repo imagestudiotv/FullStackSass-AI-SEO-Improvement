@@ -68,6 +68,8 @@ const nextConfig: NextConfig = {
     "/api/inngest": ["./.remotion-bundle/**/*"],
     // Share picture of an interactive audit report: dynamic, reads these at run time (lib/audit/interactive/og-assets.ts).
     "/api/audit/report/[id]/og": ["./brand/fonts/Inter-ExtraBold-ascii.ttf", "./public/images/repget-logo-light.png"],
+    // Monthly banner pictures: next/og's Geist, read and drawn without kerning (lib/monthly-banner/image.tsx).
+    "/api/monthly-banners/**": ["./node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf"],
   },
   outputFileTracingExcludes: {
     "/api/inngest": ["node_modules/@remotion/bundler/**", "node_modules/@remotion/compositor-*/**", "node_modules/@remotion/studio/**", "node_modules/@remotion/studio-*/**"],

@@ -65,6 +65,8 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "opportunity.marked_fixed": { label: "Website improvement marked fixed", icon: Globe },
   "opportunity.settings_saved": { label: "Website improvement settings changed", icon: Gauge },
   "opportunity.scans_started": { label: "Website improvement scans started", icon: Globe },
+  "monthly_banner.run_now": { label: "Monthly banners made now", icon: Globe },
+  "monthly_banner.test_sent": { label: "Monthly banner test sent", icon: Globe },
 
   "organization.limits_changed": { label: "Workspace limits changed", icon: Building2 },
   "organization.deactivated": { label: "Workspace deactivated", icon: Building2 },

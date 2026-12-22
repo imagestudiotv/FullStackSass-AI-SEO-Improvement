@@ -5789,3 +5789,5 @@ export * from "./club-dec22-tables";
 
 // Daniel's ticket of 22 Dec 2026: saved article banner words (0142).
 export * from "./banner-words-tables";
+// Daniel's ticket of 22 Dec 2026: the monthly banner and its email (docs/monthly-banner.md).
+export * from "./monthly-banner-tables";

@@ -39,6 +39,7 @@ administrators' own emails and the existing 1,000-views video email.
 | Referral reward | Referral credits are added to the referrer (`convertReferral`) | Essential |
 | Weekly summary | Monday 08:00 UTC, workspaces on a plan or a trial that published something that week; only non-zero real figures | Tips and reports |
 | Win-back offer | About 2 days after a subscription the customer LEFT has ended (a trial cancelled or ended without a plan, a paid plan set to cancel, or ended at once from active; never an unpaid plan ended by the provider) - queued by `emailsAfterSubscriptionSync`, sent by the `lifecycle-winback` job after re-checking that it is still ended and the owner has no subscription running anywhere; once per PERSON ever. 20% off the first payment of a restarted Starter/Launch/Grow/Scale plan plus 100 credits after that payment (see below). Only while `WINBACK_OFFER_ENABLED=1` | Tips and reports |
+| Monthly banner | The 1st of each month, 09:00 UTC, while Admin -> Monthly banners is on: each active website (paid, trial, Free with a confirmed account) gets a free banner made from its own name, colours and words, and its owner this email with the picture and a button to the banner page; once per website and month (docs/monthly-banner.md) | Tips and reports |
 
 The trial emails (`trial_started`, `trial_progress`, `trial_ending`) go to every
 trial since 2026-11-13, when the 3-day free trial replaced the free articles
