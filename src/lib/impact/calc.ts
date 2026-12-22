@@ -78,6 +78,8 @@ export type ReportRow = {
   summary: string | null;
   /** The title of the post it reposts, when that one is in the report too. */
   original: string | null;
+  /** An article the owner featured: shown first, marked (Daniel, 22 Dec 2026). */
+  featured?: boolean;
 };
 
 /** What the arithmetic needs of a row. */

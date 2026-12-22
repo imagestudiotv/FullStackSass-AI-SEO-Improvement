@@ -42,8 +42,8 @@ export const isCounted = (row: Pick<ManageRow, "approval">): boolean => row.appr
 
 /** A row as the public report gets it: nothing private left on it. */
 export function publicRow(row: ManageRow, original: string | null): ReportRow {
-  const { id, channel, relationship, publisher, handle, title, url, evidenceUrl, recordedOn, counts, source, backlink, credit, summary } = row;
-  return { id, channel, relationship, publisher, handle, title, url, evidenceUrl, recordedOn, counts, source, backlink, credit, summary, original };
+  const { id, channel, relationship, publisher, handle, title, url, evidenceUrl, recordedOn, counts, source, backlink, credit, summary, featured } = row;
+  return { id, channel, relationship, publisher, handle, title, url, evidenceUrl, recordedOn, counts, source, backlink, credit, summary, original, featured };
 }
 
 /** The public report's rows out of the dashboard's. The one way there, so both show the same numbers. */

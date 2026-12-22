@@ -126,7 +126,7 @@ export function ImpactReport({ report, copy, words, locale, start, preview }: { 
   const { rows } = report;
   const social = socialOf(rows);
   const figures = figuresOf(rows, report.sample);
-  const sheet: Sheet = { copy, locale, name: report.name, topic: report.topic, figures, rows, social, external: externalOf(rows), articles: articlesOf(rows) };
+  const sheet: Sheet = { copy, locale, name: report.name, topic: report.topic, figures, rows, social, external: externalOf(rows), articles: articlesOf(rows).sort((a, b) => Number(b.featured ?? false) - Number(a.featured ?? false)) };
 
   /** Opens a section with its filters as new. `jump`: from further down the page, so its start comes into view. */
   const open = (next: ReportSection, { jump = true, channel = "" }: { jump?: boolean; channel?: ImpactChannel | "" } = {}) => {

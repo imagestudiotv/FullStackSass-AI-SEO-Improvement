@@ -109,6 +109,15 @@ describe("the public Impact report", () => {
       }
   });
 
+  it("puts the featured articles first and marks them", () => {
+    const article = (id: string, title: string, featured: boolean) => post({ id, channel: "article", relationship: "owned", title, url: `https://news.example/${id}`, source: "manual", counts: [null, null, null, null, null], featured });
+    const report: PublicReport = { ...live, rows: [article("a1", "Older story", false), article("a2", "Chosen story", true)] };
+    const page = text(render(report, "press"));
+    expect(page.indexOf("Chosen story")).toBeGreaterThan(-1);
+    expect(page.indexOf("Chosen story")).toBeLessThan(page.indexOf("Older story"));
+    expect(page).toContain("★ Featured");
+  });
+
   it("never calls live numbers manual, or manual ones live", () => {
     expect(text(render(live, "sources"))).toContain("Live report · 2026-12-19");
     expect(text(render(live, "overview"))).toContain("Campaign report / Live figures");
