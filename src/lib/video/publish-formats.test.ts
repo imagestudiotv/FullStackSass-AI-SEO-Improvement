@@ -49,9 +49,9 @@ describe("which platforms take slides", () => {
     });
   });
 
-  it("with it on: LinkedIn, Threads, X, Bluesky and YouTube, and no longer TikTok", () => {
+  it("with it on: Pinterest, LinkedIn, Threads, X, Bluesky and YouTube, and no longer TikTok (Pinterest: client, 22 Dec 2026)", () => {
     const { problems } = compatibility({ format: "carousel", duration: null, platforms: ["linkedin", "threads", "x", "bluesky", "youtube", "tiktok", "pinterest"], xAvailable: true, formatsV2: true });
-    expect(problems).toEqual({ tiktok: "no_carousel", pinterest: "no_carousel" });
+    expect(problems).toEqual({ tiktok: "no_carousel" });
   });
 
   it("holds Bluesky and Threads videos to their lengths", () => {

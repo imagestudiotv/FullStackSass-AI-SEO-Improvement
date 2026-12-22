@@ -41,6 +41,8 @@ export type RunTrigger = "schedule" | "manual";
  */
 export const REWRITE_BATCH_TRIGGER = "rewrite-batch";
 export const REWRITE_TRIGGER = "rewrite";
+/** A background AI draft of one language of an English post (lib/blog/translation-jobs.ts; client, 22 Dec 2026). Not an autopilot run either. */
+export const TRANSLATION_TRIGGER = "translation";
 
 export type AutopilotClaim = {
   runId: string;

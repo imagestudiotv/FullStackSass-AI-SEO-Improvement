@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getBadgeNotice } from "@/lib/admin/badges";
-import { listBlogCategoriesAdmin, listBlogPostsAdmin } from "@/lib/admin/blog";
+import { blogViewsAdmin, listBlogCategoriesAdmin, listBlogPostsAdmin } from "@/lib/admin/blog";
 import { blogQualityBadges } from "@/lib/admin/blog-rewrite";
 import { placementsToReview } from "@/lib/admin/blog-sponsorships";
 import { BLOG_LOCALES, blogPath, isBlogLocale, LANGUAGE_NAMES, LANGUAGE_NAMES_EN } from "@/lib/blog/locale";
@@ -90,7 +90,7 @@ export default async function AdminBlogPage({ searchParams }: { searchParams: Pr
       (!needle || [post.title, post.slug].some((text) => text.toLowerCase().includes(needle))),
   );
   // The new blog writer's quality check, on posts it wrote or rewrote (lib/blog/writer-v2/quality-check.ts).
-  const quality = await blogQualityBadges(rows.map((post) => post.id));
+  const [quality, views] = await Promise.all([blogQualityBadges(rows.map((post) => post.id)), blogViewsAdmin(rows.map((post) => post.id))]);
   /**
    * A category under its name in the language shown, as that language's
    * readers see it, marked with that language - or the English name, where
@@ -287,6 +287,8 @@ export default async function AdminBlogPage({ searchParams }: { searchParams: Pr
                   <TableHead>Status</TableHead>
                   <TableHead className="hidden xl:table-cell">First published</TableHead>
                   <TableHead className="hidden sm:table-cell">Last edited</TableHead>
+                  {/* Views of the post's page (lib/blog/views.ts; client, 22 Dec 2026). */}
+                  <TableHead className="hidden text-right lg:table-cell">Views</TableHead>
                   <TableHead className="hidden w-20 sm:table-cell">
                     <span className="sr-only">View</span>
                   </TableHead>
@@ -349,6 +351,9 @@ export default async function AdminBlogPage({ searchParams }: { searchParams: Pr
                             <ExpandableText text={post.updatedBy} threshold={28} className="text-xs text-muted-foreground" />
                           ) : null}
                         </div>
+                      </TableCell>
+                      <TableCell className="hidden text-right tabular-nums lg:table-cell">
+                        {views[post.id] ? n(views[post.id]) : <span className="text-muted-foreground">0</span>}
                       </TableCell>
                       <TableCell className="hidden text-right sm:table-cell">
                         {post.status === "published" ? (

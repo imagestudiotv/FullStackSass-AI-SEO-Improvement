@@ -35,7 +35,8 @@ Daniel's ticket of 21 Nov (mockups `repget-social-content-with-video-editor.html
 ## Formats
 
 - Reel: 1080×1920, 30 fps, H.264 + AAC, 25–45 s (never over 60 s, inside every platform's short-video limit).
-- Carousel: 1080×1350 slides (cover, one per point, proof, call to action). Not on YouTube, which takes videos only, nor on Pinterest: bundle.social's PINTEREST data is a single Pin (no post type, no carousel items), and Pinterest's carousel Pins take 2–5 images where a carousel here has 5–7 slides.
+- Carousel: 1080×1350 slides (cover, one per point, proof, call to action). With the Admin switch `social_formats_v2` off, slides go only to Instagram, TikTok and Facebook, as before. With it on, they go to the client's list of 22 Dec 2026, in this order: Instagram, Facebook, Pinterest, YouTube (a slideshow Short), X, Bluesky, LinkedIn, Threads - no TikTok (`lib/social/capabilities.ts` SLIDE_PLATFORMS_V2).
+- **Slides on Pinterest** (since 22 Dec 2026, switch on): bundle.social takes a carousel Pin of 2-5 images of one aspect ratio, no video (checked on its Pinterest and limits pages, 22 Dec 2026). RepGet sends the first 5 slides as one carousel Pin to the board (a single slide is an image Pin); the window says that slides 6 and on can be posted by hand. By hand, the Pinterest tab opens Pinterest's pin builder with the first slide and offers every slide to download. Automatic posting of slides to Pinterest happens only when the customer ticks Pinterest under "Also send slides to" - ticking it for videos is not enough.
 - Per platform (bundle.social `data`): Instagram `REEL` (carousel `POST`), Facebook `REEL` (carousel `POST`), YouTube `SHORT` (title = idea title, description = post text, public, not made for kids), TikTok `VIDEO` (carousel `IMAGE` with TikTok's own music), Pinterest a video Pin (`boardName`, title = idea title up to 100 characters, description = post text up to 800, and after the account's 7-day warm-up a `link` to the published article the idea came from, else the website - client, 2026-11-03), with the privacy and interaction settings the account allows (`/misc/tiktok/post-settings`).
 - Text stays out of the bottom fifth and the right edge, where the apps put their buttons.
 - Font: Inter (SIL Open Font License), served by RepGet from `public/video-fonts`; a render never waits on another site. Without an uploaded logo the closing card shows the brand's initial.
@@ -165,3 +166,14 @@ Daniel chose genuinely different productions ("Option B"), not catchier scripts 
   - Render cost comes from the measured sandbox runtime (Vercel Sandbox: $0.128 per vCPU-hour, $0.0212 per GB-hour, 1-minute minimum).
   - Estimates: about $0.10–0.15 for a 30–45 s video.
 - **Duplicate events**: the make claim is tied to the job run (or a claim stale for 45 minutes), so a repeated event never renders or charges twice.
+
+## RepGet Network as a place to publish (client, 22 Dec 2026)
+
+In Review & publish (Manual and Auto), once the video or slides are made, a **RepGet Network** card posts it on the website's own business profile on RepGet Network with one click. The same card is in Social's review drawer for own posts (never for replies in someone else's discussion).
+
+- One way in: `src/lib/club/publish-from-social.ts` calls the Network's own `createPost`, so every Network rule holds (the member must be able to act as the profile, the profile must be visible, text/media checks, the daily post limit).
+- What is posted: a reel or Story -> a video post (its cover as the still); slides -> a post of several photos while the Admin switch `network_multi_photo` is on, otherwise only the first slide (the card says so first, and says how many were left out after); a social post -> its text (title and link added) and its picture, if it has one, as the photo.
+- Once only: `network_shares` (migration 0141) holds one row per video idea or social post (unique source). The claim and the Network post are one transaction: a refused post records nothing, a second click or two clicks at once never make a second post. The card then shows "Posted on RepGet Network" and a link to the post.
+- No Network profile for the website: the card shows a short "Join RepGet Network" link (`/network/profile`) instead.
+- It is a button the customer presses; nothing is posted on the Network automatically. Words: `src/lib/i18n/dec22-network-share.ts` (6 languages).
+- Files: `src/lib/video/network-share.ts`, `src/lib/video/network-actions.ts`, `src/lib/social/network-actions.ts`, `src/app/(site)/(app)/websites/[websiteId]/videos/network-share-card.tsx`.

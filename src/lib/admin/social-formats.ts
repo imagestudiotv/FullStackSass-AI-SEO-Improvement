@@ -14,7 +14,7 @@ import type { ActionResult } from "@/lib/websites/actions";
  * Admin -> Social posting: the two switches of Daniel's ticket of 2026-12-12
  * (lib/social/capabilities.ts), both OFF until an administrator turns them on.
  *
- *  - social_formats_v2: slides to LinkedIn, Threads, X (a reply thread),
+ *  - social_formats_v2: slides to Pinterest (a carousel Pin of 5; 2026-12-22), LinkedIn, Threads, X (a reply thread),
  *    Bluesky and YouTube (a slideshow Short), not TikTok; videos to Threads
  *    and Bluesky.
  *  - pinterest_alt_text: a Pin's AI-written alt text and its board in Review

@@ -32,6 +32,8 @@ vi.mock("@/lib/video/publish-actions", () => ({
   makeVideoSlideshow: vi.fn(),
   saveVideoPinBoard: vi.fn(),
 }));
+vi.mock("@/lib/video/network-actions", () => ({ videoNetworkState: vi.fn(), shareVideoToNetwork: vi.fn() }));
+vi.mock("@/lib/social/network-actions", () => ({ socialNetworkState: vi.fn(), shareSocialToNetwork: vi.fn() }));
 vi.mock("./preview", () => ({ reelFrames: () => 300 }));
 
 import { SOCIAL_FORMATS_COPY } from "@/lib/i18n/dec12-s5";
@@ -158,7 +160,7 @@ describe("the publishing window's platforms for slides", () => {
 
   it.each(LOCALES)("have no TikTok and the new platforms with the switch on, in %s", (locale) => {
     const html = render(locale, carousel, { formatsV2: true, pinterestAlt: true });
-    expect(tabs(html)).toEqual(["Instagram", "Facebook", "LinkedIn", "Threads", "X", "Bluesky", "YouTube Shorts"]);
+    expect(tabs(html)).toEqual(["Instagram", "Facebook", "Pinterest", "YouTube Shorts", "X", "Bluesky", "LinkedIn", "Threads"]);
     expect(html).not.toMatch(/\{[a-z]+\}|undefined/i);
   });
 

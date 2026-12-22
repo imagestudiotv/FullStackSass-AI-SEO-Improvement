@@ -92,14 +92,6 @@ export function Overview({ query, onQuery }: ListProps) {
   const sources = rows.filter((row) => row.channel === "article" && row.relationship === "mention").length;
   return (
     <>
-      <div className="pulse">
-        {pulse.map(([label, value, tab]) => (
-          <button type="button" key={label} onClick={() => go(tab, { filters })}>
-            <strong>{amount(desk, value)}</strong>
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
       <div className="stats">
         {cards.map(({ key, label, value, note }) => {
           const inside = (
@@ -163,6 +155,15 @@ export function Overview({ query, onQuery }: ListProps) {
         <button type="button" className="hot" onClick={() => go("backlinks")}>
           {own.overview.storyButton} ↗
         </button>
+      </div>
+      {/* The counts row, just above "By publisher" (client, 22 Dec 2026: the social proof - views, interactions - first). */}
+      <div className="pulse">
+        {pulse.map(([label, value, tab]) => (
+          <button type="button" key={label} onClick={() => go(tab, { filters })}>
+            <strong>{amount(desk, value)}</strong>
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
       <div className="split">
         <section className="box people">

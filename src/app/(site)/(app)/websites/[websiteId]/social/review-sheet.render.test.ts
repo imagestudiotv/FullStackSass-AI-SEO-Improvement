@@ -16,6 +16,8 @@ import { getMessages } from "@/lib/i18n/messages";
  */
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
+vi.mock("@/lib/video/network-actions", () => ({ videoNetworkState: vi.fn(), shareVideoToNetwork: vi.fn() }));
+vi.mock("@/lib/social/network-actions", () => ({ socialNetworkState: vi.fn(), shareSocialToNetwork: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode; [key: string]: unknown }) => createElement("a", { href, ...rest }, children),

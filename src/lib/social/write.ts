@@ -70,7 +70,9 @@ const draftsSchema = z.object({
 const STYLE: Record<SocialPlatform, string> = {
   reddit:
     "Reddit: conversational and specific, like an experienced member of the community, usually 30-150 words (shorter is fine when the answer is simple). A reply answers the post; an own post (for the account's own profile) has a title of at most 120 characters and a body of 60-200 words that shares a useful tip or asks the community a genuine question.",
-  quora: "Quora: a complete, well-organised answer to the question, 80-250 words, from first-hand experience.",
+  // Client, 22 Dec 2026: the long Quora answers risked a ban - short, mixed and natural instead.
+  quora:
+    "Quora: a short, natural answer from first-hand experience, like a person who knows the field typing a quick reply. Usually 1-3 sentences (about 20-80 words); now and then, when the question really needs it, a little longer, but never more than 120 words. Vary the length from one reply to the next. No headings, no lists, no bold, no sign-off, and no sales pitch.",
   x: `X: at most 260 characters. At most one hashtag, usually none.`,
   threads: "Threads: at most 450 characters, friendly and direct. At most one topic hashtag, usually none.",
   pinterest:
@@ -99,7 +101,7 @@ How a reply reads - like a knowledgeable member of the community typing a quick 
 - Write in the language of the discussion, matching its tone (casual thread, casual answer).
 - Give something specific and usable: a concrete step, a number to aim for, a mistake to avoid, what you would check first. Share what tends to work and say when it depends.
 - Vary how replies start. Do not open with praise or empathy formulas ("Great question", "I totally understand", "As a ..."), and do not restate the question.
-- Plain sentences. No headings, no bold, no bullet lists on Reddit, X, Threads or Bluesky unless the question asks for steps. No long dashes; use commas or full stops. No sign-off.
+- Plain sentences. No headings, no bold, no bullet lists on Reddit, X, Threads or Bluesky unless the question asks for steps, and never on Quora. No long dashes; use commas or full stops. No sign-off.
 - No marketing words (game-changer, seamless, unlock, elevate, cutting-edge, best-in-class), no calls to action, no "DM me", "check out", "reach out", "link in bio", no offers or discounts, no emojis beyond one where natural.
 - NEVER name the business, its brand, its products or its website in a reply, and never point people to it ("my agency can do this", "we offer..."). Talk about the work, not about selling it. "disclosure" is null.
 - THE ONLY EXCEPTION: a discussion with mayMention: true explicitly asks for recommendations, tools or services, in a community that allows it. There you may, if it truly fits the question, put one short low-key sentence in "disclosure" (at most 160 characters, in the reply's language) that names the business honestly as yours - for example "Disclosure: I run Image Studio, so I'm biased, but that's what we do too." The body still answers the question fully on its own and still does not name the business (say "in my work"); RepGet adds the disclosure at the end, so body and disclosure together must fit the platform's length. Most such replies still have "disclosure": null.

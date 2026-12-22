@@ -62,7 +62,7 @@ describe("the publishing settings", () => {
     const copy = SOCIAL_READY_COPY[locale].slides;
     const html = publishing(locale);
     const rows = checks(html, copy.title);
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(6);
     expect(rows.map((row) => row.label).join(" ")).not.toContain("TikTok");
     expect(rows.some((row) => row.ticked)).toBe(false);
     expect(html).not.toMatch(/\{[a-z]+\}|undefined/i);
@@ -70,7 +70,7 @@ describe("the publishing settings", () => {
 
   it("show the ones the customer ticked", () => {
     const rows = checks(publishing("en", { settings: { slidePlatforms: ["threads", "bluesky"] } }), SOCIAL_READY_COPY.en.slides.title);
-    expect(rows.filter((row) => row.ticked).map((row) => row.label)).toEqual(["Threads", "Bluesky"]);
+    expect(rows.filter((row) => row.ticked).map((row) => row.label)).toEqual(["Bluesky", "Threads"]);
   });
 
   it("take the board's name by hand while Pinterest is not connected, and show the one remembered", () => {

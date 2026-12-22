@@ -7,6 +7,7 @@ import { LOCALES } from "@/lib/i18n/config";
 import { planOfferCopy } from "@/lib/i18n/plan-offer";
 import { pricingPageCopy } from "@/lib/i18n/pricing-page";
 import type { Testimonial } from "@/lib/marketing/testimonials";
+import { TRIAL_DAYS } from "@/lib/plans/features";
 import { catalogRows } from "../../../../scripts/plan-catalog.mjs";
 
 /**
@@ -139,6 +140,20 @@ describe("the pricing page", () => {
     expect(html).toContain('href="/refunds"');
     expect(html).toContain('href="/contact"');
     expect(html).toContain('href="/sign-up"');
+  });
+
+  it.each(LOCALES)("%s: the trial plans' buttons say they start the free trial; Grow + Visibility, bought outright, does not (client, 22 Dec)", (locale) => {
+    const html = render({ locale });
+    const t = planOfferCopy(locale);
+    const trial = esc(t.trialCta.replace("{days}", String(TRIAL_DAYS)));
+    for (const tier of ["starter", "grow", "scale"]) {
+      const card = cardOf(html, tier);
+      expect(card, tier).toContain(trial);
+      expect(card, tier).not.toContain(esc(t.choose.replace("{plan}", PLANS.find((p) => p.tier === tier)!.name)));
+    }
+    const band = html.slice(html.indexOf('data-offer="grow_visibility"'), html.indexOf("</aside>"));
+    expect(band).not.toContain(trial);
+    expect(band).toContain(esc(t.bundle.cta));
   });
 
   it("Grow + Visibility is the featured offer: EUR 129 a month, no struck price and no saving, not a card of its own", () => {

@@ -80,6 +80,8 @@ const { POSTS, CATEGORIES } = vi.hoisted(() => {
 vi.mock("@/lib/admin/blog", () => ({
   listBlogPostsAdmin: async () => POSTS,
   listBlogCategoriesAdmin: async () => CATEGORIES,
+  // Views of the listed posts (lib/blog/views.ts): one post read 1,234 times.
+  blogViewsAdmin: async (ids: string[]) => (ids[0] ? { [ids[0]]: 1234 } : {}),
 }));
 
 import AdminBlogPage, { generateMetadata } from "./page";
@@ -117,6 +119,13 @@ describe("the language tabs", () => {
     // The site's other languages are a click away.
     expect(addable(html)).toEqual(["/admin/blog?lang=es", "/admin/blog?lang=fr", "/admin/blog?lang=de", "/admin/blog?lang=ro"]);
     expect(html).toContain("It stays once a post is saved in it.");
+  });
+
+  it("shows each post's views, 0 for one never read (client, 22 Dec 2026)", async () => {
+    const html = await render();
+    expect(html).toContain(">Views</th>");
+    expect(html).toMatch(/tabular-nums lg:table-cell">1,234<\/td>/);
+    expect(html).toMatch(/tabular-nums lg:table-cell"><span class="text-muted-foreground">0<\/span><\/td>/);
   });
 
   it("lists only the chosen language's posts, under their categories' names in it", async () => {

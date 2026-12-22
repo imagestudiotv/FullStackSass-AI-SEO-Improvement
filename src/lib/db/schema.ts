@@ -3729,6 +3729,25 @@ export const blogPostViews = pgTable(
 );
 
 /**
+ * Views of a blog post's own page (/blog/<slug>, /<locale>/blog/<slug>; client,
+ * 22 Dec 2026), by UTC day: one visitor counts once per post a day, robots
+ * never (lib/blog/views.ts). Each language is its own post. Apart from
+ * blog_post_views, which counts the /discover profile pages.
+ */
+export const blogPostReads = pgTable(
+  "blog_post_reads",
+  {
+    id: pk(),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => blogPosts.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    views: integer("views").default(0).notNull(),
+  },
+  (table) => [uniqueIndex("blog_post_reads_post_day_uidx").on(table.postId, table.day)],
+);
+
+/**
  * Who has been counted today: a keyed hash of the day, the post and the
  * visitor (no address or browser string is stored), so one visitor counts
  * once per profile per day. Rows older than yesterday are deleted as new
@@ -5357,6 +5376,30 @@ export const clubPosts = pgTable(
     check("club_posts_body_length_check", sql`char_length(${table.body}) between 0 and 3000`),
     check("club_posts_content_check", sql`char_length(${table.body}) > 0 or ${table.imageUrl} is not null or ${table.videoUrl} is not null`),
   ],
+);
+
+/**
+ * Posts RepGet put on a customer's Network profile from Videos (a video, a
+ * set of slides, a Story) or Social (client, 22 Dec 2026: "RepGet Network" as
+ * a place to publish; lib/club/publish-from-social.ts). One per source: the
+ * unique index stops a second Network post of the same thing.
+ */
+export const networkShares = pgTable(
+  "network_shares",
+  {
+    id: pk(),
+    websiteId: uuid("website_id")
+      .notNull()
+      .references(() => websites.id, { onDelete: "cascade" }),
+    /** "video_idea" (lib/video/network-share.ts). */
+    sourceType: text("source_type").notNull(),
+    sourceId: text("source_id").notNull(),
+    /** The Network post; null if it was deleted later. */
+    clubPostId: uuid("club_post_id").references(() => clubPosts.id, { onDelete: "set null" }),
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("network_shares_source_uidx").on(table.sourceType, table.sourceId)],
 );
 
 /** Upvotes on a post: one per voting profile (voter_profile_id), or one per account that has none. */

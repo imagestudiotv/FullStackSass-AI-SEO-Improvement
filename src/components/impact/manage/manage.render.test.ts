@@ -101,6 +101,23 @@ describe("the Impact dashboard", () => {
     }
   });
 
+  it.each(LOCALES)("%s: shows the social figures first and the counts row just above By publisher (client, 22 Dec 2026)", (locale) => {
+    const html = workspace("overview", {}, locale);
+    const { copy, own } = words(locale);
+    const at = (needle: string) => {
+      const index = html.indexOf(needle);
+      expect(index, needle).toBeGreaterThan(-1);
+      return index;
+    };
+    const stats = at('class="stats"');
+    const story = at(own.overview.storyTitle.replaceAll("'", "&#x27;"));
+    const pulse = at('class="pulse"');
+    const publisher = at(`>${copy.publisher.title}<`);
+    expect(stats).toBeLessThan(story);
+    expect(story).toBeLessThan(pulse);
+    expect(pulse).toBeLessThan(publisher);
+  });
+
   it("opens every tab in every language, also with nothing in the project yet", () => {
     for (const locale of LOCALES) {
       for (const tab of TABS) {
