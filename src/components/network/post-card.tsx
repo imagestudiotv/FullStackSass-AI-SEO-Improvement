@@ -7,13 +7,14 @@ import { NOT_CONNECTED } from "@/lib/club/connection-rules";
 import { displayHost } from "@/lib/club/handles";
 import { profilePath } from "@/lib/club/links";
 import { readGrowthDetails, readIntroDetails } from "@/lib/club/post-kinds";
-import { backgroundCss, postPath, SHARE_ORIGIN } from "@/lib/club/post-rules";
+import { backgroundCss, firstPhoto, postPath, SHARE_ORIGIN } from "@/lib/club/post-rules";
 import { firstPicture, videoStill } from "@/lib/club/post-video";
 import type { Locale } from "@/lib/i18n/config";
 import { smallest } from "@/lib/images/small-copy";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
 import { DEC17_OPPORTUNITIES_COPY } from "@/lib/i18n/dec17-network-opportunities";
+import { DEC22_NETWORK_COPY } from "@/lib/i18n/dec22-network";
 import { format } from "@/lib/i18n/format";
 import { NETWORK_PAY_COPY, type NetworkCopy } from "@/lib/i18n/network";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
@@ -172,7 +173,7 @@ export function PostCard({
             </div>
           </div>
         ) : special ? null : images.length ? (
-          <PostGallery images={images} copy={DEC12_NETWORK_COPY[locale].gallery} fallbackAlt={feed.card.attachedImage} />
+          <PostGallery images={images} copy={DEC12_NETWORK_COPY[locale].gallery} fallbackAlt={feed.card.attachedImage} media={DEC22_NETWORK_COPY[locale].media} />
         ) : post.videoUrl ? (
           <div className="post-visual">
             {/* With its still (videos since 16 Dec 2026), nothing of the video is loaded before Play, and its place is kept; an older one shows its first picture (firstPicture: phones draw none by themselves). */}
@@ -283,7 +284,7 @@ export function OpportunityOf({ post, locale, text, actions }: { post: FeedPost;
       category={DEC17_OPPORTUNITIES_COPY[locale].categories[opportunity.category]}
       theme={opportunity.theme}
       location={opportunity.location}
-      image={post.images?.[0] ?? (post.imageUrl ? { url: post.imageUrl, thumbUrl: null, width: null, height: null, alt: null } : null)}
+      image={firstPhoto(post.images) ?? (post.imageUrl ? { url: post.imageUrl, thumbUrl: null, width: null, height: null, alt: null } : null)}
       closed={opportunity.status === "closed"}
       actions={actions}
     />

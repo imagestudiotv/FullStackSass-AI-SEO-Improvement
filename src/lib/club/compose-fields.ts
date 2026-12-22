@@ -12,7 +12,7 @@ import {
   type OpportunityView,
   type PostKind,
 } from "./post-kinds";
-import { BACKGROUND_TEXT_MAX, isBackgroundKey, POLL_TEXT_MAX, pollDraftValid, POST_TEXT_MAX, type BackgroundKey, type PostImage } from "./post-rules";
+import { BACKGROUND_TEXT_MAX, firstPhoto, isBackgroundKey, POLL_TEXT_MAX, pollDraftValid, POST_TEXT_MAX, type BackgroundKey, type PostImage } from "./post-rules";
 
 /**
  * The post window's nine formats (16 Dec 2026 ticket; design `formats` and
@@ -193,7 +193,7 @@ export function composeInput(
   const base = {
     body: sentText(fields),
     background: format === "background" ? fields.background : null,
-    imageUrl: images[0]?.url ?? null,
+    imageUrl: firstPhoto(images)?.url ?? null,
     images,
     videoUrl: format === "video" ? media.videoUrl : null,
     videoName: format === "video" ? media.videoName : null,

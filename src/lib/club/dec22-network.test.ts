@@ -199,3 +199,20 @@ describe("tagging businesses on a post (22 Dec 2026)", () => {
     expect((await getPost(postId))?.tags).toEqual([]);
   });
 });
+
+describe("photos and videos in the same post (22 Dec 2026)", () => {
+  it("stores the mix in its order and reads each item's kind back", async () => {
+    const one = await business();
+    const photo = { url: `https://cdn.example.test/network/posts/${one.id}/a.webp`, thumbUrl: null, width: 800, height: 600, alt: "A shelf" };
+    const video = { url: `https://store.example.test/video-files/network-${one.id}/media/1766400000000-clip-p720x1280.mp4`, thumbUrl: null, width: null, height: null, alt: null, kind: "video" as const };
+    const id = idOf(await createPost({ userId: one.userId, profileId: one.id, body: "New in", images: [video, photo], now: NOW }));
+    const post = await getPost(id);
+    expect(post?.imageUrl).toBe(photo.url);
+    expect(post?.images?.map((item) => [item.url, item.kind ?? "photo"])).toEqual([
+      [video.url, "video"],
+      [photo.url, "photo"],
+    ]);
+    expect(post?.images?.[0]).toMatchObject({ thumbUrl: video.url.replace(/\.mp4$/, ".jpg"), width: 720, height: 1280 });
+    expect(post?.images?.[1]).not.toHaveProperty("kind");
+  });
+});

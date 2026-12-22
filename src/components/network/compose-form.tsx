@@ -4,7 +4,7 @@ import { useRef, type ChangeEvent, type ReactNode } from "react";
 
 import { composeTextLimit, FIRST_BACKGROUNDS, type ComposeField, type ComposeFields, type ComposeFormat } from "@/lib/club/compose-fields";
 import { GROWTH_PERIOD_MAX, GROWTH_SOURCE_MAX, KIND_TITLE_MAX, LOCATION_MAX, METRIC_NAME_MAX, METRIC_VALUE_MAX, OPEN_TO_KEYS, OPPORTUNITY_CATEGORIES, type OpportunityCategory } from "@/lib/club/post-kinds";
-import { BACKGROUND_SWATCHES, backgroundCss, type BackgroundKey } from "@/lib/club/post-rules";
+import { BACKGROUND_SWATCHES, backgroundCss, NETWORK_POST_MAX_VIDEOS, POST_VIDEO_TYPES, type BackgroundKey } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_FEED_COPY, LINK_EXAMPLE } from "@/lib/i18n/dec17-network-feed";
@@ -156,8 +156,8 @@ export function ComposeForm({
           {area(copy.caption, copy.captionHint, false)}
           <FilePicker
             id={`${id}-media`}
-            label={addLimit > 1 ? several.label : copy.photos}
-            button={plural(copy.photosButton, addLimit)}
+            label={addLimit > 1 ? DEC22_NETWORK_COPY[locale].media.label : copy.photos}
+            button={addLimit > 1 ? DEC22_NETWORK_COPY[locale].media.button : plural(copy.photosButton, addLimit)}
             hint={
               <>
                 {addLimit > 1 ? (
@@ -165,17 +165,17 @@ export function ComposeForm({
                     <b>{several.several}</b> <span className="rgn-several-keys">{several.severalKeys}</span>
                   </span>
                 ) : null}
-                {plural(copy.photosHint, addLimit, { max: addLimit })}
+                {addLimit > 1 ? fill(DEC22_NETWORK_COPY[locale].media.hint, { max: addLimit, videos: NETWORK_POST_MAX_VIDEOS }) : plural(copy.photosHint, addLimit, { max: addLimit })}
               </>
             }
             icon="photo"
-            accept="image/*"
+            accept={addLimit > 1 ? `image/*,${POST_VIDEO_TYPES.join(",")}` : "image/*"}
             multiple={addLimit > 1}
             onFiles={onPhotos}
             marks={marks("media")}
           />
           {error("media")}
-          <PhotoTray draft={photos} max={maxPhotos} copy={photoCopy} />
+          <PhotoTray draft={photos} max={maxPhotos} copy={photoCopy} videoCopy={DEC22_NETWORK_COPY[locale].media} />
         </>
       );
     case "video":

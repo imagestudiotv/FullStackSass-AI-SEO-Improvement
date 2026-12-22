@@ -28,10 +28,13 @@ export const clubPostImages = pgTable(
     width: integer("width"),
     height: integer("height"),
     alt: text("alt"),
+    /** "photo", or "video" (22 Dec 2026, migration 0138: photos and videos in the same post; the still and size are the video's own, lib/club/post-video.ts). */
+    kind: text("kind").default("photo").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
     uniqueIndex("club_post_images_post_position_uidx").on(table.postId, table.position),
     check("club_post_images_position_check", sql`${table.position} between 0 and 9`),
+    check("club_post_images_kind_check", sql`${table.kind} in ('photo', 'video')`),
   ],
 );

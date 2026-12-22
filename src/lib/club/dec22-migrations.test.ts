@@ -44,3 +44,18 @@ describe("migration 0137 (post tags)", () => {
     expect((await client.query(`select count(*)::int as n from club_post_tags`)).rows).toEqual([{ n: 0 }]);
   });
 });
+
+describe("migration 0138 (photos and videos in the same post)", () => {
+  it("keeps every stored item a photo and takes only photo or video", async () => {
+    const { client } = await createTestDb({ through: "0137_network_post_tags" });
+    const run = (text: string) => client.exec(text);
+    await run(`insert into "user" (id, name, email) values ('ann', 'Ann', 'ann@example.test')`);
+    await run(`insert into club_profiles (id, handle, business_name, visibility) values ('${uuid(1)}', 'biz-1', 'Biz 1', 'visible')`);
+    await run(`insert into club_posts (id, profile_id, user_id, body) values ('${uuid(10)}', '${uuid(1)}', 'ann', 'Hello')`);
+    await run(`insert into club_post_images (post_id, position, url) values ('${uuid(10)}', 0, 'https://cdn.example.test/a.webp')`);
+    await applyMigration(client, "0138_network_mixed_media");
+    expect((await client.query(`select kind from club_post_images`)).rows).toEqual([{ kind: "photo" }]);
+    await run(`insert into club_post_images (post_id, position, url, kind) values ('${uuid(10)}', 1, 'https://cdn.example.test/b.mp4', 'video')`);
+    await expect(run(`insert into club_post_images (post_id, position, url, kind) values ('${uuid(10)}', 2, 'https://cdn.example.test/c.gif', 'gif')`)).rejects.toThrow();
+  });
+});

@@ -672,3 +672,26 @@ socials." Migration `0137_network_post_tags` (table `club_post_tags`, `src/lib/d
   the author's own profiles.
 - **Taking a tag off**: a tagged business (any profile of its account) has "Remove my tag" in the post's menu
   (`removeTagAction`). The row keeps `removed_at`, so the author's next edit does not put it back.
+
+### Photos and videos in the same post
+
+"To be possible adding in the same post photos and videos." Migration `0138_network_mixed_media` adds
+`club_post_images.kind` (`photo` by default, so every older row stays a photo; `video`).
+
+- **The rule** (`post-rules.ts`): a post's list holds up to `NETWORK_POST_MAX_IMAGES` (10) items in the order chosen, at
+  most `NETWORK_POST_MAX_VIDEOS` (2) of them videos; both are constants Daniel may change. A video item must be a video
+  file of the member's own upload folder (`feed-actions.ts` `mediaIsTheirs`); its still and size are read from its own
+  address (`post-video.ts` `videoStill`), never taken from the browser. `club_posts.image_url` keeps the first photo
+  (`firstPhoto`); a list of videos only has none. The Video format is unchanged: one video with its chosen cover, alone.
+- **Admin's switch** `network_multi_photo` works as before: off, a post has one item and the Photo format takes photos
+  only; on, the Photo format says "Choose photos or videos" and also takes MP4, MOV or WebM videos of up to 50 MB
+  (chosen, dropped or pasted), uploaded like the Video format's video (`post-video-upload.ts`, with its automatic
+  still).
+- **The post window** (`compose-photos.tsx`): a video's tile shows its still or first picture, a "Video" mark and
+  "Uploading the video..." while it uploads (no percentage: the upload does not report one); it moves, gets alt text and
+  is removed like a photo. The live preview draws the same gallery.
+- **The feed** (`post-gallery.tsx`): the same layouts as photos; a video's tile shows its still (or the first picture
+  the browser draws) with a play mark; nothing plays by itself. The lightbox plays it with its controls; there a swipe
+  or an arrow key on the video works the video, not the lightbox.
+- **Deleting a post** (`post-files.ts`): the videos of its list go with their stills, as the Video format's video.
+- **Not built**: a chosen cover for a video inside a mixed post (it uses the automatic still, or the first picture).

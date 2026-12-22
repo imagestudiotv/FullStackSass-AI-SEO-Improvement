@@ -17,7 +17,7 @@ import { videoFolder } from "./post-files";
 import { postImageLimit } from "./post-images";
 import { removeOwnTag, setPostTags } from "./post-tags";
 import type { KindInput } from "./post-kinds";
-import { cleanPostImages, editedImagesAllowed, mediaProblem, NETWORK_POST_MAX_IMAGES, pollDraftValid, REPORT_REASONS, type ComposeMode, type PostImage } from "./post-rules";
+import { cleanPostImages, editedImagesAllowed, firstPhoto, isVideoItem, mediaProblem, NETWORK_POST_MAX_IMAGES, pollDraftValid, REPORT_REASONS, type ComposeMode, type PostImage } from "./post-rules";
 import { cleanVideoSize, type VideoSize } from "./post-video";
 
 /**
@@ -40,17 +40,19 @@ type Fail<E extends string> = { ok: false; error: E | "signin" | "generic" };
 
 const uuidOrNull = (value: unknown) => (UUID.test(String(value ?? "")) ? String(value) : null);
 
-/** Photo and video addresses are ours, uploaded for one of the member's profiles (every photo and its thumbnail, a video's cover). */
+/** Photo and video addresses are ours, uploaded for one of the member's profiles (every photo and its thumbnail, a video's cover, the videos of a mixed list - 22 Dec 2026). */
 async function mediaIsTheirs(user: string, imageUrl: string | null, videoUrl: string | null, images: PostImage[] = [], videoCoverUrl: string | null = null): Promise<boolean> {
-  const photos = [imageUrl, videoCoverUrl, ...images.flatMap((image) => [image.url, image.thumbUrl])].filter((url): url is string => Boolean(url));
-  if (photos.length === 0 && !videoUrl) return true;
+  const photos = [imageUrl, videoCoverUrl, ...images.filter((image) => !isVideoItem(image)).flatMap((image) => [image.url, image.thumbUrl])].filter((url): url is string => Boolean(url));
+  // A video item's still is read from its own address (cleanPostImages), so the video file is what is checked.
+  const videos = [videoUrl, ...images.filter(isVideoItem).map((image) => image.url)].filter((url): url is string => Boolean(url));
+  if (photos.length === 0 && videos.length === 0) return true;
   const ids = (await ownedProfiles(user)).map((profile) => profile.id);
   for (const url of photos) {
     const path = storedImagePath(url);
     // app/api/network/post-image stores them under network/posts/<profile id>/.
     if (!path || path.includes("..") || !ids.some((id) => path.startsWith(`network/posts/${id}/`))) return false;
   }
-  if (videoUrl && !ids.some((id) => videoFilePath(videoUrl, videoFolder(id)))) return false;
+  for (const url of videos) if (!ids.some((id) => videoFilePath(url, videoFolder(id)))) return false;
   return true;
 }
 
@@ -136,7 +138,7 @@ export async function publishFeedPostAction(input: ComposeInput): Promise<{ ok: 
     const background = input.mode === "background" ? (input.background ?? null) : null;
     const images = await postImagesOf(input);
     if (images === null) return { ok: false, error: "media" };
-    const imageUrl = input.mode === "normal" ? (images?.[0]?.url ?? input.imageUrl ?? null) : null;
+    const imageUrl = input.mode === "normal" ? (images?.length ? (firstPhoto(images)?.url ?? null) : (input.imageUrl ?? null)) : null;
     const videoUrl = input.mode === "normal" ? (input.videoUrl ?? null) : null;
     const videoCoverUrl = videoUrl ? input.videoCoverUrl : null;
     if (!(await mediaIsTheirs(id, imageUrl, videoUrl, images ?? [], videoCoverUrl ?? null))) return { ok: false, error: "media" };
@@ -171,7 +173,7 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
   const background = input.mode === "background" ? (input.background ?? null) : null;
   const images = await postImagesOf(input, String(postId));
   if (images === null) return { ok: false, error: "media" };
-  const imageUrl = input.mode === "normal" ? (images?.[0]?.url ?? input.imageUrl ?? null) : null;
+  const imageUrl = input.mode === "normal" ? (images?.length ? (firstPhoto(images)?.url ?? null) : (input.imageUrl ?? null)) : null;
   const videoUrl = input.mode === "normal" ? (input.videoUrl ?? null) : null;
   if (input.mode === "poll" && !pollDraftValid(String(input.body ?? ""), Array.isArray(input.pollOptions) ? input.pollOptions.map(String) : [])) return { ok: false, error: "options" };
   const videoCoverUrl = videoUrl ? input.videoCoverUrl : null;

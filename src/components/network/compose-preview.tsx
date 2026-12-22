@@ -10,6 +10,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_FEED_COPY } from "@/lib/i18n/dec17-network-feed";
 import { DEC17_OPPORTUNITIES_COPY } from "@/lib/i18n/dec17-network-opportunities";
+import { DEC22_NETWORK_COPY } from "@/lib/i18n/dec22-network";
 import { format as fill } from "@/lib/i18n/format";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
@@ -97,7 +98,11 @@ export function ComposePreview({
   );
 }
 
-const tileImage = (tile: PhotoTile): PostImage => ({ url: tile.preview, thumbUrl: null, width: tile.image?.width ?? null, height: tile.image?.height ?? null, alt: tile.alt || null });
+/** A tile as the gallery draws it; a video (22 Dec 2026) with its still once stored, else from the file itself. */
+const tileImage = (tile: PhotoTile): PostImage =>
+  tile.video
+    ? { url: tile.image?.url ?? tile.preview, thumbUrl: tile.image?.thumbUrl ?? null, width: tile.image?.width ?? null, height: tile.image?.height ?? null, alt: tile.alt || null, kind: "video" }
+    : { url: tile.preview, thumbUrl: null, width: tile.image?.width ?? null, height: tile.image?.height ?? null, alt: tile.alt || null };
 
 function PreviewBody({ locale, format, fields, name, photos, picture, video }: { locale: Locale; format: ComposeFormat; fields: ComposeFields; name: string; photos: PhotoTile[]; picture: PhotoTile[]; video: { preview: string | null; name: string | null; cover: string | null } | null }) {
   const copy = DEC17_FEED_COPY[locale];
@@ -120,7 +125,7 @@ function PreviewBody({ locale, format, fields, name, photos, picture, video }: {
           {text(words.caption)}
           {photos.length ? (
             <div inert>
-              <PostGallery images={photos.map(tileImage)} copy={DEC12_NETWORK_COPY[locale].gallery} fallbackAlt={FEED_COPY[locale].composer.selectedPhoto} />
+              <PostGallery images={photos.map(tileImage)} copy={DEC12_NETWORK_COPY[locale].gallery} fallbackAlt={FEED_COPY[locale].composer.selectedPhoto} media={DEC22_NETWORK_COPY[locale].media} />
             </div>
           ) : (
             <div className="n17-feature">

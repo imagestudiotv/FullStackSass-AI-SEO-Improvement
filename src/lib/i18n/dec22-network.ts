@@ -24,6 +24,23 @@ export type Dec22NetworkCopy = {
     inPost: string;
     inComment: string;
   };
+  media: {
+    /** The Photo format's field, when several items are allowed. */
+    label: string;
+    button: string;
+    /** {max}: items in all; {videos}: NETWORK_POST_MAX_VIDEOS. */
+    hint: string;
+    /** The badge on a video's tile and in the feed. */
+    video: string;
+    uploadingVideo: string;
+    /** {max}: NETWORK_POST_MAX_VIDEOS. */
+    tooManyVideos: string;
+    videoInvalid: string;
+    /** The feed's video tile ({n} of {total}). */
+    play: string;
+    /** The lightbox's name for a video ({n}). */
+    videoN: string;
+  };
   tag: {
     /** The post window's field. */
     label: string;
@@ -59,6 +76,17 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       inPost: "In a post.",
       inComment: "In a comment.",
     },
+    media: {
+      label: "Select photos or videos",
+      button: "Choose photos or videos",
+      hint: "Up to {max} photos and videos, of which up to {videos} videos. Photos up to 20 MB (JPG, PNG, WebP or HEIC), videos up to 50 MB (MP4, MOV or WebM).",
+      video: "Video",
+      uploadingVideo: "Uploading the video…",
+      tooManyVideos: "A post can have up to {max} videos.",
+      videoInvalid: "Choose an MP4, MOV or WebM video of up to 50 MB.",
+      play: "Play video {n} of {total}",
+      videoN: "Video {n}",
+    },
     tag: {
       label: "Tag businesses",
       hint: "The businesses you tag are shown beside your name and are told.",
@@ -85,6 +113,17 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       notice: "{name} le ha mencionado",
       inPost: "En una publicación.",
       inComment: "En un comentario.",
+    },
+    media: {
+      label: "Seleccione fotos o vídeos",
+      button: "Elegir fotos o vídeos",
+      hint: "Hasta {max} fotos y vídeos, de ellos hasta {videos} vídeos. Fotos de hasta 20 MB (JPG, PNG, WebP o HEIC), vídeos de hasta 50 MB (MP4, MOV o WebM).",
+      video: "Vídeo",
+      uploadingVideo: "Subiendo el vídeo…",
+      tooManyVideos: "Una publicación puede tener hasta {max} vídeos.",
+      videoInvalid: "Elija un vídeo MP4, MOV o WebM de hasta 50 MB.",
+      play: "Reproducir el vídeo {n} de {total}",
+      videoN: "Vídeo {n}",
     },
     tag: {
       label: "Etiquetar negocios",
@@ -113,6 +152,17 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       inPost: "Dans une publication.",
       inComment: "Dans un commentaire.",
     },
+    media: {
+      label: "Sélectionnez des photos ou des vidéos",
+      button: "Choisir des photos ou des vidéos",
+      hint: "Jusqu'à {max} photos et vidéos, dont {videos} vidéos au plus. Photos jusqu'à 20 Mo (JPG, PNG, WebP ou HEIC), vidéos jusqu'à 50 Mo (MP4, MOV ou WebM).",
+      video: "Vidéo",
+      uploadingVideo: "Envoi de la vidéo…",
+      tooManyVideos: "Une publication peut contenir jusqu'à {max} vidéos.",
+      videoInvalid: "Choisissez une vidéo MP4, MOV ou WebM de 50 Mo au plus.",
+      play: "Lire la vidéo {n} sur {total}",
+      videoN: "Vidéo {n}",
+    },
     tag: {
       label: "Identifier des entreprises",
       hint: "Les entreprises que vous identifiez apparaissent à côté de votre nom et sont prévenues.",
@@ -139,6 +189,17 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       notice: "{name} l’ha menzionata",
       inPost: "In un post.",
       inComment: "In un commento.",
+    },
+    media: {
+      label: "Selezioni foto o video",
+      button: "Scegli foto o video",
+      hint: "Fino a {max} foto e video, di cui al massimo {videos} video. Foto fino a 20 MB (JPG, PNG, WebP o HEIC), video fino a 50 MB (MP4, MOV o WebM).",
+      video: "Video",
+      uploadingVideo: "Caricamento del video…",
+      tooManyVideos: "Un post può avere al massimo {max} video.",
+      videoInvalid: "Scelga un video MP4, MOV o WebM fino a 50 MB.",
+      play: "Riproduci il video {n} di {total}",
+      videoN: "Video {n}",
     },
     tag: {
       label: "Tagga attività",
@@ -167,6 +228,17 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       inPost: "In einem Beitrag.",
       inComment: "In einem Kommentar.",
     },
+    media: {
+      label: "Fotos oder Videos auswählen",
+      button: "Fotos oder Videos wählen",
+      hint: "Bis zu {max} Fotos und Videos, davon höchstens {videos} Videos. Fotos bis 20 MB (JPG, PNG, WebP oder HEIC), Videos bis 50 MB (MP4, MOV oder WebM).",
+      video: "Video",
+      uploadingVideo: "Das Video wird hochgeladen…",
+      tooManyVideos: "Ein Beitrag kann höchstens {max} Videos haben.",
+      videoInvalid: "Wählen Sie ein MP4-, MOV- oder WebM-Video bis 50 MB.",
+      play: "Video {n} von {total} abspielen",
+      videoN: "Video {n}",
+    },
     tag: {
       label: "Unternehmen markieren",
       hint: "Die markierten Unternehmen stehen neben Ihrem Namen und werden benachrichtigt.",
@@ -193,6 +265,17 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       notice: "{name} v-a menționat",
       inPost: "Într-o postare.",
       inComment: "Într-un comentariu.",
+    },
+    media: {
+      label: "Selectați fotografii sau videoclipuri",
+      button: "Alegeți fotografii sau videoclipuri",
+      hint: "Până la {max} fotografii și videoclipuri, dintre care cel mult {videos} videoclipuri. Fotografii de până la 20 MB (JPG, PNG, WebP sau HEIC), videoclipuri de până la 50 MB (MP4, MOV sau WebM).",
+      video: "Videoclip",
+      uploadingVideo: "Se încarcă videoclipul…",
+      tooManyVideos: "O postare poate avea cel mult {max} videoclipuri.",
+      videoInvalid: "Alegeți un videoclip MP4, MOV sau WebM de cel mult 50 MB.",
+      play: "Redați videoclipul {n} din {total}",
+      videoN: "Videoclipul {n}",
     },
     tag: {
       label: "Etichetați afaceri",

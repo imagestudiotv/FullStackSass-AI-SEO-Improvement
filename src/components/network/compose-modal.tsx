@@ -145,6 +145,7 @@ export function ComposeModal({
   const words = DEC17_FEED_COPY[locale];
   const photoCopy = DEC12_NETWORK_COPY[locale].photos;
   const several = DEC19_NETWORK_COPY[locale].photos;
+  const mediaCopy = DEC22_NETWORK_COPY[locale].media;
   const id = useId();
   const editing = Boolean(initial.id);
   const opportunityOnly = !editing && initial.formats.length === 1 && initial.formats[0] === "opportunity";
@@ -177,6 +178,10 @@ export function ComposeModal({
       toast.error(
         kind === "tooMany"
           ? `${plural(several.leftOut, left ?? 1, { n: left ?? 1 })} ${tooManyPhotos(photoCopy.tooMany, max ?? 1)}`
+          : kind === "tooManyVideos"
+            ? `${plural(several.leftOut, left ?? 1, { n: left ?? 1 })} ${plural(mediaCopy.tooManyVideos, max ?? 2, { max: max ?? 2 })}`
+          : kind === "videoInvalid"
+            ? mediaCopy.videoInvalid
           : kind === "invalid"
             ? photoCopy.invalid
             : kind === "unreadable"
@@ -185,10 +190,11 @@ export function ComposeModal({
                 ? copy.uploadUnavailable
                 : copy.uploadFailed,
       ),
-    [photoCopy, several, copy],
+    [photoCopy, several, copy, mediaCopy],
   );
   const uploadAs = visitor || !author ? null : author.id;
-  const photos = usePhotoDraft({ initial: initial.photos, max: maxPhotos, uploadAs, onProblem: onPhotoProblem });
+  // Photos and videos in the same post (22 Dec 2026): videos join while several items are allowed.
+  const photos = usePhotoDraft({ initial: initial.photos, max: maxPhotos, videos: true, uploadAs, onProblem: onPhotoProblem });
   const picture = usePhotoDraft({ initial: initial.picture, max: 1, uploadAs, onProblem: onPhotoProblem });
 
   // How many photos a post may have now (Admin's switch); asked again when the answer did not arrive.
@@ -466,12 +472,12 @@ export function ComposeModal({
           setDropping(false);
           if (!event.dataTransfer.types.includes("Files")) return;
           event.preventDefault();
-          const files = droppedPhotos(event.dataTransfer);
+          const files = droppedPhotos(event.dataTransfer, addLimit > 1);
           if (takesPhotos && files.length) takePhotos(files);
         }}
         onPaste={(event) => {
           const { types } = event.clipboardData;
-          const files = droppedPhotos(event.clipboardData);
+          const files = droppedPhotos(event.clipboardData, addLimit > 1);
           // Text copied from a document (plain and styled) can carry a picture of itself: the text is what was meant.
           if (!takesPhotos || files.length === 0 || (types.includes("text/plain") && types.includes("text/html"))) return;
           event.preventDefault();

@@ -15,7 +15,7 @@ import { cleanMentions, notifyMentions } from "./mentions";
 import { canActAs, sameAccount } from "./ownership";
 import { deletePostFiles } from "./post-files";
 import { isPostKind, readOpportunity, type OpportunityView, type PostKind } from "./post-kinds";
-import { checkPostContent, REPORT_CONTEXT_MAX, REPORT_REASONS, type ContentError, type PostContentInput, type PostImage } from "./post-rules";
+import { checkPostContent, isVideoItem, REPORT_CONTEXT_MAX, REPORT_REASONS, type ContentError, type PostContentInput, type PostImage } from "./post-rules";
 import { readPostTags, type PostTag } from "./tag-rules";
 import { rememberTeamGesture } from "./team-gesture-log";
 import { utcDay } from "./upvotes";
@@ -38,7 +38,7 @@ const upvoteCount = sql<number>`(select count(*)::int from ${clubPostUpvotes} u 
  */
 export const upvoteWeight = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id" and not u.same_account and not u.automatic)`;
 /** A post's photos in order (club_post_images, 0117), as JSON: [] for none or a post from before the list. */
-const imagesJson = sql<unknown>`(select coalesce(json_agg(json_build_object('url', i.url, 'thumbUrl', i.thumb_url, 'width', i.width, 'height', i.height, 'alt', i.alt) order by i.position), '[]'::json) from ${clubPostImages} i where i.post_id = "club_posts"."id")`;
+const imagesJson = sql<unknown>`(select coalesce(json_agg(json_build_object('url', i.url, 'thumbUrl', i.thumb_url, 'width', i.width, 'height', i.height, 'alt', i.alt, 'kind', i.kind) order by i.position), '[]'::json) from ${clubPostImages} i where i.post_id = "club_posts"."id")`;
 /** An opportunity's facts (club_opportunities, 0125), as JSON: null for any other post. */
 const opportunityJson = sql<unknown>`(select json_build_object('category', o.category, 'location', o.location, 'theme', o.theme, 'status', o.status) from ${clubOpportunities} o where o.post_id = "club_posts"."id")`;
 
@@ -156,7 +156,7 @@ export function postImagesOf(value: unknown, imageUrl: string | null): PostImage
     ? list
         .map((item) => item as Partial<PostImage>)
         .filter((item) => typeof item?.url === "string" && item.url)
-        .map((item) => ({ url: String(item.url), thumbUrl: item.thumbUrl ? String(item.thumbUrl) : null, width: Number(item.width) || null, height: Number(item.height) || null, alt: item.alt ? String(item.alt) : null }))
+        .map((item): PostImage => ({ url: String(item.url), thumbUrl: item.thumbUrl ? String(item.thumbUrl) : null, width: Number(item.width) || null, height: Number(item.height) || null, alt: item.alt ? String(item.alt) : null, ...(item.kind === "video" ? { kind: "video" as const } : {}) }))
     : [];
   if (images.length) return images;
   return imageUrl ? [{ url: imageUrl, thumbUrl: null, width: null, height: null, alt: null }] : [];
@@ -181,7 +181,7 @@ export async function savePostImages(postId: string, images: PostImage[], execut
   await executor.delete(clubPostImages).where(eq(clubPostImages.postId, postId));
   if (images.length === 0) return;
   await executor.insert(clubPostImages).values(
-    images.map((image, position) => ({ postId, position, url: image.url, thumbUrl: image.thumbUrl, width: image.width, height: image.height, alt: image.alt })),
+    images.map((image, position) => ({ postId, position, url: image.url, thumbUrl: image.thumbUrl, width: image.width, height: image.height, alt: image.alt, kind: isVideoItem(image) ? "video" : "photo" })),
   );
 }
 
