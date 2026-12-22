@@ -29,22 +29,18 @@ export function planMetadata(locale: Locale): Metadata {
 export const PLAN_CASE_STUDY = {
   days: 28,
   reported: "2026-12-02",
-  visits: { before: 283, after: 665 },
-  impressions: { before: 18059, after: 56800 },
+  // The rises are the design's own (+134%, +216%), kept with the figures they belong to.
+  visits: { before: 283, after: 665, rise: 134 },
+  impressions: { before: 18059, after: 56800, rise: 216 },
 } as const;
-
-/** A figure's rise, rounded, as the design shows it (+134%). */
-export function rise(before: number, after: number): number {
-  return Math.round(((after - before) / before) * 100);
-}
 
 /** Everything the funnel shows, in one language; the plans are /pricing's (start-plans.ts), from the same rows and switches. */
 export function planContent(locale: Locale, pricing: Parameters<typeof startPlans>[1], offer: boolean, now: Date): PlanContent {
   const copy = PLAN_FUNNEL_COPY[locale];
-  const figure = (metric: { before: number; after: number }) => ({
+  const figure = (metric: { before: number; after: number; rise: number }) => ({
     before: formatNumber(metric.before, locale),
     after: formatNumber(metric.after, locale),
-    rise: `+${rise(metric.before, metric.after)}%`,
+    rise: `+${metric.rise}%`,
     // The grey bar's length against the orange one, which is full.
     share: Math.round((metric.before / metric.after) * 10000) / 100,
   });

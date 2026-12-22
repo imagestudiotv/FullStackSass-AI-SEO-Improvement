@@ -73,7 +73,7 @@ function store(answers: PlanAnswers) {
  * so back and forward work and each screen is counted as a page view.
  */
 export function PlanFlow(content: PlanContent) {
-  const { locale, copy } = content;
+  const { locale } = content;
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const [answers, setAnswers] = useState<PlanAnswers>(EMPTY_ANSWERS);
@@ -204,7 +204,7 @@ export function PlanView(props: {
 function Brand() {
   return (
     <div className="brand">
-      <Image src="/images/repget-mark.png" alt="" width={28} height={31} priority />
+      <Image src="/images/repget-mark.png" alt="" width={28} height={31} priority style={{ width: 28, height: 31 }} />
       RepGet
     </div>
   );
@@ -344,7 +344,7 @@ function Screen(props: {
           {copy.proof.title}
         </h1>
         <div className="photo">
-          <Image src={proof.photo.src} alt={copy.proof.photoAlt} width={proof.photo.width} height={proof.photo.height} sizes="(max-width: 600px) 126vw, 700px" loading="lazy" />
+          <Image src={proof.photo.src} alt={copy.proof.photoAlt} width={proof.photo.width} height={proof.photo.height} sizes="(max-width: 600px) 126vw, 700px" loading="eager" />
         </div>
         {(
           [

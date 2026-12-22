@@ -22,7 +22,7 @@ import { pricingPageCopy } from "@/lib/i18n/pricing-page";
 import { catalogRows } from "../../../../scripts/plan-catalog.mjs";
 
 import { PlanView } from "./plan-flow";
-import { PLAN_CASE_STUDY, planContent, planMetadata, rise } from "./plan-page";
+import { PLAN_CASE_STUDY, planContent, planMetadata } from "./plan-page";
 import type { PlanAnswers } from "./plan-logic";
 
 const PLANS = catalogRows().map((row) => ({ id: `${row.tier}_${row.interval}`, currency: "eur", isActive: true, ...row }) as unknown as PlanRow);
@@ -67,8 +67,9 @@ describe.each(LOCALES)("the plan funnel (%s)", (locale) => {
     expect(screen(locale, 7)).toContain(t.website.label);
     const proof = screen(locale, 8);
     expect(proof).toContain(t.proof.title);
-    expect(proof).toContain(`+${rise(PLAN_CASE_STUDY.visits.before, PLAN_CASE_STUDY.visits.after)}%`);
-    expect(proof).toContain('loading="lazy"');
+    expect(proof).toContain(`+${PLAN_CASE_STUDY.visits.rise}%`);
+    expect(proof).toContain(`+${PLAN_CASE_STUDY.impressions.rise}%`);
+    expect(proof).toContain('src="/images/case-studies/image-studio-lake-como-boat.webp"');
     expect(proof).toContain(`href="${locale === "en" ? "" : `/${locale}`}/success-stories/image-studio"`);
   });
 
