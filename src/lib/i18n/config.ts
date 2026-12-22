@@ -190,7 +190,7 @@ export const LOCALE_ONLY_PATHS: Readonly<Record<string, readonly Locale[]>> = {
  * (app/(funnel)). RepGet Impact's "Check a report" (/impact/verify,
  * docs/impact.md): a form with one visitor's answer on it.
  */
-export const PRIVATE_TRANSLATED_PATHS: ReadonlySet<string> = new Set(["/growth-plan", "/start", "/impact/verify"]);
+export const PRIVATE_TRANSLATED_PATHS: ReadonlySet<string> = new Set(["/growth-plan", "/start", "/plan", "/impact/verify"]);
 
 /**
  * Builds a path for a locale. English stays unprefixed, and so does any page
