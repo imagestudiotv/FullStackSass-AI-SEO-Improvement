@@ -84,6 +84,22 @@ describe("the public Impact report", () => {
       expect(page, part).toContain(part);
   });
 
+  it.each(LOCALES)("%s: shows the social figures first and the counts row just above By publisher (client, 22 Dec 2026)", (locale) => {
+    const html = render(sample, "overview", locale);
+    const copy = IMPACT_COPY[locale];
+    const at = (needle: string) => {
+      const index = html.indexOf(needle);
+      expect(index, needle).toBeGreaterThan(-1);
+      return index;
+    };
+    const cards = at(`>${copy.cards.views}`);
+    const strip = at('class="strip"');
+    const publisher = at(`>${copy.publisher.title}<`);
+    expect(cards).toBeLessThan(strip);
+    expect(strip).toBeLessThan(publisher);
+    expect(html.slice(strip, publisher)).toContain(copy.strip.publications);
+  });
+
   it("says in every section that the sample is made up, in every language", () => {
     for (const locale of LOCALES)
       for (const section of REPORT_SECTIONS) {

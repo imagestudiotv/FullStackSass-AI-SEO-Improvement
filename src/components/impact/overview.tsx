@@ -79,14 +79,6 @@ export function Overview({
   const publishers = unique(social.map((row) => row.publisher)).map((publisher) => ({ publisher, posts: social.filter((row) => row.publisher === publisher) }));
   return (
     <>
-      <div className="strip">
-        {strip.map(([label, value]) => (
-          <div key={label}>
-            <b>{amount(sheet, value)}</b>
-            <small>{label}</small>
-          </div>
-        ))}
-      </div>
       <Scorecard sheet={sheet} numbers={numbers} onAudit={onAudit} />
       <div className="trace line">
         <div>
@@ -104,6 +96,15 @@ export function Overview({
         </button>
       </div>
       <Charts sheet={sheet} trend={trend} onView={onPublications} />
+      {/* The counts row, just above "By publisher" (client, 22 Dec 2026: the social proof - views, interactions - first). */}
+      <div className="strip">
+        {strip.map(([label, value]) => (
+          <div key={label}>
+            <b>{amount(sheet, value)}</b>
+            <small>{label}</small>
+          </div>
+        ))}
+      </div>
       <div className="two lower">
         <section className="box">
           <div className="line">
