@@ -10,7 +10,7 @@ import { format } from "@/lib/i18n/format";
 import { planOfferCopy, type PlanOfferCopy } from "@/lib/i18n/plan-offer";
 import { pricingPageCopy } from "@/lib/i18n/pricing-page";
 import { PRODUCT_TOOLS } from "@/lib/marketing/product-tools";
-import { GROW_VISIBILITY_TIER, signUpForPlan } from "@/lib/plans/features";
+import { GROW_VISIBILITY_TIER, isDirectPurchaseTier, signUpForPlan, TRIAL_DAYS } from "@/lib/plans/features";
 import { COMPARE_KEYS, compareValue, planBullets, planFigures, type CompareValue } from "@/lib/plans/offer";
 
 import styles from "./plans-section.module.css";
@@ -119,7 +119,8 @@ export function PlansSection({
                   <p className={styles.tagline}>{t.tiers[tier].tagline}</p>
                   <Price t={t} prices={prices} words={page.card} />
                   <Choose tier={tier} arrow={"\u3000↗"}>
-                    {format(t.choose, { plan: plan.name })}
+                    {/* The click starts a free trial (checkout gives a new workspace TRIAL_DAYS on these plans; client, 22 Dec 2026: "Start 3-day free trial"). */}
+                    {isDirectPurchaseTier(tier) ? format(t.choose, { plan: plan.name }) : format(t.trialCta, { days: TRIAL_DAYS })}
                   </Choose>
                   <Stats t={t} plan={plan} locale={locale} />
                   <Small className={styles.label}>{before(index) ? format(t.everythingPlus, { plan: before(index)! }) : format(t.includedIn, { plan: plan.name })}</Small>
