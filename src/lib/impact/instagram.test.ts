@@ -134,15 +134,34 @@ describe("Instagram numbers from the connected account", () => {
     expect((await rowsOf(who, mine.id)).get(old)).toMatchObject({ counts: [999, 99, 2, 3, 4], source: "connected" });
   });
 
-  it("keeps the connected numbers when the row is edited, until the link is another one", async () => {
+  it("keeps the connected likes and comments when the row is edited, until the link is another one", async () => {
     const who = await workspace();
     const mine = await project(who);
     const id = await link(who, mine.id, "https://www.instagram.com/p/KeepMine1/");
     await refreshProjectInstagram({ projectId: mine.id, which: "all" }, undefined, NOW, bundle([post("KeepMine1", numbers(500))]));
     await saveRow(who.actor, mine.id, { recordId: id }, fields("https://www.instagram.com/p/KeepMine1/", ["1", "1", "1", "1", "1"]), undefined, tick());
-    expect((await rowsOf(who, mine.id)).get(id)).toMatchObject({ counts: [500, 50, 2, 3, 4], source: "connected" });
+    // Views, shares and saves can be typed: Instagram does not always give them.
+    expect((await rowsOf(who, mine.id)).get(id)).toMatchObject({ counts: [1, 50, 2, 1, 1], source: "connected" });
     await saveRow(who.actor, mine.id, { recordId: id }, fields("https://www.instagram.com/p/Another12/", ["1", "1", "1", "1", "1"]), undefined, tick());
     expect((await rowsOf(who, mine.id)).get(id)).toMatchObject({ counts: [1, 1, 1, 1, 1], source: "manual" });
+  });
+
+  it("never writes 0 views over a number: 0 is Instagram giving no insights yet", async () => {
+    const who = await workspace();
+    const mine = await project(who);
+    const id = await link(who, mine.id, "https://www.instagram.com/p/NoViews12/", ["1001", "67", "16", "5", "2"]);
+    const blind: ImportedNumbers = { views: 0, likes: 68, comments: 16, shares: 0, saves: 0, at: NOW.toISOString() };
+    const api = { ...bundle([post("NoViews12", blind)]), refreshImportedPost: vi.fn(async () => blind) };
+    expect(await refreshProjectInstagram({ projectId: mine.id, which: "all" }, undefined, NOW, api)).toMatchObject({ state: "done", updated: 1 });
+    // Fresh numbers were asked for once; still none, so the typed views, shares and saves stay.
+    expect(api.refreshImportedPost).toHaveBeenCalledWith("imp_NoViews12", "INSTAGRAM");
+    expect((await rowsOf(who, mine.id)).get(id)).toMatchObject({ counts: [1001, 68, 16, 5, 2], source: "connected" });
+
+    // They can still be typed by hand on the connected row, and Instagram's own views replace them once it gives them.
+    await saveRow(who.actor, mine.id, { recordId: id }, fields("https://www.instagram.com/p/NoViews12/", ["1200", "1", "1", "6", "3"]), undefined, tick());
+    expect((await rowsOf(who, mine.id)).get(id)).toMatchObject({ counts: [1200, 68, 16, 6, 3], source: "connected" });
+    await refreshProjectInstagram({ projectId: mine.id, which: "all" }, undefined, hours(1), bundle([post("NoViews12", blind)]));
+    expect((await rowsOf(who, mine.id)).get(id)).toMatchObject({ counts: [999, 99, 2, 3, 4], source: "connected" });
   });
 
   it("changes nothing without a connected Instagram, without bundle.social, or when it does not answer", async () => {

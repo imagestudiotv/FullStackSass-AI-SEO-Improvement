@@ -9,7 +9,7 @@ import { impactBriefs, impactCommitments, impactProjects, impactPublications, me
 import type { Executor, Transaction } from "@/lib/db/types";
 import { storedImagePrefix } from "@/lib/images/storage";
 
-import { METRICS, type Counts } from "./calc";
+import { METRICS, sourceKeeps, type Counts } from "./calc";
 import {
   BRIEFS_MAX,
   COUNT_MAX,
@@ -590,10 +590,10 @@ export function saveRow(actor: Actor, projectId: string, ref: RowRef | null, fie
     const recordedOn = dayOf(fields.recordedOn, utcDay(now));
     const entered = METRICS.map((_, index) => countOf(fields.counts[index])) as Counts;
     const urlChanged = row !== null && urlKey(row.url) !== key;
-    // YouTube counted the first three, the connected Instagram all five; only they change them, until the link is another one.
+    // YouTube counted views, likes and comments; the connected Instagram likes and comments (its views,
+    // shares and saves can be typed when Instagram gives none). Only they change those, until the link is another one.
     const counted = !urlChanged && ((row?.source === "youtube" && channel === "youtube") || (row?.source === "connected" && channel === "instagram")) ? row : null;
-    const kept = counted?.source === "connected" ? 5 : 3;
-    const counts: Counts = counted ? (METRICS.map((_, index) => (index < kept ? counted.counts[index] : entered[index])) as Counts) : entered;
+    const counts: Counts = counted ? (METRICS.map((_, index) => (sourceKeeps(counted.source, index) ? counted.counts[index] : entered[index])) as Counts) : entered;
     const evidence = evidenceFor(fields.evidence, project.id, key);
     if (fields.shareEvidence && !evidence) refuse("evidence_missing");
     const review = Boolean(row && evidence && row.evidence === evidence && row.shareEvidence && (urlChanged || counts.some((value, index) => value !== row.counts[index])));

@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { channelName, counted } from "@/components/impact/parts";
 import { format } from "@/lib/i18n/format";
-import { METRICS } from "@/lib/impact/calc";
+import { METRICS, sourceKeeps } from "@/lib/impact/calc";
 import { COUNT_MAX, IMPACT_BRIEF_KINDS, IMPACT_CHANNELS, TEXT_MAX, type ImpactBriefKind, type ImpactChannel } from "@/lib/impact/config";
 import { addLinksAction, createProjectAction, decidePostsAction, deleteProjectAction, recordBriefAction, removeRowAction, saveBriefAction, saveCommitmentsAction, saveProjectAction, saveResultsAction, saveRowAction } from "@/lib/impact/manage-actions";
 import type { ManageProject, ManageRow } from "@/lib/impact/manage-types";
@@ -273,7 +273,7 @@ function TotalsDialog({ row, onClose }: { row: ManageRow } & Closing) {
   );
 }
 
-/** The five numbers. Empty is "not known". YouTube's own three, and the connected Instagram's five, cannot be typed over. */
+/** The five numbers. Empty is "not known". What YouTube or the connected Instagram read cannot be typed over (sourceKeeps). */
 export function CountFields({ row, article, className }: { row?: ManageRow; article: boolean; className: string }) {
   const { copy, own } = useDesk();
   return (
@@ -290,7 +290,7 @@ export function CountFields({ row, article, className }: { row?: ManageRow; arti
           step={1}
           placeholder={copy.na}
           value={row?.counts[index]}
-          readOnly={((row?.source === "youtube" && index < 3) || row?.source === "connected") && row.counts[index] !== null}
+          readOnly={sourceKeeps(row?.source, index) && row?.counts[index] !== null}
         />
       ))}
     </div>

@@ -21,6 +21,13 @@ export const METRICS = ["views", "likes", "comments", "shares", "saves"] as cons
 export type Metric = (typeof METRICS)[number];
 export type Counts = [views: number | null, likes: number | null, comments: number | null, shares: number | null, saves: number | null];
 
+/** The numbers a source reads itself, which cannot be typed over: YouTube views, likes and comments; the connected Instagram likes and comments. */
+export function sourceKeeps(source: ImpactSource | null | undefined, index: number): boolean {
+  if (source === "youtube") return index < 3;
+  if (source === "connected") return index === 1 || index === 2;
+  return false;
+}
+
 const VIEWS = 0;
 const SHARES = 3;
 

@@ -123,7 +123,7 @@ export const es: ManageCopy = {
     network: "Pegue el enlace de una publicación de RepGet Network. Su nombre y sus cifras vienen de RepGet y se mantienen al día.",
     networkRow: "RepGet cuenta en directo las cifras de esta publicación, así que solo se pueden cambiar su relación y su visibilidad.",
     youtubeRow: "Las visualizaciones, los me gusta y los comentarios vienen de YouTube. Los compartidos y los guardados no son públicos, así que puede introducirlos usted.",
-    connectedRow: "Las cinco cifras vienen de la cuenta de Instagram conectada y se actualizan cada día.",
+    connectedRow: "Los me gusta y los comentarios vienen de la cuenta de Instagram conectada y se actualizan cada día. Las visualizaciones, compartidos y guardados también, cuando Instagram los da; mientras tanto puede escribirlos usted.",
   },
   youtube: {
     on: "Las visualizaciones, los me gusta y los comentarios de YouTube se leen una vez al día.",
