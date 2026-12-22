@@ -112,6 +112,12 @@ describe("the Impact dashboard", () => {
     }
   });
 
+  it("offers no Google Business Profile channel, unless the project already has such a row", () => {
+    expect(text(workspace("tables", { rows: [] }))).not.toContain("Google Business Profile");
+    const kept = { ...project.rows[0], id: "gb-1", recordId: "gb-1", channel: "google_business" as const, url: "https://maps.app.goo.gl/abc" };
+    expect(text(workspace("tables", { rows: [kept] }))).toContain("Google Business Profile");
+  });
+
   it("leaves posts nobody approved out of the totals", () => {
     const waiting = row({ id: "n1", recordId: null, networkPostId: "n1", channel: "network", relationship: "mention", approval: "pending", source: "automatic", counts: [5000, 10, 1, 1, 1] });
     expect(text(workspace("overview", { rows: [...rows, waiting] }))).toContain("228,050");

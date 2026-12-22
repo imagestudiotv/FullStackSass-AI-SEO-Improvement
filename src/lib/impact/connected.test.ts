@@ -317,3 +317,18 @@ describe("a post's row without publisher, account and title", () => {
     expect((await rowsOf(who, mine.id)).get(own)).toMatchObject({ publisher: "Alpine Bakery", title: "Fresh bread" });
   });
 });
+
+describe("Google Business Profile, no longer a channel", () => {
+  it("puts a new Google Maps link under Other, and keeps an older row where it was", async () => {
+    const who = await workspace(false);
+    const mine = await project(who);
+    const added = await saveRow(who.actor, mine.id, null, { ...fields("https://maps.app.goo.gl/abc123", undefined, ""), publisher: "", title: "" }, undefined, tick());
+    if (!added.ok) throw new Error(added.error);
+    expect((await rowsOf(who, mine.id)).get(added.id)).toMatchObject({ channel: "other" });
+
+    const [old] = await test.db.insert(impactPublications).values({ projectId: mine.id, channel: "google_business", publisher: "Alpine Bakery", title: "Our shop", url: "https://maps.app.goo.gl/old123", urlKey: "maps.app.goo.gl/old123", recordedOn: "2026-12-01", views: 5 }).returning();
+    const saved = await saveRow(who.actor, mine.id, { recordId: old.id }, { ...fields("https://maps.app.goo.gl/old123", ["6"], "google_business"), publisher: "", title: "" }, undefined, tick());
+    expect(saved.ok).toBe(true);
+    expect((await rowsOf(who, mine.id)).get(old.id)).toMatchObject({ channel: "google_business", title: "Our shop", counts: [6, null, null, null, null] });
+  });
+});

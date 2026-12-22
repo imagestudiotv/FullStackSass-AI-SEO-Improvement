@@ -6,7 +6,7 @@ import { amount, channelName, counted } from "@/components/impact/parts";
 import { absoluteShareUrl } from "@/lib/club/post-rules";
 import { format } from "@/lib/i18n/format";
 import { countsForRate, externalOf, isConnectedChannel, isRepost, METRICS, socialOf, total, type ConnectedChannel } from "@/lib/impact/calc";
-import { IMPACT_CHANNELS, TEXT_MAX, type ImpactChannel } from "@/lib/impact/config";
+import { offeredChannels, TEXT_MAX, type ImpactChannel } from "@/lib/impact/config";
 import { impactPath } from "@/lib/impact/links";
 import { clearReportAction, publishProjectAction, refreshConnectedAction, refreshVideosAction, removeRowAction, saveRowAction, setInReportAction } from "@/lib/impact/manage-actions";
 import { isPublicRow, type ManageRow } from "@/lib/impact/manage-types";
@@ -290,7 +290,7 @@ export function LinkTables({ channel, editing, onChannel, onEditing }: { channel
         </button>
       </div>
       <div className="picks">
-        {IMPACT_CHANNELS.map((key) => (
+        {offeredChannels([channel, ...rows.map((row) => row.channel)]).map((key) => (
           <button type="button" key={key} aria-pressed={key === channel} onClick={() => onChannel(key)}>
             <ChannelIcon channel={key} />
             {channelName(copy, key)} <small>{rows.filter((row) => row.channel === key).length}</small>

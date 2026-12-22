@@ -96,9 +96,10 @@ const CHANNEL_HOSTS: Record<string, ImpactChannel> = {
   "bsky.social": "bluesky",
   "pin.it": "pinterest",
   "lnkd.in": "linkedin",
-  "maps.app.goo.gl": "google_business",
-  "maps.google.com": "google_business",
-  "g.page": "google_business",
+  // Google Business Profile is no longer a channel (config.ts RETIRED_CHANNELS).
+  "maps.app.goo.gl": "other",
+  "maps.google.com": "other",
+  "g.page": "other",
 };
 
 /** The channel a link belongs to; a website nobody knows is an article (the design's classify). */
@@ -107,7 +108,7 @@ export function channelOf(href: string): ImpactChannel {
   const host = url.hostname.toLowerCase().replace(/^www\./, "");
   const under = (domain: string) => host === domain || host.endsWith(`.${domain}`);
   if (host === "repget.com" && (/^\/(?:[a-z]{2}\/)?(?:network|community|post)(?:\/|$)/i.test(url.pathname) || url.pathname.includes("/@"))) return "network";
-  if (/^google\.[a-z.]+$/.test(host) && url.pathname.startsWith("/maps")) return "google_business";
+  if (/^google\.[a-z.]+$/.test(host) && url.pathname.startsWith("/maps")) return "other";
   if (/^(?:[a-z]+\.)?pinterest\.[a-z.]+$/.test(host)) return "pinterest";
   for (const [domain, channel] of Object.entries(CHANNEL_HOSTS)) if (under(domain)) return channel;
   return IMPACT_CHANNELS.find((channel) => !["network", "google_business", "article", "other"].includes(channel) && under(`${CHANNEL_LOOK[channel].name.toLowerCase()}.com`)) ?? "article";
@@ -225,10 +226,10 @@ export function postKeys(channel: ImpactChannel, raw: string | null | undefined)
         // /profile/name/post/3kabc.
         return host === "bsky.app" ? after(parts, ["post"]).map((key) => key.toLowerCase()).filter((key) => BLUESKY_KEY.test(key)) : [];
       case "linkedin": {
-        // /feed/update/urn:li:activity:123, /posts/name_title-activity-123-AbCd, /embed/feed/update/urn:li:share:123.
+        // /feed/update/urn:li:activity:123, /posts/name_title-activity-123-AbCd, /posts/name_activity-123-AbCd, /embed/feed/update/urn:li:share:123.
         if (host !== "linkedin.com") return [];
         const path = parts.join("/");
-        return [...path.matchAll(/urn:li:(?:activity|share|ugcPost):(\d{5,25})/gi), ...path.matchAll(/-(?:activity|share|ugcPost)-(\d{5,25})(?:-|$)/gi)].map((match) => match[1]);
+        return [...path.matchAll(/urn:li:(?:activity|share|ugcPost):(\d{5,25})/gi), ...path.matchAll(/(?:^|[-_/])(?:activity|share|ugcPost)-(\d{5,25})(?:-|$|\/)/gi)].map((match) => match[1]);
       }
       case "facebook": {
         // /page/posts/123 or pfbid..., /page/videos/title/123, /reel/123, /watch?v=123, permalink.php?story_fbid=..., photo.php?fbid=...

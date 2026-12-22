@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { importedKeys, instagramCode, postKeys, titleFromUrl, urlKey } from "./links";
+import { channelOf, importedKeys, instagramCode, postKeys, titleFromUrl, urlKey } from "./links";
 
 describe("a first title for a link", () => {
   it("reads the words of an address", () => {
@@ -55,6 +55,8 @@ describe("a connected platform's post, from the link people copy", () => {
       ["bluesky", "https://bsky.app/profile/bakery.bsky.social/post/3kabcdefg2x", ["3kabcdefg2x"]],
       ["linkedin", "https://www.linkedin.com/feed/update/urn:li:activity:7100000000000000001/", ["7100000000000000001"]],
       ["linkedin", "https://www.linkedin.com/posts/bakery_fresh-bread-activity-7100000000000000001-AbCd", ["7100000000000000001"]],
+      ["linkedin", "https://www.linkedin.com/posts/jane-doe_activity-7100000000000000003-Xy_Z?utm_source=share&utm_medium=member_desktop", ["7100000000000000003"]],
+      ["linkedin", "https://www.linkedin.com/posts/bakery_ugcPost-7100000000000000004-AbCd", ["7100000000000000004"]],
       ["facebook", "https://www.facebook.com/bakery/posts/pfbid02abcDEFghiJKLmnoPQR", ["pfbid02abcDEFghiJKLmnoPQR"]],
       ["facebook", "https://www.facebook.com/bakery/videos/fresh-bread/1234567890123/", ["1234567890123"]],
       ["facebook", "https://www.facebook.com/reel/1234567890123", ["1234567890123"]],
@@ -85,5 +87,11 @@ describe("a connected platform's post, from the link people copy", () => {
     expect(importedKeys("linkedin", null, "urn:li:ugcPost:7100000000000000002")).toEqual(["7100000000000000002"]);
     expect(importedKeys("tiktok", null, "7312345678901234567")).toEqual(["7312345678901234567"]);
     expect(importedKeys("threads", "https://www.threads.net/@example/post/abcDE1", "17890000000000000")).toEqual(["abcDE1"]);
+  });
+});
+
+describe("a Google Maps link", () => {
+  it("goes to Other: Google Business Profile is no longer a channel", () => {
+    for (const link of ["https://maps.app.goo.gl/abc123", "https://www.google.com/maps/place/Bakery", "https://g.page/bakery", "https://maps.google.com/?cid=123"]) expect(channelOf(link), link).toBe("other");
   });
 });
