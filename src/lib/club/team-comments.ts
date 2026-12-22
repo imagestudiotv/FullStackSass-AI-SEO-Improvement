@@ -16,9 +16,9 @@ import { sameAccount } from "./ownership";
 import {
   checkedTeamComment,
   pickTeamProfiles,
-  TEAM_COMMENT_WINDOWS,
   TEAM_COMMENTS_CONTROL_KEY,
   TEAM_COMMENTS_EVENT,
+  teamCommentCount,
   teamCommentDelays,
   teamCommentInstructions,
   teamCommentMaterial,
@@ -30,9 +30,10 @@ import {
  * (Daniel, 22 Dec 2026; docs/network.md "Automatic comments from the team
  * profiles"). The job (inngest/functions/club-team-comments.ts):
  *
- *   plan (who comments when: three different team profiles, at random
- *   15-28 min, 1.5-4 h and 4.4-7 h after publishing) -> write the three
- *   comments (one AI call) -> at each time, post one comment.
+ *   plan (how many: 1, 2 or 3 at random; who and when: that many different
+ *   team profiles, at random 15-28 min, 1.5-4 h and 4.4-7 h after
+ *   publishing, the first windows) -> write them (one AI call) -> at each
+ *   time, post one comment.
  *
  * - OFF unless Admin -> Growth Club's switch (platform_controls
  *   "network_team_comments") is on: nothing is queued, and every step asks
@@ -115,8 +116,8 @@ async function planRows(postId: string, executor: Executor): Promise<TeamComment
 }
 
 /**
- * Who comments when: up to three different team profiles, one in each
- * window, timed from when the post was published. A post planned before
+ * Who comments when: 1, 2 or 3 different team profiles (teamCommentCount),
+ * one in each of the first windows, timed from when the post was published. A post planned before
  * keeps its plan (the rows are read back, never drawn again).
  */
 export async function planTeamComments(
@@ -136,7 +137,7 @@ export async function planTeamComments(
     if (!(await sameAccount({ userId: member.ownerUserId, profileId: member.profileId }, post.profileId, executor))) team.push(member);
   }
   if (team.length === 0) return { skipped: "no_team" };
-  const chosen = pickTeamProfiles(team, TEAM_COMMENT_WINDOWS.length, random);
+  const chosen = pickTeamProfiles(team, teamCommentCount(random), random);
   const delays = teamCommentDelays(random);
   await executor
     .insert(clubTeamComments)
