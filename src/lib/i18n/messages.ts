@@ -76,6 +76,8 @@ export type Messages = {
     websiteCreation: string;
     websiteImprovements: string;
     freeCheck: string;
+    /** The 30 day plan, /plan (Daniel, 2026-12-23). */
+    startPlan: string;
     freeTools: string;
     pricing: string;
     blog: string;
@@ -3555,6 +3557,7 @@ const en: Messages = {
     websiteCreation: "Website creation",
     websiteImprovements: "Website improvements",
     freeCheck: "Free website check",
+    startPlan: "Start your plan",
     freeTools: "Free tools",
     pricing: "Pricing",
     blog: "Blog",
@@ -6864,6 +6867,7 @@ const es: Messages = {
     websiteCreation: "Creación de sitios web",
     websiteImprovements: "Mejoras de sitios web",
     freeCheck: "Análisis gratuito de su web",
+    startPlan: "Empezar mi plan",
     freeTools: "Herramientas gratuitas",
     pricing: "Precios",
     blog: "Blog",
@@ -10188,6 +10192,7 @@ const fr: Messages = {
     websiteCreation: "Création de sites web",
     websiteImprovements: "Amélioration de site web",
     freeCheck: "Analyse gratuite de votre site",
+    startPlan: "Commencer mon plan",
     freeTools: "Outils gratuits",
     pricing: "Tarifs",
     blog: "Blog",
@@ -13507,6 +13512,7 @@ const it: Messages = {
     websiteCreation: "Creazione di siti web",
     websiteImprovements: "Miglioramenti del sito",
     freeCheck: "Analisi gratuita del suo sito",
+    startPlan: "Inizia il mio piano",
     freeTools: "Strumenti gratuiti",
     pricing: "Prezzi",
     blog: "Blog",
@@ -16830,6 +16836,7 @@ const de: Messages = {
     websiteCreation: "Website-Erstellung",
     websiteImprovements: "Website-Verbesserungen",
     freeCheck: "Kostenlose Website-Analyse",
+    startPlan: "Meinen Plan starten",
     freeTools: "Kostenlose Werkzeuge",
     pricing: "Preise",
     blog: "Blog",
@@ -20148,6 +20155,7 @@ const ro: Messages = {
     websiteCreation: "Creare de site-uri",
     websiteImprovements: "Îmbunătățiri de site",
     freeCheck: "Analiză gratuită a site-ului",
+    startPlan: "Începe planul meu",
     freeTools: "Instrumente gratuite",
     pricing: "Prețuri",
     blog: "Blog",

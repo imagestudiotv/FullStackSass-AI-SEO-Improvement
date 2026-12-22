@@ -449,6 +449,8 @@ export function MarketingFooterLinks({ chrome, impact = false }: { chrome: SiteC
         // Beside it (Daniel, 2026-12-11).
         { href: href("/website-improvements"), label: t.footer.websiteImprovements },
         { href: href("/audit"), label: t.footer.freeCheck },
+        // The 30 day plan (Daniel, 2026-12-23).
+        { href: href("/plan"), label: t.footer.startPlan },
         { href: href("/tools"), label: t.footer.freeTools },
         { href: href("/pricing"), label: t.footer.pricing },
         // The product pages, each in the visitor's language.
