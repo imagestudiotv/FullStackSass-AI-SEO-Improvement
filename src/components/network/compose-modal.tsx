@@ -18,12 +18,14 @@ import {
   type ComposeStart,
 } from "@/lib/club/compose-fields";
 import { announcePoints } from "@/components/points/announce";
+import { NETWORK_POST_EDIT_MINUTES } from "@/lib/club/config";
 import { postImageLimitAction, publishFeedPostAction, updateFeedPostAction } from "@/lib/club/feed-actions";
 import { mediaProblem } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_FEED_COPY } from "@/lib/i18n/dec17-network-feed";
 import { DEC19_NETWORK_COPY } from "@/lib/i18n/dec19-network";
+import { DEC22_NETWORK_COPY } from "@/lib/i18n/dec22-network";
 import { plural } from "@/lib/i18n/format";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 import { smallest } from "@/lib/images/small-copy";
@@ -401,6 +403,10 @@ export function ComposeModal({
         if (result.error === "signin") {
           saveDraft(format, fields);
           setJoining(true);
+          return;
+        }
+        if (result.error === "edit_closed") {
+          toast.error(plural(DEC22_NETWORK_COPY[locale].edit.closed, NETWORK_POST_EDIT_MINUTES, { minutes: NETWORK_POST_EDIT_MINUTES }));
           return;
         }
         toast.error(copy.errors[result.error] ?? (words.errors as Record<string, string>)[result.error] ?? copy.errors.generic);

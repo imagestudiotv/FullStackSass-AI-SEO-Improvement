@@ -1,0 +1,5 @@
+/* Daniel's ticket of 22 Dec 2026 (docs/network.md). Scoped under .rgn like the rest of the Network. */
+
+/* The post menu's "Edit post" with the minutes left under it. */
+.rgn .popup .n22-menu-two{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rgn .popup .n22-menu-two small{font-size:11px;line-height:1.35;color:var(--muted);font-weight:400}

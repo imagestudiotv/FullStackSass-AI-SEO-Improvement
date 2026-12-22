@@ -102,7 +102,7 @@ describe("a post with its own fields", () => {
     expect(await updateKindPost({ userId: other.userId, postId: id, post: wanted() })).toEqual({ ok: false, error: "not_found" });
     expect(await updateKindPost({ userId: one.userId, postId: id, post: { kind: "intro", title: "x", body: "y" } })).toEqual({ ok: false, error: "not_found" });
     expect(await updatePost({ userId: one.userId, postId: id, body: "Plain" })).toEqual({ ok: false, error: "not_found" });
-    expect(await updateKindPost({ userId: one.userId, postId: id, post: wanted("hiring", { title: "Hiring", location: "Spain" }) })).toEqual({ ok: true });
+    expect(await updateKindPost({ userId: one.userId, postId: id, post: wanted("hiring", { title: "Hiring", location: "Spain" }), now: at(0.25) })).toEqual({ ok: true });
     expect(await getPost(id)).toMatchObject({ title: "Hiring", opportunity: { category: "hiring", theme: "hiring", location: "Spain" } });
     // A plain post is not turned into one either.
     const plain = await createPost({ userId: one.userId, profileId: one.id, body: "Plain" });
@@ -118,7 +118,7 @@ describe("an introduction's \"open to\"", () => {
     const one = await business({ openTo: ["partnerships"] });
     const id = await publish(one, intro(["new_clients"]));
     expect(await openTo(one)).toEqual(["new_clients", "partnerships"]);
-    expect(await updateKindPost({ userId: one.userId, postId: id, post: intro(["networking"]) })).toEqual({ ok: true });
+    expect(await updateKindPost({ userId: one.userId, postId: id, post: intro(["networking"]), now: at(0.25) })).toEqual({ ok: true });
     expect([...((await openTo(one)) as string[])].sort()).toEqual(["networking", "new_clients", "partnerships"]);
     expect(await getPost(id)).toMatchObject({ details: { openTo: ["networking"] } });
   });
@@ -213,7 +213,7 @@ describe("Business Opportunities", () => {
     expect((await listFeed({ sort: "latest", limit: 5 }))[0]).toMatchObject({ id, opportunity: { status: "closed" } });
     expect(await listFeed({ sort: "latest", limit: 5, kind: "opportunity" })).toEqual([]);
     // An edit does not open it again.
-    await updateKindPost({ userId: one.userId, postId: id, post: wanted("services", { title: "New words" }) });
+    expect(await updateKindPost({ userId: one.userId, postId: id, post: wanted("services", { title: "New words" }), now: at(0.25) })).toEqual({ ok: true });
     expect((await getPost(id))?.opportunity?.status).toBe("closed");
     expect(await setOpportunityStatus({ userId: one.userId, postId: id, status: "open" })).toBe(true);
     expect((await test.db.select({ closedAt: clubOpportunities.closedAt }).from(clubOpportunities))[0].closedAt).toBeNull();

@@ -612,3 +612,13 @@ takes votes for as long as its post is live (`polls.ts` `votePoll` has no time c
 "Voting duration" any more and no card says "Voting closes". Migration `0136_network_polls_open` clears the end of
 the polls published between 16 and 22 Dec 2026 (`club_polls.ends_at` stays in the table, always null; safe to run
 twice). A poll can still be edited only until its first vote.
+
+### Editing only in the first 30 minutes
+
+"Posts can be edited within 30 minutes, after this period clients can't edit posts anymore." `config.ts`
+`NETWORK_POST_EDIT_MINUTES` (30), rule in `edit-window.ts` (pure): open while `now < created_at + 30 min`; an edit
+does not move the window. The server refuses later edits of every kind (`feed.ts` `updatePost`, `kind-posts.ts`
+`updateKindPost`: error `edit_closed`, after the ownership check, before a poll's "nobody voted yet" check), and the
+post window says so (`DEC22_NETWORK_COPY.edit.closed`, 6 languages). The post's "..." menu offers "Edit post" only
+inside the window, with "You can edit it for N more minutes." under it (worked out when the menu opens). An
+administrator's remove/restore is not limited.

@@ -96,7 +96,7 @@ export function PostCard({
   const poster = post.videoCoverUrl ? smallest(post.videoCoverUrl) : still?.url;
   const discussion = postPath(locale, post.id);
   const shareUrl = `${SHARE_ORIGIN}${discussion}`;
-  const edit: PostEditData | null = manage ? { ...editStart(post, images, engage?.poll ? { options: [...engage.poll.options] } : null), votes: engage?.poll?.total ?? 0 } : null;
+  const edit: PostEditData | null = manage ? { ...editStart(post, images, engage?.poll ? { options: [...engage.poll.options] } : null), votes: engage?.poll?.total ?? 0, createdAt: new Date(post.createdAt).toISOString() } : null;
   const mine = own && !signIn;
   const special = post.kind === "intro" || post.kind === "opportunity" || post.kind === "launch" || post.kind === "growth";
   const topAction = paid

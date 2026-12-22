@@ -7,6 +7,7 @@ import { clubHiddenPosts, clubOpportunities, clubPolls, clubPollVotes, clubPostI
 import type { Executor } from "@/lib/db/types";
 
 import { POSTS_PER_DAY } from "./config";
+import { canEditPost } from "./edit-window";
 import { profileWebsiteUrl } from "./handles";
 import { textPieces } from "./linkify";
 import { listedProfileSql } from "./listing";
@@ -307,21 +308,23 @@ export async function createPost(
   return { ok: true, id: row.id };
 }
 
-export type EditError = "not_found" | "poll_locked" | "options" | ContentError;
+export type EditError = "not_found" | "edit_closed" | "poll_locked" | "options" | ContentError;
 
 /**
  * The author edits a live post (design "Edit post"): its text, photo, video
  * or background, and a poll's question and options - but never a poll once
- * someone has voted. Its link is kept. edited_at records the change. The
+ * someone has voted, and nothing after the first NETWORK_POST_EDIT_MINUTES
+ * (edit-window.ts, Daniel 22 Dec 2026: "edit_closed"). Its link is kept. edited_at records the change. The
  * kinds with fields of their own are edited in kind-posts.ts.
  */
 export async function updatePost(
   input: { userId: string; postId: string; poll?: { options: string[] } | null; now?: Date } & PostContentInput,
   executor: Executor = db,
 ): Promise<{ ok: true } | { ok: false; error: EditError }> {
-  const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId, imageUrl: clubPosts.imageUrl, videoUrl: clubPosts.videoUrl, videoCoverUrl: clubPosts.videoCoverUrl, kind: clubPosts.kind }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), live)).limit(1);
+  const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId, imageUrl: clubPosts.imageUrl, videoUrl: clubPosts.videoUrl, videoCoverUrl: clubPosts.videoCoverUrl, kind: clubPosts.kind, createdAt: clubPosts.createdAt }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), live)).limit(1);
   if (!post || (post.kind !== "post" && post.kind !== "poll") || !(await canActAs(input.userId, post.profileId, executor))) return { ok: false, error: "not_found" };
   const now = input.now ?? new Date();
+  if (!canEditPost(post.createdAt, now)) return { ok: false, error: "edit_closed" };
   const [poll] = await executor.select({ postId: clubPolls.postId }).from(clubPolls).where(eq(clubPolls.postId, post.id)).limit(1);
   if (poll) {
     const [votes] = await executor.select({ n: sql<number>`count(*)::int` }).from(clubPollVotes).where(eq(clubPollVotes.postId, post.id));
