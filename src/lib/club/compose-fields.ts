@@ -54,7 +54,6 @@ export type ComposeFields = {
   trend: string;
   source: string;
   options: string[];
-  hours: number;
 };
 
 export type ComposeDrafts = Partial<Record<ComposeFormat, ComposeFields>>;
@@ -80,7 +79,6 @@ export function emptyFields(): ComposeFields {
     trend: "",
     source: "",
     options: ["", "", "", ""],
-    hours: 24,
   };
 }
 
@@ -189,7 +187,7 @@ export function composeInput(
     asProfileId,
   };
   if (isTextFormat(format)) return { ...base, mode: format === "background" ? "background" : "normal" };
-  if (format === "poll") return { ...base, mode: "poll", pollOptions: pollOptions(fields), pollHours: fields.hours };
+  if (format === "poll") return { ...base, mode: "poll", pollOptions: pollOptions(fields) };
   return { ...base, mode: "normal", kind: kindInput(format as KindInput["kind"], fields) };
 }
 
@@ -267,8 +265,6 @@ export function unpackDraft(raw: string | null): { format: ComposeFormat; fields
     const item = given?.[key];
     if (key === "options") {
       if (Array.isArray(item)) fields.options = [...item.slice(0, 6).map((option) => String(option).slice(0, 100)), "", "", "", ""].slice(0, Math.max(4, Math.min(6, item.length)));
-    } else if (key === "hours") {
-      if (item === 24 || item === 72 || item === 168) fields.hours = item;
     } else if (key === "background") {
       if (isBackgroundKey(item)) fields.background = item;
     } else if (key === "category") {

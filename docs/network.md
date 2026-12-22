@@ -602,3 +602,13 @@ the cards include them. Reputation, streaks, achievements, the order of "Recomme
 
 **Phones**: the fixed bottom bar's room is under the site's footer (`shell.css`), not between the page and the
 footer; "Recommended / Latest" stands beside "Community feed".
+
+## Daniel's ticket of 22 Dec 2026
+
+### Polls never close
+
+"Pool votes should not having expiring vote time. Make sure also old pool can be voted for unlimited time." A poll
+takes votes for as long as its post is live (`polls.ts` `votePoll` has no time check). The post window has no
+"Voting duration" any more and no card says "Voting closes". Migration `0136_network_polls_open` clears the end of
+the polls published between 16 and 22 Dec 2026 (`club_polls.ends_at` stays in the table, always null; safe to run
+twice). A poll can still be edited only until its first vote.

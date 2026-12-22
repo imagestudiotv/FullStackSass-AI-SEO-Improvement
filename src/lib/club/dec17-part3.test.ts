@@ -264,15 +264,19 @@ describe("an answer to an opportunity", () => {
   });
 });
 
-describe("a poll's time", () => {
-  it("closes the voting; a poll from before stays open", async () => {
-    const [author, voter, late] = [await business(), await business(), await business()];
-    const made = await createPollPost({ userId: author.userId, profileId: author.id, question: "Which?", options: ["One", "Two"], hours: 24, now: NOW });
+describe("a poll never closes (22 Dec 2026)", () => {
+  it("takes votes at any time, new polls get no end and old ones lose theirs", async () => {
+    const [author, voter, late, older] = [await business(), await business(), await business(), await business()];
+    const made = await createPollPost({ userId: author.userId, profileId: author.id, question: "Which?", options: ["One", "Two"], now: NOW });
     const id = (made as { id: string }).id;
-    expect(await votePoll({ userId: voter.userId, profileId: voter.id, postId: id, option: 1, now: at(23) })).toMatchObject({ ok: true, poll: { mine: 1, closed: false, endsAt: at(24).toISOString() } });
-    expect(await votePoll({ userId: late.userId, profileId: late.id, postId: id, option: 0, now: at(24) })).toMatchObject({ ok: false, error: "closed", poll: { counts: [0, 1], closed: true, mine: null } });
-    await test.db.update(clubPolls).set({ endsAt: null }).where(eq(clubPolls.postId, id));
-    expect((await pollsFor([id], [], undefined, at(10_000))).get(id)).toMatchObject({ endsAt: null, closed: false });
+    expect((await test.db.select({ endsAt: clubPolls.endsAt }).from(clubPolls).where(eq(clubPolls.postId, id)))[0]).toEqual({ endsAt: null });
+    expect(await votePoll({ userId: voter.userId, profileId: voter.id, postId: id, option: 1, now: at(23) })).toMatchObject({ ok: true, poll: { mine: 1 } });
+    // A year later the poll still counts a vote.
+    expect(await votePoll({ userId: late.userId, profileId: late.id, postId: id, option: 0, now: at(24 * 365) })).toMatchObject({ ok: true, poll: { counts: [1, 1], mine: 0 } });
+    // A poll published between 16 and 22 Dec 2026 still has its old end: it takes votes after it too.
+    await test.db.update(clubPolls).set({ endsAt: at(24) }).where(eq(clubPolls.postId, id));
+    expect(await votePoll({ userId: older.userId, profileId: older.id, postId: id, option: 1, now: at(48) })).toMatchObject({ ok: true, poll: { counts: [1, 2] } });
+    expect((await pollsFor([id], [])).get(id)).not.toHaveProperty("closed");
   });
 });
 
@@ -282,7 +286,7 @@ describe("the feed's buttons", () => {
     const growth: KindInput = { kind: "growth", title: "Up", body: "How #Growth", period: "May", metrics: [{ name: "Visitors", value: "5" }], source: "Own records" };
     const older = await publish(one, growth, at(0));
     const newer = await publish(one, { ...growth, body: "How" }, at(1));
-    const poll = await createPollPost({ userId: one.userId, profileId: one.id, question: "Which?", options: ["One", "Two"], hours: 72 });
+    const poll = await createPollPost({ userId: one.userId, profileId: one.id, question: "Which?", options: ["One", "Two"] });
     await publish(one, { kind: "launch", title: "New", body: "Ready.", link: "https://shop.example" });
     const list = async (options: Partial<Parameters<typeof listFeed>[0]>) => (await listFeed({ sort: "latest", limit: 20, ...options })).map((post) => post.id);
     expect(await list({})).toHaveLength(4);

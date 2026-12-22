@@ -3,7 +3,7 @@
 import { useRef, type ChangeEvent, type ReactNode } from "react";
 
 import { composeTextLimit, FIRST_BACKGROUNDS, type ComposeField, type ComposeFields, type ComposeFormat } from "@/lib/club/compose-fields";
-import { GROWTH_PERIOD_MAX, GROWTH_SOURCE_MAX, KIND_TITLE_MAX, LOCATION_MAX, METRIC_NAME_MAX, METRIC_VALUE_MAX, OPEN_TO_KEYS, OPPORTUNITY_CATEGORIES, POLL_DURATIONS, type OpportunityCategory } from "@/lib/club/post-kinds";
+import { GROWTH_PERIOD_MAX, GROWTH_SOURCE_MAX, KIND_TITLE_MAX, LOCATION_MAX, METRIC_NAME_MAX, METRIC_VALUE_MAX, OPEN_TO_KEYS, OPPORTUNITY_CATEGORIES, type OpportunityCategory } from "@/lib/club/post-kinds";
 import { BACKGROUND_SWATCHES, backgroundCss, type BackgroundKey } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
@@ -26,7 +26,6 @@ import { VideoCover, type Cover } from "./video-cover";
 type Problem = { field: ComposeField; text: string } | null;
 
 const PALETTE: readonly BackgroundKey[] = [...FIRST_BACKGROUNDS, ...BACKGROUND_SWATCHES.filter((key): key is BackgroundKey => key !== "" && !FIRST_BACKGROUNDS.includes(key))];
-const DURATION_NAMES = { 24: "h24", 72: "h72", 168: "h168" } as const;
 const MAX_OPTIONS = 6;
 
 /** The options shown as needed; the others say "(optional)". */
@@ -39,7 +38,6 @@ export function ComposeForm({
   fields,
   set,
   problem,
-  editing,
   photos,
   picture,
   maxPhotos,
@@ -61,7 +59,6 @@ export function ComposeForm({
   fields: ComposeFields;
   set: (change: Partial<ComposeFields>) => void;
   problem: Problem;
-  editing: boolean;
   photos: ReturnType<typeof usePhotoDraft>;
   picture: ReturnType<typeof usePhotoDraft>;
   maxPhotos: number;
@@ -315,8 +312,6 @@ export function ComposeForm({
               <ComposerIcon name="more" /> {feed.pollAdd}
             </button>
           ) : null}
-          {/* A published poll keeps the end it got. */}
-          {editing ? null : choice("hours", copy.duration, fields.hours, POLL_DURATIONS.map((hours) => ({ value: hours as number, label: copy.durations[DURATION_NAMES[hours]] })), (hours) => set({ hours }))}
           <p className="n17-hint">{feed.pollNote}</p>
         </>
       );

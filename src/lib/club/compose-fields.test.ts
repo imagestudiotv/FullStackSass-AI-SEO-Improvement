@@ -56,8 +56,10 @@ describe("what is sent", () => {
     expect(composeInput("background", fields({ text: "Big" }), media, null)).toMatchObject({ mode: "background", images: [], background: emptyFields().background });
   });
 
-  it("sends a poll's filled choices and its time", () => {
-    expect(composeInput("poll", fields({ text: "Which?", options: ["One", " Two ", "", ""], hours: 72 }), media, null)).toMatchObject({ mode: "poll", pollOptions: ["One", "Two"], pollHours: 72, images: [] });
+  it("sends a poll's filled choices and no time (polls never close)", () => {
+    const sent = composeInput("poll", fields({ text: "Which?", options: ["One", " Two ", "", ""] }), media, null);
+    expect(sent).toMatchObject({ mode: "poll", pollOptions: ["One", "Two"], images: [] });
+    expect(sent).not.toHaveProperty("pollHours");
   });
 
   it("sends a kind's own fields, and an opportunity's picture only when chosen", () => {
@@ -84,7 +86,7 @@ describe("the window's drafts", () => {
     expect(unpackDraft(JSON.stringify({ mode: "normal", text: "Hi", pollOptions: ["", ""] }))).toMatchObject({ format: "post", fields: { text: "Hi" } });
     expect(unpackDraft("{broken")).toBeNull();
     expect(unpackDraft("null")).toBeNull();
-    expect(unpackDraft(JSON.stringify({ format: "nope", fields: { text: 5, hours: 1, category: "spam" } }))).toMatchObject({ format: "post", fields: { text: "", hours: 24, category: "partnerships" } });
+    expect(unpackDraft(JSON.stringify({ format: "nope", fields: { text: 5, hours: 1, category: "spam" } }))).toMatchObject({ format: "post", fields: { text: "", category: "partnerships" } });
   });
 });
 

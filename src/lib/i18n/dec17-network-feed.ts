@@ -102,8 +102,6 @@ export type Dec17FeedCopy = {
     option: string;
     optionOptional: string;
     optionHints: [string, string, string, string];
-    duration: string;
-    durations: { h24: string; h72: string; h168: string };
   };
   errors: {
     title: string;
@@ -153,9 +151,6 @@ export type Dec17FeedCopy = {
     chart: string;
     read: string;
     poll: string;
-    pollEnds: string;
-    pollEnded: string;
-    pollClosed: string;
   };
 };
 
@@ -278,8 +273,6 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       option: "Option {n}",
       optionOptional: "Option {n} (optional)",
       optionHints: ["More customers", "Better visibility", "New partnerships", "More time"],
-      duration: "Voting duration",
-      durations: { h24: "24 hours", h72: "3 days", h168: "7 days" },
     },
     errors: {
       title: "Write a headline of up to 150 characters.",
@@ -329,9 +322,6 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       chart: "Chart of the values the member entered",
       read: "Read the story",
       poll: "Community poll",
-      pollEnds: "Voting closes {date} UTC",
-      pollEnded: "Voting closed {date} UTC",
-      pollClosed: "Voting in this poll has closed.",
     },
   },
   es: {
@@ -449,8 +439,6 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       option: "Opción {n}",
       optionOptional: "Opción {n} (opcional)",
       optionHints: ["Más clientes", "Mejor visibilidad", "Nuevas alianzas", "Más tiempo"],
-      duration: "Duración de la votación",
-      durations: { h24: "24 horas", h72: "3 días", h168: "7 días" },
     },
     errors: {
       title: "Escriba un título de hasta 150 caracteres.",
@@ -500,9 +488,6 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       chart: "Gráfico de los valores indicados por el miembro",
       read: "Leer la historia",
       poll: "Encuesta de la comunidad",
-      pollEnds: "La votación se cierra el {date} UTC",
-      pollEnded: "La votación se cerró el {date} UTC",
-      pollClosed: "La votación de esta encuesta está cerrada.",
     },
   },
   fr: {
@@ -620,8 +605,6 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       option: "Option {n}",
       optionOptional: "Option {n} (facultatif)",
       optionHints: ["Plus de clients", "Une meilleure visibilité", "De nouveaux partenariats", "Plus de temps"],
-      duration: "Durée du vote",
-      durations: { h24: "24 heures", h72: "3 jours", h168: "7 jours" },
     },
     errors: {
       title: "Écrivez un titre de 150 caractères au plus.",
@@ -671,9 +654,6 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       chart: "Graphique des valeurs saisies par le membre",
       read: "Lire l’histoire",
       poll: "Sondage de la communauté",
-      pollEnds: "Le vote se termine le {date} UTC",
-      pollEnded: "Le vote s’est terminé le {date} UTC",
-      pollClosed: "Le vote de ce sondage est terminé.",
     },
   },
   it: {
@@ -791,8 +771,6 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       option: "Opzione {n}",
       optionOptional: "Opzione {n} (facoltativa)",
       optionHints: ["Più clienti", "Più visibilità", "Nuove partnership", "Più tempo"],
-      duration: "Durata della votazione",
-      durations: { h24: "24 ore", h72: "3 giorni", h168: "7 giorni" },
     },
     errors: {
       title: "Scriva un titolo di massimo 150 caratteri.",
@@ -842,9 +820,6 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       chart: "Grafico dei valori inseriti dal membro",
       read: "Leggi la storia",
       poll: "Sondaggio della community",
-      pollEnds: "La votazione chiude il {date} UTC",
-      pollEnded: "La votazione si è chiusa il {date} UTC",
-      pollClosed: "La votazione di questo sondaggio è chiusa.",
     },
   },
   de: {
@@ -962,8 +937,6 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       option: "Antwort {n}",
       optionOptional: "Antwort {n} (optional)",
       optionHints: ["Mehr Kunden", "Bessere Sichtbarkeit", "Neue Partnerschaften", "Mehr Zeit"],
-      duration: "Dauer der Abstimmung",
-      durations: { h24: "24 Stunden", h72: "3 Tage", h168: "7 Tage" },
     },
     errors: {
       title: "Schreiben Sie eine Überschrift mit höchstens 150 Zeichen.",
@@ -1013,9 +986,6 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       chart: "Diagramm der Werte, die das Mitglied eingegeben hat",
       read: "Die Geschichte lesen",
       poll: "Community-Umfrage",
-      pollEnds: "Abstimmung bis {date} UTC",
-      pollEnded: "Abstimmung beendet am {date} UTC",
-      pollClosed: "Die Abstimmung in dieser Umfrage ist beendet.",
     },
   },
   ro: {
@@ -1133,8 +1103,6 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       option: "Opțiunea {n}",
       optionOptional: "Opțiunea {n} (opțional)",
       optionHints: ["Mai mulți clienți", "Vizibilitate mai bună", "Parteneriate noi", "Mai mult timp"],
-      duration: "Durata votului",
-      durations: { h24: "24 de ore", h72: "3 zile", h168: "7 zile" },
     },
     errors: {
       title: "Scrieți un titlu de cel mult 150 de caractere.",
@@ -1184,9 +1152,6 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       chart: "Graficul valorilor introduse de membru",
       read: "Citiți povestea",
       poll: "Sondajul comunității",
-      pollEnds: "Votul se încheie la {date} UTC",
-      pollEnded: "Votul s-a încheiat la {date} UTC",
-      pollClosed: "Votul la acest sondaj s-a încheiat.",
     },
   },
 };

@@ -90,8 +90,6 @@ export type ComposeInput = {
   /** The video's chosen cover, uploaded like a photo (19 Dec 2026); null: the automatic still. */
   videoCoverUrl?: string | null;
   pollOptions?: string[];
-  /** How long a new poll is open, in hours (post-kinds.ts POLL_DURATIONS). */
-  pollHours?: number | null;
   /** An introduction, an opportunity, a launch or a growth story: its own fields (16 Dec 2026); `body` is then not read. */
   kind?: KindInput | null;
   asProfileId?: string | null;
@@ -120,7 +118,7 @@ export async function publishFeedPostAction(input: ComposeInput): Promise<{ ok: 
   } else if (input.mode === "poll") {
     const options = Array.isArray(input.pollOptions) ? input.pollOptions.slice(0, 12).map(String) : [];
     if (!pollDraftValid(String(input.body ?? ""), options)) return { ok: false, error: "options" };
-    result = await createPollPost({ userId: id, profileId: acting.id, question: String(input.body ?? ""), options, hours: Number(input.pollHours) || null });
+    result = await createPollPost({ userId: id, profileId: acting.id, question: String(input.body ?? ""), options });
   } else {
     const background = input.mode === "background" ? (input.background ?? null) : null;
     const images = await postImagesOf(input);

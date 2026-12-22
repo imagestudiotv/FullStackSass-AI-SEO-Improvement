@@ -523,7 +523,6 @@ export function ComposeModal({
                 fields={fields}
                 set={set}
                 problem={shown}
-                editing={editing}
                 photos={photos}
                 picture={picture}
                 maxPhotos={maxPhotos}
@@ -560,7 +559,6 @@ export function ComposeModal({
                 photos={photos.tiles}
                 picture={picture.tiles}
                 video={video ? { ...video, cover: cover?.preview ?? null } : null}
-                editing={editing}
               />
               {editing ? null : <p className="n17-hint">{opportunityOnly ? words.window.opportunityNote : words.window.note}</p>}
               <div className="n17-compose-jump">

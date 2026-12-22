@@ -33,7 +33,6 @@ export function ComposePreview({
   photos,
   picture,
   video,
-  editing,
 }: {
   locale: Locale;
   format: ComposeFormat;
@@ -44,7 +43,6 @@ export function ComposePreview({
   picture: PhotoTile[];
   /** `cover`: the chosen cover's picture; null: the automatic one. */
   video: { preview: string | null; name: string | null; cover: string | null } | null;
-  editing: boolean;
 }) {
   const feed = FEED_COPY[locale];
   const name = author?.name ?? feed.composer.yourProfile;
@@ -71,7 +69,7 @@ export function ComposePreview({
           </div>
           <span className="chip neutral">{feed.card.you}</span>
         </div>
-        <PreviewBody locale={locale} format={format} fields={fields} name={name} photos={photos} picture={picture} video={video} editing={editing} />
+        <PreviewBody locale={locale} format={format} fields={fields} name={name} photos={photos} picture={picture} video={video} />
       </div>
       <div className="post-footer" aria-hidden="true">
         <span className="post-action">
@@ -97,7 +95,7 @@ export function ComposePreview({
 
 const tileImage = (tile: PhotoTile): PostImage => ({ url: tile.preview, thumbUrl: null, width: tile.image?.width ?? null, height: tile.image?.height ?? null, alt: tile.alt || null });
 
-function PreviewBody({ locale, format, fields, name, photos, picture, video, editing }: { locale: Locale; format: ComposeFormat; fields: ComposeFields; name: string; photos: PhotoTile[]; picture: PhotoTile[]; video: { preview: string | null; name: string | null; cover: string | null } | null; editing: boolean }) {
+function PreviewBody({ locale, format, fields, name, photos, picture, video }: { locale: Locale; format: ComposeFormat; fields: ComposeFields; name: string; photos: PhotoTile[]; picture: PhotoTile[]; video: { preview: string | null; name: string | null; cover: string | null } | null }) {
   const copy = DEC17_FEED_COPY[locale];
   const words = copy.preview;
   const body = fields.text.trim();
@@ -192,11 +190,6 @@ function PreviewBody({ locale, format, fields, name, photos, picture, video, edi
               </span>
             ))}
           </div>
-          {editing ? null : (
-            <p className="n17-feature-note">
-              {copy.fields.duration}: {copy.fields.durations[fields.hours === 72 ? "h72" : fields.hours === 168 ? "h168" : "h24"]}
-            </p>
-          )}
         </div>
       );
     }
