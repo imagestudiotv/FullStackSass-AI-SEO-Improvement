@@ -132,3 +132,7 @@ What that opens (`lib/billing/internal-testing.ts`):
   - bundle.social connects Bluesky through Bluesky's own sign-in page (OAuth). That page takes the account's **real password**: Bluesky app passwords are refused there, though they work elsewhere. Customer help text should say so.
 - Pinterest's field format follows bundle.social's documentation but has not been tried on a real account. Test it on the free plan first.
 - Reddit own posts go to the profile only. Posting into chosen subreddits would need per-subreddit rules and flairs (`reddit:requirements`), and is a bigger ban risk.
+
+## RepGet Network from the review drawer (22 Dec 2026)
+
+An own post (kind `post`) can also be put on the website's RepGet Network profile from the review drawer, with the text as it stands in the drawer. Details, rules and the once-only record: docs/videos.md, "RepGet Network as a place to publish".

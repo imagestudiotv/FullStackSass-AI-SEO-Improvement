@@ -166,3 +166,14 @@ Daniel chose genuinely different productions ("Option B"), not catchier scripts 
   - Render cost comes from the measured sandbox runtime (Vercel Sandbox: $0.128 per vCPU-hour, $0.0212 per GB-hour, 1-minute minimum).
   - Estimates: about $0.10–0.15 for a 30–45 s video.
 - **Duplicate events**: the make claim is tied to the job run (or a claim stale for 45 minutes), so a repeated event never renders or charges twice.
+
+## RepGet Network as a place to publish (client, 22 Dec 2026)
+
+In Review & publish (Manual and Auto), once the video or slides are made, a **RepGet Network** card posts it on the website's own business profile on RepGet Network with one click. The same card is in Social's review drawer for own posts (never for replies in someone else's discussion).
+
+- One way in: `src/lib/club/publish-from-social.ts` calls the Network's own `createPost`, so every Network rule holds (the member must be able to act as the profile, the profile must be visible, text/media checks, the daily post limit).
+- What is posted: a reel or Story -> a video post (its cover as the still); slides -> a post of several photos while the Admin switch `network_multi_photo` is on, otherwise only the first slide (the card says so first, and says how many were left out after); a social post -> its text (title and link added) and its picture, if it has one, as the photo.
+- Once only: `network_shares` (migration 0141) holds one row per video idea or social post (unique source). The claim and the Network post are one transaction: a refused post records nothing, a second click or two clicks at once never make a second post. The card then shows "Posted on RepGet Network" and a link to the post.
+- No Network profile for the website: the card shows a short "Join RepGet Network" link (`/network/profile`) instead.
+- It is a button the customer presses; nothing is posted on the Network automatically. Words: `src/lib/i18n/dec22-network-share.ts` (6 languages).
+- Files: `src/lib/video/network-share.ts`, `src/lib/video/network-actions.ts`, `src/lib/social/network-actions.ts`, `src/app/(site)/(app)/websites/[websiteId]/videos/network-share-card.tsx`.

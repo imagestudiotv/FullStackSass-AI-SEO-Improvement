@@ -5378,6 +5378,30 @@ export const clubPosts = pgTable(
   ],
 );
 
+/**
+ * Posts RepGet put on a customer's Network profile from Videos (a video, a
+ * set of slides, a Story) or Social (client, 22 Dec 2026: "RepGet Network" as
+ * a place to publish; lib/club/publish-from-social.ts). One per source: the
+ * unique index stops a second Network post of the same thing.
+ */
+export const networkShares = pgTable(
+  "network_shares",
+  {
+    id: pk(),
+    websiteId: uuid("website_id")
+      .notNull()
+      .references(() => websites.id, { onDelete: "cascade" }),
+    /** "video_idea" (lib/video/network-share.ts). */
+    sourceType: text("source_type").notNull(),
+    sourceId: text("source_id").notNull(),
+    /** The Network post; null if it was deleted later. */
+    clubPostId: uuid("club_post_id").references(() => clubPosts.id, { onDelete: "set null" }),
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("network_shares_source_uidx").on(table.sourceType, table.sourceId)],
+);
+
 /** Upvotes on a post: one per voting profile (voter_profile_id), or one per account that has none. */
 export const clubPostUpvotes = pgTable(
   "club_post_upvotes",

@@ -32,6 +32,8 @@ vi.mock("@/lib/video/publish-actions", () => ({
   makeVideoSlideshow: vi.fn(),
   saveVideoPinBoard: vi.fn(),
 }));
+vi.mock("@/lib/video/network-actions", () => ({ videoNetworkState: vi.fn(), shareVideoToNetwork: vi.fn() }));
+vi.mock("@/lib/social/network-actions", () => ({ socialNetworkState: vi.fn(), shareSocialToNetwork: vi.fn() }));
 vi.mock("./preview", () => ({ reelFrames: () => 300 }));
 
 import { SOCIAL_FORMATS_COPY } from "@/lib/i18n/dec12-s5";
