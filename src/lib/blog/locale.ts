@@ -160,7 +160,7 @@ export type BlogChrome = {
 export const BLOG_CHROME: Record<Locale, BlogChrome> = {
   en: {
     minRead: "{n} min read",
-    views: { one: "{n} view", other: "{n} views" },
+    views: { one: "{n} view", few: "{n} views", other: "{n} views" },
     updated: "Updated {date}",
     shortAnswer: "Short answer",
     inThisArticle: "In this article",
