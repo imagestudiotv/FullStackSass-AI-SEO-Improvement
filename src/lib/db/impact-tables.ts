@@ -125,6 +125,8 @@ export const impactPublications = pgTable(
     recordedOn: date("recorded_on").notNull(),
     /** When YouTube was last asked for the numbers, also when it had none (0133; lib/impact/youtube.ts). */
     checkedAt: timestamp("checked_at"),
+    /** When this link, found among no connected account's imported posts, started an import (0135; lib/impact/connected.ts): one import a link, so the monthly allowance is not used up on a post that is never there. Cleared when the link changes. */
+    importAskedAt: timestamp("import_asked_at"),
     /** "Include in public report" */
     inPublicReport: boolean("in_public_report").default(false).notNull(),
     /** IMPACT_APPROVALS: somebody else's contribution waits ("pending") until the owner says so. */
