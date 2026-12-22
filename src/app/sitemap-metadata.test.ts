@@ -139,8 +139,11 @@ function findRoute(pathname: string): Route {
       const child = path.join(dir, entry.name);
       const catchAll = /^\[\.\.\.(\w+)\]$/.exec(entry.name);
       const param = /^\[(\w+)\]$/.exec(entry.name);
+      // [[...name]]: also serves the folder's own address (no segments left), after every other kind.
+      const optionalCatchAll = /^\[\[\.\.\.(\w+)\]\]$/.exec(entry.name);
 
       if (/^\(.+\)$/.test(entry.name)) walk(child, segments, chain, params, rank);
+      else if (optionalCatchAll) walk(child, [], chain, segments.length ? { ...params, [optionalCatchAll[1]]: segments } : params, [...rank, 3]);
       else if (head === undefined) continue;
       else if (catchAll) walk(child, [], chain, { ...params, [catchAll[1]]: segments }, [...rank, 2]);
       else if (param) walk(child, rest, chain, { ...params, [param[1]]: head }, [...rank, 1]);
