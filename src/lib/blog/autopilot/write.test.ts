@@ -169,7 +169,7 @@ describe("the plan", () => {
     // Thinking is left to the model (adaptive); a forced tool is not used.
     expect(request).not.toHaveProperty("thinking");
     expect(request).not.toHaveProperty("tool_choice");
-    expect(request.output_config).toMatchObject({ effort: "high", format: { type: "json_schema" } });
+    expect(request.output_config).toMatchObject({ effort: "medium", format: { type: "json_schema" } });
     const schema = (request.output_config as { format: { schema: { properties: { category: { enum: string[] } }; additionalProperties: boolean } } }).format.schema;
     expect(schema.properties.category.enum).toEqual(["Guides", "Playbooks"]);
     expect(schema.additionalProperties).toBe(false);

@@ -8,8 +8,8 @@ import { PlanPage, planMetadata } from "../../../plan/plan-page";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/plan/[[...step]]">) {
-  const { locale } = await params;
-  return isLocale(locale) ? planMetadata(locale) : {};
+  const { locale, step } = await params;
+  return isLocale(locale) ? planMetadata(locale, step) : {};
 }
 
 /** The 30-day plan funnel in Spanish, French, Italian, German and Romanian. */

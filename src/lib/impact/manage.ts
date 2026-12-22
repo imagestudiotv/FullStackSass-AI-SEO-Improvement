@@ -26,7 +26,7 @@ import {
   type ImpactChannel,
   type ImpactRelationship,
 } from "./config";
-import { channelOf, coverOf, EVIDENCE_PATH, hasSecret, isImpactSlug, keptLink, networkPostIdOf, publicUrl, titleFromUrl, urlKey, youtubeId } from "./links";
+import { channelOf, coverOf, EVIDENCE_PATH, hasSecret, isImpactSlug, isShortPostLink, keptLink, networkPostIdOf, publicUrl, titleFromUrl, urlKey, youtubeId } from "./links";
 import { isCounted, publicRowsOf, type ManageCard, type ManageError, type ManageListCard, type ManageProject, type ManageRow } from "./manage-types";
 import { projectNetworkPosts, type NetworkPost } from "./network-posts";
 import { projectRows, trendFor } from "./report";
@@ -462,6 +462,8 @@ export function addLinks(actor: Actor, projectId: string, input: NewLinks, execu
       const key = urlKey(link.url) ?? refuse("url", word.slice(0, 120));
       const channel = channelFor(link.url, input.channel);
       const post = channel === "network" ? (networkPostIdOf(link.url) ?? refuse("network_post", word.slice(0, 120))) : null;
+      // A short link of a platform RepGet reads could never get its numbers: the full address is asked for.
+      if (isConnectedChannel(channel) && isShortPostLink(link.url)) refuse("short_link", word.slice(0, 120));
       if (channel === "article" && relationship === "repost") refuse("article_repost");
       if (post ? known.has(post) && !open.has(post) : known.has(key)) {
         skipped += 1;
@@ -572,6 +574,8 @@ export function saveRow(actor: Actor, projectId: string, ref: RowRef | null, fie
     const channel = link ? channelFor(link.url, fields.channel) : (IMPACT_CHANNELS.find((item) => item === fields.channel) ?? refuse("channel"));
     if (channel === "article" && relationship === "repost") refuse("article_repost");
     if (channel === "article" && hasReposts) refuse("has_reposts");
+    // A new or changed short link of a platform RepGet reads (addLinks); a row saved with one before keeps it.
+    if (link && isConnectedChannel(channel) && isShortPostLink(link.url) && (!row || urlKey(row.url) !== key)) refuse("short_link", link.url.slice(0, 120));
 
     if (link && channel === "network") {
       const postId = networkPostIdOf(link.url) ?? refuse("network_post");

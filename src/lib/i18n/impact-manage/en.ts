@@ -95,7 +95,7 @@ export const en = {
     rules: "Shares on reposts are left out of interactions and reported shares, and reposts are left out of the engagement rate. The rate is likes, comments and shares divided by views, over original posts that report all four and have views.",
     csvNote: "The channel filters apply to the CSV file too.",
   },
-  foot: { sample: "Sample figures, to show what a report looks like.", manual: "RepGet counts RepGet Network and reads YouTube. The other figures are entered by you.", network: "RepGet counts RepGet Network. The other figures are entered by you." },
+  foot: { sample: "Sample figures, to show what a report looks like.", manual: "RepGet counts RepGet Network and reads YouTube. The other figures are entered by you.", network: "RepGet counts RepGet Network. The other figures are entered by you.", social: "RepGet counts RepGet Network and reads YouTube and your connected social accounts. The other figures are entered by you.", socialNetwork: "RepGet counts RepGet Network and reads your connected social accounts. The other figures are entered by you." },
   desk: {
     title: "Publication manager",
     text: "Choose a channel, then add a row for each post or article.",
@@ -421,6 +421,7 @@ export const en = {
     project_full: "This campaign has reached its maximum.",
     busy: "That was a lot at once. Wait a little and try again.",
     network_post: "Use the link of a public RepGet Network post.",
+    short_link: "This is a short link: it has no post number, so the numbers can never be read from it. Open the post on a computer and copy its full address from the browser (LinkedIn: the … at the top right of the post, then Copy link to post).",
     not_article: "This is a social post. Add it under Link tables.",
     target: "Enter a public address for the page.",
     target_same: "The page must be another one than the article.",

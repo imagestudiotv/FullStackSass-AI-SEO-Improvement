@@ -100,8 +100,8 @@ export function TeamCommentsSwitch({ enabled, changed }: { enabled: boolean; cha
             Automatic comments from the team profiles
           </h2>
           <p className="text-sm text-muted-foreground">
-            On: on every new post (not a poll, not a team profile&apos;s own post, not a business of the same account as a team profile), three different team profiles
-            each post one short comment written by AI: the first 15-28 minutes after publishing, the second after 1.5-4 hours, the third after 4.4-7 hours. One AI
+            On: on every new post (not a poll, not a team profile&apos;s own post, not a business of the same account as a team profile), 1, 2 or 3 different team profiles
+            (drawn at random for each post) each post one short comment written by AI, all the same day: the first 15-28 minutes after publishing, the second after 1.5-4 hours, the third after 4.4-7 hours. One AI
             call per post (Claude Opus 5.5, low effort; estimated at a few US cents, not yet measured), shown in Spending as network_team_comments. A post removed or deleted meanwhile gets nothing more;
             turning this off stops the runs under way. Needs migration 0139. Off: nothing is queued.
           </p>

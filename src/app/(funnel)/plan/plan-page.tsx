@@ -4,34 +4,44 @@ import { redirect } from "next/navigation";
 import { listPlans } from "@/lib/billing";
 import { repgetOfferEnabled } from "@/lib/billing/repget-offer";
 import { localePath, type Locale } from "@/lib/i18n/config";
+import { publicPageMetadata } from "@/lib/seo/page-metadata";
 import { PLAN_FUNNEL_COPY } from "@/lib/i18n/dec22-plan-funnel";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { CASE_STUDY_PATH, IMAGE_STUDIO } from "@/lib/marketing/case-study-image-studio";
 
 import { startPlans } from "../start/start-plans";
 import { PlanFlow, type PlanContent } from "./plan-flow";
-import { sampleCalendar, stepAddress, stepFromSegments, weekdayNames } from "./plan-logic";
-
-/** For campaigns only: never indexed, in no menu and not in the sitemap (its path is private in lib/i18n/config.ts), as /start. */
-export function planMetadata(locale: Locale): Metadata {
-  const t = PLAN_FUNNEL_COPY[locale];
-  return { title: { absolute: t.metaTitle }, description: t.metaDescription, robots: { index: false, follow: false } };
-}
+import { PLAN_PATH, sampleCalendar, stepAddress, stepFromSegments, weekdayNames } from "./plan-logic";
 
 /**
- * Image Studio's figures as Daniel's design gives them (Google Search
- * Console, 28 days, report dated 2 December 2026).
- * AWAITING DANIEL'S CONFIRMATION OF THE BEFORE FIGURES: the "after" ones are
- * the published report's (lib/marketing/case-study-image-studio.ts: 665
- * clicks, 56,800 impressions); the "before" ones (283, 18,059) are only in
- * the design. Change them here, once.
+ * Public since 23 Dec 2026 (Daniel: "make this link visible to Google"): the
+ * first screen, /plan and /<language>/plan, is indexed, with its canonical
+ * and hreflang (lib/i18n/config.ts TRANSLATED_PATHS) and in the sitemap. The
+ * later screens (/plan/goal, ...) are one visitor's answers: noindex, their
+ * canonical the first screen.
+ */
+export function planMetadata(locale: Locale, segments?: string[]): Metadata {
+  const t = PLAN_FUNNEL_COPY[locale];
+  const page = { title: { absolute: t.metaTitle }, description: t.metaDescription, ...publicPageMetadata(PLAN_PATH, { locale }) };
+  return segments?.length ? { ...page, robots: { index: false, follow: true } } : page;
+}
+
+/** The rise from before to after, in whole per cent. */
+const rise = (before: number, after: number) => Math.round(((after - before) / before) * 100);
+
+/**
+ * Image Studio's figures (Google Search Console, 28 days). The "before"
+ * ones (283 clicks, 18,059 impressions) are the design's; Daniel confirmed
+ * them on 22 Dec 2026 and gave the "after" ones of that day: "The clicks
+ * are 700 now and impressions are 70.000". The published case study
+ * (lib/marketing/case-study-image-studio.ts) keeps its own report of
+ * 2 December (665 clicks, 56,800 impressions). Change them here, once.
  */
 export const PLAN_CASE_STUDY = {
   days: 28,
-  reported: "2026-12-02",
-  // The rises are the design's own (+134%, +216%), kept with the figures they belong to.
-  visits: { before: 283, after: 665, rise: 134 },
-  impressions: { before: 18059, after: 56800, rise: 216 },
+  reported: "2026-12-22",
+  visits: { before: 283, after: 700, rise: rise(283, 700) },
+  impressions: { before: 18059, after: 70000, rise: rise(18059, 70000) },
 } as const;
 
 /** Everything the funnel shows, in one language; the plans are /pricing's (start-plans.ts), from the same rows and switches. */

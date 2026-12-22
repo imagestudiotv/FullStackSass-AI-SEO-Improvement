@@ -254,7 +254,8 @@ export function ImpactWorkspace({ project, projects, base, address, youtube, con
           {views[tab]()}
         </div>
         <div className="foot">
-          <span>{project.sample ? own.foot.sample : youtube ? own.foot.manual : own.foot.network}</span>
+          {/* Which numbers RepGet reads itself: YouTube with its key, the connected social accounts with bundle.social (connected.ts). */}
+          <span>{project.sample ? own.foot.sample : youtube ? (connected.on ? own.foot.social : own.foot.manual) : connected.on ? own.foot.socialNetwork : own.foot.network}</span>
           <span>
             {project.reference} · <b>RepGet Impact</b>
           </span>

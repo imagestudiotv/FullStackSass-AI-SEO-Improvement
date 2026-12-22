@@ -341,7 +341,7 @@ describe("the dashboard and the public report", () => {
     expect(total(socialOf(rows.filter(isCounted)), 0)).toBe(100 + 20 + 40 + 30 + 50);
     expect(rows.filter((row) => row.approval === "pending")).toHaveLength(1);
     // Nothing private crosses over.
-    expect(Object.keys(report.rows[0]).sort()).toEqual(["backlink", "channel", "counts", "credit", "evidenceUrl", "handle", "id", "original", "publisher", "recordedOn", "relationship", "source", "summary", "title", "url"]);
+    expect(Object.keys(report.rows[0]).sort()).toEqual(["backlink", "channel", "counts", "credit", "evidenceUrl", "featured", "handle", "id", "original", "publisher", "recordedOn", "relationship", "source", "summary", "title", "url"]);
     // The daily total is the report's as well.
     await snapshotProject(mine, "2026-12-20", undefined, tick());
     expect((await look(who, mine.id)).trend).toEqual([{ day: "2026-12-20", views: 190 }]);

@@ -92,7 +92,7 @@ export const ro: ManageCopy = {
     rules: "Distribuirile de pe repostări nu intră în interacțiuni și nici în distribuirile raportate, iar repostările nu intră în rata de interacțiune. Rata este suma aprecierilor, comentariilor și distribuirilor împărțită la vizualizări, pentru postările originale care au toate cele patru cifre și vizualizări.",
     csvNote: "Filtrele de canal se aplică și fișierului CSV.",
   },
-  foot: { sample: "Cifre de exemplu, pentru a arăta cum este un raport.", manual: "RepGet numără RepGet Network și citește YouTube. Celelalte cifre le introduceți dvs.", network: "RepGet numără RepGet Network. Celelalte cifre le introduceți dvs." },
+  foot: { sample: "Cifre de exemplu, pentru a arăta cum este un raport.", manual: "RepGet numără RepGet Network și citește YouTube. Celelalte cifre le introduceți dvs.", network: "RepGet numără RepGet Network. Celelalte cifre le introduceți dvs.", social: "RepGet numără RepGet Network și citește YouTube și conturile sociale conectate. Celelalte cifre le introduceți dvs.", socialNetwork: "RepGet numără RepGet Network și citește conturile sociale conectate. Celelalte cifre le introduceți dvs." },
   desk: {
     title: "Gestionarea publicărilor",
     text: "Alegeți un canal, apoi adăugați un rând pentru fiecare postare sau articol.",
@@ -418,6 +418,7 @@ export const ro: ManageCopy = {
     project_full: "Această campanie a atins maximul.",
     busy: "Au fost multe deodată. Așteptați puțin și încercați din nou.",
     network_post: "Folosiți linkul unei postări publice din RepGet Network.",
+    short_link: "Este un link scurt: nu conține numărul postării, deci cifrele ei nu pot fi citite niciodată. Deschideți postarea pe un computer și copiați adresa completă din browser (LinkedIn: cele … din dreapta sus a postării, apoi Copiați linkul către postare).",
     not_article: "Aceasta este o postare socială. Adăugați-o la Tabele de linkuri.",
     target: "Introduceți o adresă publică pentru pagină.",
     target_same: "Pagina trebuie să fie alta decât articolul.",

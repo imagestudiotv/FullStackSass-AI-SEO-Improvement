@@ -50,7 +50,8 @@ import type { AutopilotClaim } from "./run";
  * each part reading what came before it. The instructions and examples are
  * the same for every call and cached, so only the first call pays for them.
  *
- * MODELS.BLOG (Claude Sonnet 5) at high effort (lib/blog/autopilot/model.ts).
+ * MODELS.BLOG (lib/ai/client.ts) at medium effort since 22 Dec 2026, as the
+ * client articles on Lower-cost (lib/blog/autopilot/model.ts).
  */
 
 /** The body is written in parts of at most this many sections. */
@@ -493,7 +494,8 @@ export async function planArticle(
     system: writerInstructions(context, Boolean(comparing)),
     request: comparing ? `${topicBlock(claim)}\n\n${researchBlock(comparing.research)}\n\n${PLAN_REQUEST}\n${COMPARISON_PLAN_REQUEST}` : `${topicBlock(claim)}\n\n${PLAN_REQUEST}`,
     schema: planSchema(context.categories.map((category) => category.name), Boolean(comparing)),
-    effort: "high",
+    // medium, as the client articles on Lower-cost (Daniel, 22 Dec 2026: "set the style and spending as we are doing for the clients").
+    effort: "medium",
     cache: true,
   });
   try {
@@ -646,7 +648,7 @@ export async function writePart(
   ]
     .filter(Boolean)
     .join("\n\n");
-  const { value, usage } = await askClaude({ system: writerInstructions(context, Boolean(claim.comparison)), request, schema: last ? LAST_PART_SCHEMA : PART_SCHEMA, effort: "high", cache: true });
+  const { value, usage } = await askClaude({ system: writerInstructions(context, Boolean(claim.comparison)), request, schema: last ? LAST_PART_SCHEMA : PART_SCHEMA, effort: "medium", cache: true });
 
   const html = tidyPart(String(value.bodyHtml ?? ""));
   const expected = to - from;

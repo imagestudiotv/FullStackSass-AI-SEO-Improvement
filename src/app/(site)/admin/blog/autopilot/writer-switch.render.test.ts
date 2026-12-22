@@ -22,7 +22,7 @@ describe("the new blog writer's switch", () => {
   it("says what on changes, and that a failing draft is fixed once and saved as a draft", () => {
     const html = render(true);
     expect(html).toContain('aria-checked="true"');
-    expect(html).toContain("about 1,200 to 2,200 words");
+    expect(html).toContain("about 1,000 to 1,700 words");
     expect(html).toContain("A draft that fails the check is fixed once; if it still fails it is saved as a draft with the reasons.");
   });
 

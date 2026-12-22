@@ -30,6 +30,17 @@ const MATERIAL_MAX = 4000;
 /** A post with less to read than this (a photo with no words) gets no comments: they could only be guesses. */
 const MATERIAL_MIN_WORDS = 3;
 
+/**
+ * How many team comments a post gets: 1, 2 or 3, equally likely (Daniel, 22
+ * Dec 2026: "not natural to having everywhere number 3 ... randomly 1-3
+ * comments from our profiles always, and all the same day"). They take the
+ * first windows, so the last one comes at most 7 hours after the post.
+ * `random` returns [0, 1).
+ */
+export function teamCommentCount(random: () => number = Math.random): number {
+  return 1 + Math.floor(Math.min(0.999999, Math.max(0, random())) * TEAM_COMMENT_WINDOWS.length);
+}
+
 /** The minutes after publishing of each comment, one per window; `random` returns [0, 1). */
 export function teamCommentDelays(random: () => number = Math.random): number[] {
   return TEAM_COMMENT_WINDOWS.map(([min, max]) => min + Math.min(0.999999, Math.max(0, random())) * (max - min));

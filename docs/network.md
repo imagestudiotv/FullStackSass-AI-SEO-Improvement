@@ -713,10 +713,12 @@ socials." Migration `0137_network_post_tags` (table `club_post_tags`, `src/lib/d
   id per post). Posts written by other code (for example RepGet's own social publishing) get comments only if that code
   calls `scheduleTeamComments` too.
 - **The job** (`src/inngest/functions/club-team-comments.ts`): `plan` -> `write` -> for each comment `sleepUntil` its
-  time -> `comment-N`. The plan picks up to three different team profiles (the active blog profiles' visible Network
-  profiles, at most `TEAM_UPVOTERS`) in a random order and a uniform random time in each window
-  (`team-comment-rules.ts` `TEAM_COMMENT_WINDOWS`: 15-28 min, 90-240 min, 264-420 min after the post's `created_at`),
-  stored in `club_team_comments`, so a replay reads them back.
+  time -> `comment-N`. The plan draws how many comments the post gets: 1, 2 or 3, equally likely
+  (`teamCommentCount`; Daniel, 22 Dec 2026: "not natural to having everywhere number 3 ... randomly 1-3 comments from
+  our profiles always, and all the same day"). It picks that many different team profiles (the active blog profiles'
+  visible Network profiles, at most `TEAM_UPVOTERS`) in a random order and a uniform random time in each of the first
+  windows (`team-comment-rules.ts` `TEAM_COMMENT_WINDOWS`: 15-28 min, 90-240 min, 264-420 min after the post's
+  `created_at`; so all within 7 hours), stored in `club_team_comments`, so a replay reads them back.
 - **Skipped**: a post of a team profile; a post of a business of the same account as a team profile (that profile is
   left out, and with none left the post is skipped); polls (our choice: a comment that does not answer the question
   reads oddly, and answering means voting, which the team does not do by itself); a post with almost nothing to read

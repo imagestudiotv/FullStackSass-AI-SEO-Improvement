@@ -91,7 +91,7 @@ export const de: ManageCopy = {
     rules: "Geteilte Inhalte auf Reposts zählen weder zu den Interaktionen noch zu den gemeldeten geteilten Inhalten, und Reposts zählen nicht zur Interaktionsrate. Die Rate ist die Summe aus Likes, Kommentaren und geteilten Inhalten geteilt durch die Aufrufe, über Originalbeiträge, die alle vier Zahlen nennen und Aufrufe haben.",
     csvNote: "Die Kanalfilter gelten auch für die CSV-Datei.",
   },
-  foot: { sample: "Beispielzahlen, um zu zeigen, wie ein Bericht aussieht.", manual: "RepGet zählt RepGet Network und liest YouTube. Die übrigen Zahlen tragen Sie ein.", network: "RepGet zählt RepGet Network. Die übrigen Zahlen tragen Sie ein." },
+  foot: { sample: "Beispielzahlen, um zu zeigen, wie ein Bericht aussieht.", manual: "RepGet zählt RepGet Network und liest YouTube. Die übrigen Zahlen tragen Sie ein.", network: "RepGet zählt RepGet Network. Die übrigen Zahlen tragen Sie ein.", social: "RepGet zählt RepGet Network und liest YouTube und Ihre verbundenen Social-Media-Konten. Die übrigen Zahlen tragen Sie ein.", socialNetwork: "RepGet zählt RepGet Network und liest Ihre verbundenen Social-Media-Konten. Die übrigen Zahlen tragen Sie ein." },
   desk: {
     title: "Veröffentlichungen verwalten",
     text: "Wählen Sie einen Kanal und fügen Sie für jeden Beitrag oder Artikel eine Zeile hinzu.",
@@ -417,6 +417,7 @@ export const de: ManageCopy = {
     project_full: "Diese Kampagne hat ihr Maximum erreicht.",
     busy: "Das war viel auf einmal. Warten Sie kurz und versuchen Sie es noch einmal.",
     network_post: "Verwenden Sie den Link eines öffentlichen Beitrags im RepGet Network.",
+    short_link: "Das ist ein Kurzlink: Er enthält keine Beitragsnummer, daher können seine Zahlen nie gelesen werden. Öffnen Sie den Beitrag am Computer und kopieren Sie die vollständige Adresse aus dem Browser (LinkedIn: die … oben rechts am Beitrag, dann Link zum Beitrag kopieren).",
     not_article: "Das ist ein sozialer Beitrag. Fügen Sie ihn unter Link-Tabellen hinzu.",
     target: "Geben Sie eine öffentliche Adresse für die Seite ein.",
     target_same: "Die Seite muss eine andere sein als der Artikel.",

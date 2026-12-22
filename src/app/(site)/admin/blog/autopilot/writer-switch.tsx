@@ -44,7 +44,7 @@ export function WriterSwitch({ enabled }: { enabled: boolean }) {
           </h2>
           <p id={`${id}-help`} className="mt-0.5 text-sm text-muted-foreground">
             {on
-              ? "On: each new article gets a length that fits its topic (about 1,200 to 2,200 words), answers the question first, has 6 to 8 sections and only real FAQs, and is checked before it is saved. A draft that fails the check is fixed once; if it still fails it is saved as a draft with the reasons. Comparison topics use the writer below as before."
+              ? "On: each new article gets a length that fits its topic (about 1,000 to 1,700 words, like the clients' articles), answers the question first, has 6 to 8 sections and only real FAQs, and is checked before it is saved. A draft that fails the check is fixed once; if it still fails it is saved as a draft with the reasons. Comparison topics use the writer below as before."
               : "Off: the autopilot writes as before (long articles in the blog's house style). Turn it on to write new articles the new way: shorter where the topic allows, answer first, and checked before they are saved."}
           </p>
           <p className="mt-2 text-sm">

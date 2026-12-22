@@ -7,6 +7,7 @@ import { useId, useState, type FormEvent } from "react";
 import { JoinWithGoogle } from "@/app/(marketing)/_home/join-with-google";
 import { GoogleMark } from "@/components/google-mark";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/password-policy";
+import { RANDOM_NAME_CODE } from "@/lib/auth/random-name";
 import { fill, type GrowthPlanCopy } from "@/lib/i18n/growth-plan";
 import type { Messages } from "@/lib/i18n/messages";
 
@@ -28,6 +29,7 @@ export type AccountAuthCopy = Pick<
   | "hidePassword"
   | "tooManyAttempts"
   | "passwordTooLong"
+  | "nameLooksRandom"
   | "createAccount"
   | "creatingAccount"
   | "legal"
@@ -132,7 +134,7 @@ export function AccountStep({
       const { authClient } = await import("@/lib/auth-client");
       const { error: refused } = await authClient.signUp.email({ ...person, password });
       if (refused) {
-        setError(refused.status === 429 ? auth.tooManyAttempts : (refused.message ?? "Something went wrong"));
+        setError(refused.code === RANDOM_NAME_CODE ? auth.nameLooksRandom : refused.status === 429 ? auth.tooManyAttempts : (refused.message ?? "Something went wrong"));
         return;
       }
       onSignedIn(person);

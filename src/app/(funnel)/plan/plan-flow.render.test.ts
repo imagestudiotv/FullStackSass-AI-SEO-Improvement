@@ -92,7 +92,13 @@ describe.each(LOCALES)("the plan funnel (%s)", (locale) => {
     expect(html.match(/class="week"/g)).toHaveLength(4);
   });
 
-  it("is never indexed", () => {
-    expect(planMetadata(locale).robots).toEqual({ index: false, follow: false });
+  it("is indexed on its first screen only, with its own address and every language's", () => {
+    const first = planMetadata(locale);
+    expect(first.robots).toBeUndefined();
+    expect(first.alternates?.canonical).toBe(locale === "en" ? "/plan" : `/${locale}/plan`);
+    expect(first.alternates?.languages).toMatchObject({ en: "/plan", de: "/de/plan", "x-default": "/plan" });
+    const later = planMetadata(locale, ["goal"]);
+    expect(later.robots).toEqual({ index: false, follow: true });
+    expect(later.alternates?.canonical).toBe(first.alternates?.canonical);
   });
 });

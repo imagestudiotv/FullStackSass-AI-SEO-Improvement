@@ -8,7 +8,7 @@ import { format } from "@/lib/i18n/format";
 import { countsForRate, externalOf, isConnectedChannel, isRepost, METRICS, socialOf, total, type ConnectedChannel } from "@/lib/impact/calc";
 import { offeredChannels, TEXT_MAX, type ImpactChannel } from "@/lib/impact/config";
 import { impactPath } from "@/lib/impact/links";
-import { clearReportAction, publishProjectAction, refreshConnectedAction, refreshVideosAction, removeRowAction, saveRowAction, setInReportAction } from "@/lib/impact/manage-actions";
+import { clearReportAction, featureRowAction, publishProjectAction, refreshConnectedAction, refreshVideosAction, removeRowAction, saveRowAction, setInReportAction } from "@/lib/impact/manage-actions";
 import { isPublicRow, type ManageRow } from "@/lib/impact/manage-types";
 
 import { CountFields } from "./dialogs";
@@ -56,12 +56,14 @@ export function PublicBox({ row, label }: { row: ManageRow; label?: string }) {
 
 function AdminTable({ rows }: { rows: readonly ManageRow[] }) {
   const desk = useDesk();
-  const { copy, own, go } = desk;
+  const { copy, own, go, project } = desk;
   const { busy, error, remove } = useRemove();
+  // An article marked featured comes first here and in the public report (Daniel, 22 Dec 2026).
+  const feature = useChange(desk);
   return (
     <>
       <p className="said bad" role="alert">
-        {error}
+        {error || feature.error}
       </p>
       <div className="scroll">
         <table>
@@ -103,6 +105,13 @@ function AdminTable({ rows }: { rows: readonly ManageRow[] }) {
                   <PublicBox row={row} />
                 </td>
                 <td>
+                  {row.channel === "article" && row.recordId ? (
+                    <>
+                      <button type="button" className="compact" aria-pressed={row.featured} disabled={feature.busy} onClick={() => feature.send(() => featureRowAction(project.id, row.recordId ?? "", !row.featured))}>
+                        {row.featured ? `★ ${own.mentions.pinned}` : `☆ ${own.mentions.feature}`}
+                      </button>{" "}
+                    </>
+                  ) : null}
                   <button type="button" className="compact" onClick={() => go("tables", { edit: row })}>
                     {own.table.edit}
                   </button>{" "}
@@ -277,7 +286,8 @@ export function LinkTables({ channel, editing, onChannel, onEditing }: { channel
   const { copy, own, rows, youtube } = desk;
   // A saved form starts empty again.
   const [turn, setTurn] = useState(0);
-  const mine = rows.filter((row) => row.channel === channel);
+  // Featured articles first, then in the order they were added.
+  const mine = rows.filter((row) => row.channel === channel).sort((a, b) => (channel === "article" ? Number(b.featured) - Number(a.featured) : 0));
   return (
     <section className="box desk">
       <div className="row head">

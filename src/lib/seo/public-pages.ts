@@ -12,6 +12,8 @@ export const PUBLIC_PAGES: { path: string; priority: number }[] = [
   { path: "/", priority: 1 },
   { path: "/audit", priority: 0.9 },
   { path: "/pricing", priority: 0.8 },
+  // The 30-day plan funnel's first screen (Daniel, 22 Dec 2026); the later screens are noindex.
+  { path: "/plan", priority: 0.7 },
   { path: "/features", priority: 0.8 },
   { path: "/tools", priority: 0.8 },
   { path: "/blog/author/repget-team", priority: 0.5 },

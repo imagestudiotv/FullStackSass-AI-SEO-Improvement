@@ -191,6 +191,24 @@ const after = (parts: readonly string[], words: readonly string[]): string[] =>
   parts.flatMap((part, at) => (words.includes(part.toLowerCase()) && parts[at + 1] ? [parts[at + 1]] : []));
 
 /**
+ * A platform's short link (lnkd.in, pin.it, vm.tiktok.com, fb.watch,
+ * facebook.com/share/...): it opens the post, but has none of the post's id,
+ * so a connected account's numbers can never be matched to it (Daniel, 22 Dec
+ * 2026: a LinkedIn row stayed N/A). Adding one is refused for the platforms
+ * RepGet reads (manage.ts), with how to copy the full address.
+ */
+export function isShortPostLink(raw: string | null | undefined): boolean {
+  const href = publicUrl(raw);
+  if (!href) return false;
+  const url = new URL(href);
+  const host = url.hostname.toLowerCase().replace(/^(?:www|m|web)\./, "");
+  const first = pathParts(url)[0]?.toLowerCase() ?? "";
+  if (["lnkd.in", "pin.it", "vm.tiktok.com", "vt.tiktok.com", "fb.watch"].includes(host)) return true;
+  if (host === "tiktok.com" && first === "t") return true;
+  return (host === "facebook.com" || host === "fb.com") && first === "share";
+}
+
+/**
  * The keys a post of a connected platform is known by (docs/impact.md,
  * "Connected accounts"): its id or code, read from the address people copy
  * from the browser. The same post written another way shares a key with it.

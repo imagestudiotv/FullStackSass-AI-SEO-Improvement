@@ -168,8 +168,8 @@ describe("the new blog writer, switched on", () => {
     const detail = run.detail as { writer: string; quality: { passed: boolean; metrics: { target: number; h2: number } }; length: { words: number; intent: string; format: string }; warnings: string[] };
     expect(detail.writer).toBe("v2");
     expect(detail.quality.passed).toBe(true);
-    expect(detail.quality.metrics).toMatchObject({ target: 1_300, h2: 7 });
-    expect(detail.length).toMatchObject({ words: 1_300, intent: "informational", format: "how_to" });
+    expect(detail.quality.metrics).toMatchObject({ target: 1_100, h2: 7 });
+    expect(detail.length).toMatchObject({ words: 1_100, intent: "informational", format: "how_to" });
     expect(detail.warnings).toEqual([]);
   });
 

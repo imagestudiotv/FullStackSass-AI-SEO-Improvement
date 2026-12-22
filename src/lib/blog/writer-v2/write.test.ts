@@ -36,7 +36,7 @@ const REWRITE: RewriteOf = {
 describe("the plan", () => {
   it("sets the length from the intent, format and scope, and keeps 0 to 4 FAQ questions", () => {
     const { plan: read } = readPlanV2(plan(), CONTEXT);
-    expect(read).toMatchObject({ intent: "commercial", format: "comparison", scope: "broad", length: { words: 1_900, range: { min: 1_520, max: 2_280 } } });
+    expect(read).toMatchObject({ intent: "commercial", format: "comparison", scope: "broad", length: { words: 1_500, range: { min: 1_200, max: 1_800 } } });
     expect(read.faqQuestions).toHaveLength(4);
     expect(read.slug).toBe("local-seo-for-plumbers");
   });

@@ -1,6 +1,8 @@
 import { PlanPage, planMetadata } from "../plan-page";
 
-export const metadata = planMetadata("en");
+export async function generateMetadata({ params }: PageProps<"/plan/[[...step]]">) {
+  return planMetadata("en", (await params).step);
+}
 
 // The plans on sale and their prices, and next month's calendar, as of now: like /start.
 export const dynamic = "force-dynamic";

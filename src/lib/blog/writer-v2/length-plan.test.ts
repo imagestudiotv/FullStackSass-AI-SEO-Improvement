@@ -7,9 +7,9 @@ import { replaceBlocks, splitBlocks, joinBlocks } from "./blocks";
 
 describe("the target length", () => {
   it("fits the topic: a narrow how-to is short, a broad guide long", () => {
-    expect(targetLength("informational", "how_to", "narrow")).toEqual({ words: 1_300, range: { min: 1_040, max: 1_560 } });
-    expect(targetLength("informational", "guide", "broad")).toEqual({ words: 2_200, range: { min: 1_760, max: 2_640 } });
-    expect(targetLength("informational", "explainer", "standard").words).toBe(1_400);
+    expect(targetLength("informational", "how_to", "narrow")).toEqual({ words: 1_100, range: { min: 880, max: 1_320 } });
+    expect(targetLength("informational", "guide", "broad")).toEqual({ words: 1_700, range: { min: 1_360, max: 2_040 } });
+    expect(targetLength("informational", "explainer", "standard").words).toBe(1_150);
   });
 
   it("is shorter for a searcher who is choosing or buying", () => {
@@ -17,7 +17,7 @@ describe("the target length", () => {
     expect(targetLength("transactional", "local_service", "narrow").words).toBe(LENGTH_LIMITS.min);
   });
 
-  it("stays within 1,200 to 2,200 words, rounded to 50, for every choice", () => {
+  it("stays within 1,000 to 1,700 words, rounded to 50, for every choice", () => {
     for (const intent of SEARCH_INTENTS)
       for (const format of ARTICLE_FORMATS)
         for (const scope of TOPIC_SCOPES) {

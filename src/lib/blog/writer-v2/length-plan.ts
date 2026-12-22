@@ -7,7 +7,9 @@ import { ARTICLE_FORMATS, type ArticleFormat } from "@/lib/articles/format-plan"
  * searcher expects - the same formats the customer writer reads from the
  * search results (lib/articles/format-plan.ts ARTICLE_FORMATS) - and how wide
  * the question is, and this picks the words from those, never outside
- * 1,200 to 2,200.
+ * 1,000 to 1,700 (Daniel, 22 Dec 2026: like the clients' articles, 1,500
+ * words as standard, "the length will not be so long because no one reads
+ * that much text"; it was 1,200 to 2,200).
  *
  * Pure: the planner's answer in, a number out, so it is tested without a model.
  */
@@ -21,20 +23,20 @@ export type TopicScope = (typeof TOPIC_SCOPES)[number];
 
 export { ARTICLE_FORMATS, type ArticleFormat };
 
-export const LENGTH_LIMITS = { min: 1_200, max: 2_200 } as const;
+export const LENGTH_LIMITS = { min: 1_000, max: 1_700 } as const;
 
 /** H2 sections, FAQs: the same for every length. */
 export const STRUCTURE = { h2: { min: 6, max: 8 }, faq: { min: 0, max: 4 } } as const;
 
 /** The words a format usually needs, narrow to broad. */
 const FORMAT_RANGE: Record<ArticleFormat, [number, number]> = {
-  explainer: [1_200, 1_600],
-  local_service: [1_200, 1_500],
-  how_to: [1_300, 1_900],
-  review: [1_400, 1_800],
-  comparison: [1_500, 2_000],
-  examples: [1_500, 2_200],
-  guide: [1_600, 2_200],
+  explainer: [1_000, 1_300],
+  local_service: [1_000, 1_250],
+  how_to: [1_100, 1_500],
+  review: [1_150, 1_450],
+  comparison: [1_250, 1_600],
+  examples: [1_250, 1_700],
+  guide: [1_300, 1_700],
 };
 
 /** A searcher who is choosing or buying wants the decision, not the background: a little shorter. */
@@ -65,7 +67,7 @@ export function readLengthInputs(value: { intent?: unknown; format?: unknown; sc
   };
 }
 
-/** The target length for this intent, format and scope: rounded to 50 words, within 1,200 to 2,200. */
+/** The target length for this intent, format and scope: rounded to 50 words, within 1,000 to 1,700. */
 export function targetLength(intent: SearchIntent, format: ArticleFormat, scope: TopicScope): LengthPlan {
   const [low, high] = FORMAT_RANGE[format] ?? FORMAT_RANGE.guide;
   const raw = (low + (high - low) * SCOPE_POSITION[scope]) * INTENT_FACTOR[intent];

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { member, organization, user } from "@/lib/db/auth-tables";
 import { blogProfiles, clubComments, clubNotifications, clubPosts, clubProfiles, platformControls, websites } from "@/lib/db/schema";
@@ -35,7 +35,7 @@ import { clubTeamComments as job } from "@/inngest/functions/club-team-comments"
 import { createPost, setPostRemoved } from "./feed";
 import { createPollPost } from "./polls";
 import { ensureClubProfileForWebsite } from "./profiles";
-import { checkedTeamComment, pickTeamProfiles, TEAM_COMMENT_WINDOWS, TEAM_COMMENTS_CONTROL_KEY, TEAM_COMMENTS_EVENT, teamCommentDelays, teamCommentSkip } from "./team-comment-rules";
+import { checkedTeamComment, pickTeamProfiles, TEAM_COMMENT_WINDOWS, TEAM_COMMENTS_CONTROL_KEY, TEAM_COMMENTS_EVENT, teamCommentCount, teamCommentDelays, teamCommentSkip } from "./team-comment-rules";
 import { planTeamComments, postTeamComment, scheduleTeamComments, teamCommentRows, writeTeamComments } from "./team-comments";
 
 let test: TestDb;
@@ -152,6 +152,18 @@ describe("the rules", () => {
     }
   });
 
+  it("gives a post 1, 2 or 3 comments, each as likely", () => {
+    expect(teamCommentCount(() => 0)).toBe(1);
+    expect(teamCommentCount(() => 0.33)).toBe(1);
+    expect(teamCommentCount(() => 0.34)).toBe(2);
+    expect(teamCommentCount(() => 0.66)).toBe(2);
+    expect(teamCommentCount(() => 0.67)).toBe(3);
+    expect(teamCommentCount(() => 0.9999999)).toBe(3);
+    const seen = new Set<number>();
+    for (let n = 0; n < 300; n += 1) seen.add(teamCommentCount());
+    expect([...seen].sort()).toEqual([1, 2, 3]);
+  });
+
   it("picks different team profiles", () => {
     for (let n = 0; n < 50; n += 1) {
       const picked = pickTeamProfiles(["a", "b", "c"], 3);
@@ -174,6 +186,23 @@ describe("the rules", () => {
 });
 
 describe("automatic comments from the team profiles", () => {
+  // Three comments unless a test says otherwise: the count is drawn with Math.random (teamCommentCount).
+  beforeEach(() => vi.spyOn(Math, "random").mockReturnValue(0.99));
+  afterEach(() => vi.restoreAllMocks());
+
+  it("plans one comment when the draw says one, in the first window", async () => {
+    await team();
+    const shop = await business();
+    await setSwitch(true);
+    const postId = idOf(await createPost({ userId: shop.userId, profileId: shop.id, body: "Two new sourdough loaves this week." }));
+    const plan = await planTeamComments(postId, { random: () => 0 });
+    expect("rows" in plan && plan.rows).toHaveLength(1);
+    const [post] = await test.db.select({ createdAt: clubPosts.createdAt }).from(clubPosts).where(eq(clubPosts.id, postId));
+    const minutes = "rows" in plan ? (new Date(plan.rows[0].dueAt).getTime() - post.createdAt.getTime()) / MINUTE : -1;
+    expect(minutes).toBeGreaterThanOrEqual(TEAM_COMMENT_WINDOWS[0][0]);
+    expect(minutes).toBeLessThan(TEAM_COMMENT_WINDOWS[0][1]);
+  });
+
   it("queues nothing while Admin's switch is off", async () => {
     await team();
     const shop = await business();

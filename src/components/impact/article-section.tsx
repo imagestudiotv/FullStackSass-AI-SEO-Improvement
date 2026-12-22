@@ -29,7 +29,7 @@ export function ArticleSection({ sheet, tools, id, printed = false }: { sheet: P
         <div className="row" key={row.id}>
           <div>
             <small>
-              {row.publisher} · {words.types[row.relationship]} {row.backlink ? <span className="pin">{words.backlink}</span> : null} {row.credit ? <span className="pin">{words.credit}</span> : null}
+              {row.publisher} · {words.types[row.relationship]} {row.featured ? <span className="pin">★ {words.featured}</span> : null} {row.backlink ? <span className="pin">{words.backlink}</span> : null} {row.credit ? <span className="pin">{words.credit}</span> : null}
             </small>
             <b>
               <Title row={row} />
