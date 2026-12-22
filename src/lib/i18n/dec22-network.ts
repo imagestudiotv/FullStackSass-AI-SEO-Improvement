@@ -40,6 +40,8 @@ export type Dec22NetworkCopy = {
     play: string;
     /** The lightbox's name for a video ({n}). */
     videoN: string;
+    /** The tray's count ({n} of {max}). */
+    count: string;
   };
   tag: {
     /** The post window's field. */
@@ -86,6 +88,7 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       videoInvalid: "Choose an MP4, MOV or WebM video of up to 50 MB.",
       play: "Play video {n} of {total}",
       videoN: "Video {n}",
+      count: "{n}/{max} photos and videos",
     },
     tag: {
       label: "Tag businesses",
@@ -124,6 +127,7 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       videoInvalid: "Elija un vídeo MP4, MOV o WebM de hasta 50 MB.",
       play: "Reproducir el vídeo {n} de {total}",
       videoN: "Vídeo {n}",
+      count: "{n}/{max} fotos y vídeos",
     },
     tag: {
       label: "Etiquetar negocios",
@@ -162,6 +166,7 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       videoInvalid: "Choisissez une vidéo MP4, MOV ou WebM de 50 Mo au plus.",
       play: "Lire la vidéo {n} sur {total}",
       videoN: "Vidéo {n}",
+      count: "{n}/{max} photos et vidéos",
     },
     tag: {
       label: "Identifier des entreprises",
@@ -200,6 +205,7 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       videoInvalid: "Scelga un video MP4, MOV o WebM fino a 50 MB.",
       play: "Riproduci il video {n} di {total}",
       videoN: "Video {n}",
+      count: "{n}/{max} foto e video",
     },
     tag: {
       label: "Tagga attività",
@@ -238,6 +244,7 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       videoInvalid: "Wählen Sie ein MP4-, MOV- oder WebM-Video bis 50 MB.",
       play: "Video {n} von {total} abspielen",
       videoN: "Video {n}",
+      count: "{n}/{max} Fotos und Videos",
     },
     tag: {
       label: "Unternehmen markieren",
@@ -276,6 +283,7 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       videoInvalid: "Alegeți un videoclip MP4, MOV sau WebM de cel mult 50 MB.",
       play: "Redați videoclipul {n} din {total}",
       videoN: "Videoclipul {n}",
+      count: "{n}/{max} fotografii și videoclipuri",
     },
     tag: {
       label: "Etichetați afaceri",

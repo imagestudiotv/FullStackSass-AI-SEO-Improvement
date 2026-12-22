@@ -235,12 +235,14 @@ export function PhotoTray({
   max: number;
   copy: Dec12NetworkCopy["photos"];
   /** The words of a video's tile (22 Dec 2026). */
-  videoCopy?: { video: string; uploadingVideo: string };
+  videoCopy?: { video: string; uploadingVideo: string; count: string };
 }) {
   const [dragging, setDragging] = useState<number | null>(null);
   const { tiles } = draft;
   if (tiles.length === 0) return null;
   const total = tiles.length;
+  // With videos allowed (22 Dec 2026) the count names both.
+  const count = format(videoCopy ? videoCopy.count : copy.count, { n: total, max });
   const onDrop = (index: number) => (event: DragEvent) => {
     if (!event.dataTransfer.types.includes(TILE_DRAG)) return;
     event.preventDefault();
@@ -250,9 +252,9 @@ export function PhotoTray({
     setDragging(null);
   };
   return (
-    <div className="rgn-photo-tray" role="group" aria-label={format(copy.count, { n: total, max })}>
+    <div className="rgn-photo-tray" role="group" aria-label={count}>
       <div className="rgn-photo-tray-head">
-        <span>{format(copy.count, { n: total, max })}</span>
+        <span>{count}</span>
         {total > 1 ? <span className="muted">{copy.reorderHint}</span> : null}
       </div>
       <ol className="rgn-photo-tiles">

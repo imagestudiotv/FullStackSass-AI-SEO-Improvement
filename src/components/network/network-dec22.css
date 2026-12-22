@@ -51,3 +51,9 @@
 .rgn .rgn-photo-bar.n22-bar-moving{width:40%;animation:n22-slide 1.2s ease-in-out infinite alternate}
 @keyframes n22-slide{from{margin-left:0}to{margin-left:60%}}
 @media(prefers-reduced-motion:reduce){.rgn .rgn-photo-bar.n22-bar-moving{animation:none;width:100%;opacity:.6}}
+
+/* A post's head with tagged businesses flows as text, so on a phone the author's name is never squeezed and the tags wrap. */
+.rgn.rgn .post-head .post-author:has(>.n22-tagged){display:block}
+.rgn.rgn .post-head .post-author:has(>.n22-tagged)>a:first-child{white-space:normal;overflow:visible}
+.rgn.rgn .post-head .post-author:has(>.n22-tagged)>*{vertical-align:middle}
+.rgn.rgn .post-head .post-author:has(>.n22-tagged)>:not(:first-child):not(.n22-tagged){margin-left:4px}

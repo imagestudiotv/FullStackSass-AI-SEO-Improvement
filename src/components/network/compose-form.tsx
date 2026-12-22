@@ -175,7 +175,7 @@ export function ComposeForm({
             marks={marks("media")}
           />
           {error("media")}
-          <PhotoTray draft={photos} max={maxPhotos} copy={photoCopy} videoCopy={DEC22_NETWORK_COPY[locale].media} />
+          <PhotoTray draft={photos} max={maxPhotos} copy={photoCopy} videoCopy={addLimit > 1 || photos.tiles.some((tile) => tile.video) ? DEC22_NETWORK_COPY[locale].media : undefined} />
         </>
       );
     case "video":
