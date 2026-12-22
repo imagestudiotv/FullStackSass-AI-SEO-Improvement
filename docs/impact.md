@@ -18,7 +18,7 @@ Round 1 was the base: the data, the RepGet Network numbers, the daily totals and
 | Everything the dashboard changes | `src/lib/impact/manage.ts`, called by `manage-actions.ts`; `manage-types.ts` |
 | Dashboard screens | `/dashboard/impact`, `/admin/impact`; `src/components/impact/manage/`; words in `src/lib/i18n/impact-manage/` |
 | YouTube | `src/lib/impact/youtube.ts` |
-| Instagram | `src/lib/impact/instagram.ts`, bundle.social calls in `src/lib/social/bundle.ts`, migration `0134` (source `connected`) |
+| Connected accounts | `src/lib/impact/connected.ts`, what each platform gives in `src/lib/impact/calc.ts` (`CONNECTED_READS`), link keys in `src/lib/impact/links.ts` (`postKeys`), bundle.social calls in `src/lib/social/bundle.ts`, migration `0134` (source `connected`) |
 | Covers and evidence | `src/lib/impact/pictures.ts`, `src/app/api/impact/upload`, `.../evidence` |
 | Article clicks | `src/components/impact/article-clicks.tsx`, `src/app/api/impact/click` |
 | Pages | `/impact`, `/impact/<project>` and the pages around it, `/network/impact`, all in six languages; `src/components/impact/` |
@@ -36,7 +36,7 @@ While it is on, these lead to the pages (`src/lib/impact/menu.ts`): the header's
 ## The data
 
 - **`impact_projects`**: the workspace it belongs to, name, subtitle, "prepared by", address (`slug`), cover, one Network hashtag, period, report reference (`RGI-HORA-2026`), `visibility` (private unless the owner says public), `is_sample`, and the business results. The period is a text on the report; it does not filter publications.
-- **`impact_publications`**: one post or article. Channel, relationship, publisher, handle, title, address, the post it reposts, five numbers (NULL = not known), who counted (`automatic`, `manual`, `youtube`), evidence and whether it is shared, the day of the numbers, `in_public_report`, `approval`. For a RepGet Network post the row only holds the owner's decision; its numbers are read live and never stored here.
+- **`impact_publications`**: one post or article. Channel, relationship, publisher, handle, title, address, the post it reposts, five numbers (NULL = not known), who counted (`automatic`, `manual`, `youtube`, `connected`), evidence and whether it is shared, the day of the numbers, `in_public_report`, `approval`. For a RepGet Network post the row only holds the owner's decision; its numbers are read live and never stored here.
 - **`impact_commitments`**: how many publications were agreed per channel.
 - **`impact_snapshots`**: the totals of one project on one UTC day.
 - **`impact_post_shares`**: one share of one Network post.
@@ -162,15 +162,16 @@ The official Data API v3 (`videos.list`), key in `YOUTUBE_API_KEY`. Up to 50 vid
 
 Views, likes and comments come from YouTube; shares and saves are not public and stay the owner's. A number YouTube does not give never replaces one that is there. Without a key, or when YouTube refuses, nothing changes and people enter numbers by hand; the screen says which of the two it is. Each row shows its source and day.
 
-## Instagram
+## Connected accounts
 
-21 Dec 2026 (Daniel: "manual work is tedious"). The numbers of a workspace's own Instagram posts come from the Instagram account it connected in RepGet: the same bundle.social Connect as for publishing videos (a website's Videos page, Settings). No Meta app of our own.
+Instagram 21 Dec 2026 (Daniel: "manual work is tedious"), Facebook, TikTok, LinkedIn, Threads, Pinterest, Reddit and Bluesky 22 Dec. The numbers of a workspace's own posts come from the accounts it connected in RepGet: the same bundle.social Connect as for publishing (Instagram, Facebook, TikTok: a website's Social Content page, Settings; LinkedIn, Threads, Pinterest, Reddit, Bluesky: Social Distribution, the connections box). No platform app of our own. X is left out on purpose: every X import and refresh is paid from X credits and imported X posts are never refreshed. Quora and Google Business cannot be imported.
 
-- bundle.social's post history import (`POST /post-history-import/`) copies the account's posts, also the ones made in the Instagram app, with views, likes, comments, shares and saves. The first import takes the newest 50; a link that matches nothing later starts one of the newest 10, at most once in 12 hours a team. Each imported post counts against the account's import allowance (Pro: 100 a month).
-- A link in Impact matches an imported post by its post code (`instagramCode`: /p/, /reel/, /reels/, /tv/, also under a username). It gets source `connected`. Likes and comments come from Instagram and cannot be typed over until the link changes. Views, shares and saves are Instagram insights: 0 views means none were given (an imported post gets them from bundle.social's refresh, the paid add-on, or a forced refresh, which RepGet asks for), so then the values already there stay and can be typed by hand; real views replace them.
-- Read right after a link is added, every day before the totals are stored, and with "Refresh" (once in 15 minutes per project). Numbers older than 36 hours are asked for fresh (`POST /analytics/post/force`), at most 20 posts a workspace at a time.
-- **bundle.social plan**: Pro, and the imported-posts add-on (10 USD a month, flat) for ongoing numbers of imported posts. Without the add-on the numbers are the import's.
-- Instagram allows this for **Business and Creator** accounts only. Somebody else's post, or one older than the imports, keeps the numbers typed in. Without bundle.social, without a connected Instagram, or when it does not answer, nothing changes; the Instagram table says which, with a "Connect Instagram" button when none is connected.
+- bundle.social's post history import (`POST /post-history-import/`) copies an account's posts, also the ones made in the platform's app, with their numbers. The first import of a platform takes the newest 20 (Instagram's first took 50); a link that matches nothing later starts one of the newest 10, at most once in 12 hours a team and platform. Every imported post counts against the workspace's import allowance (Pro: 100 a month, all platforms together).
+- A link matches an imported post by a shared key (`postKeys` / `importedKeys`): Instagram's post code, TikTok's and Pinterest's numeric id, Threads' code, Reddit's post id, Bluesky's record key, LinkedIn's URN number, Facebook's post or video id (or pfbid). A short link (vm.tiktok.com, pin.it, lnkd.in, facebook.com/share) has no key: it is never matched, starts no import, and the table says to paste the address from the browser.
+- What each platform gives (`CONNECTED_READS`, from bundle.social's platform pages): "always" numbers are written at every read and cannot be typed over until the link changes; "withViews" numbers (insights) are written only when the platform gave views, since 0 views means none were given yet (an imported post gets them from bundle.social's refresh, the paid add-on, or a forced refresh, which RepGet asks for). Everything else stays as typed. No saves from TikTok, LinkedIn, Threads, Reddit; no shares from Pinterest (its views and saves are of the last 30 days); Bluesky has no real views (its "views" are likes + replies + reposts), so views stay typed. LinkedIn: company Pages only, and numbers only for posts of the last 30 days. Threads: no numbers before April 2024. Facebook: the Page connection must be renewed every 60 days.
+- Read right after a link is added, every day before the totals are stored, and with "Refresh" (once in 15 minutes per project and platform). Numbers older than 36 hours, or without views where the platform has views, are asked for fresh (`POST /analytics/post/force`, 6 a post per 24 hours at bundle.social), at most 20 posts a workspace and platform at a time.
+- **bundle.social plan**: Pro, and the imported-posts add-on (10 USD a month, flat; on since 21 Dec 2026) for ongoing numbers of imported posts, on every platform. Only the standard numbers are used, never the raw ones.
+- Instagram allows this for **Business and Creator** accounts only. Somebody else's post, or one older than the imports, keeps the numbers typed in. Without bundle.social, without a connected account, or when it does not answer, nothing changes; each platform's table says which, with a "Connect" button when none is connected.
 
 ## Administrators
 

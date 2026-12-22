@@ -374,7 +374,7 @@ export async function instagramAudio(teamId: string, query: string): Promise<Ins
  * import.
  * https://api.bundle.social/swagger-json: /post-history-import/.
  */
-export type ImportType = "INSTAGRAM";
+export type ImportType = "INSTAGRAM" | "FACEBOOK" | "TIKTOK" | "LINKEDIN" | "THREADS" | "PINTEREST" | "REDDIT" | "BLUESKY";
 
 export type PostImport = { id: string; status: string; createdAt: string | null; error: string | null };
 
@@ -401,7 +401,7 @@ export async function postImports(teamId: string, type: ImportType): Promise<Pos
 
 /** One imported post's numbers at one moment. A platform that does not give a number sends 0. */
 export type ImportedNumbers = { views: number; likes: number; comments: number; shares: number; saves: number; at: string | null };
-export type ImportedPost = { id: string; permalink: string | null; numbers: ImportedNumbers | null };
+export type ImportedPost = { id: string; permalink: string | null; externalId: string | null; numbers: ImportedNumbers | null };
 
 type RawNumbers = { views?: number | null; impressions?: number | null; likes?: number | null; comments?: number | null; shares?: number | null; saves?: number | null; createdAt?: string | null; updatedAt?: string | null };
 
@@ -409,7 +409,7 @@ const whole = (value: number | null | undefined): number => (typeof value === "n
 
 function numbersOf(raw: RawNumbers): ImportedNumbers {
   return {
-    // Instagram replaced impressions with views in 2025; older posts may have only impressions.
+    // Instagram replaced impressions with views in 2025; older posts may have only impressions. On LinkedIn and Pinterest impressions are the views of every post, views only of videos.
     views: Math.max(whole(raw.views), whole(raw.impressions)),
     likes: whole(raw.likes),
     comments: whole(raw.comments),
@@ -422,10 +422,10 @@ function numbersOf(raw: RawNumbers): ImportedNumbers {
 /** One page of a team's imported posts on one platform, each with its latest numbers. */
 export async function importedPosts(teamId: string, type: ImportType, offset: number, limit: number): Promise<{ posts: ImportedPost[]; total: number }> {
   const params = new URLSearchParams({ teamId, socialAccountType: type, offset: String(offset), limit: String(limit) });
-  const result = await call<{ posts?: { id: string; permalink?: string | null; analytics?: RawNumbers[] | null }[] | null; total?: number | null }>("GET", `/post-history-import/posts?${params.toString()}`);
+  const result = await call<{ posts?: { id: string; permalink?: string | null; externalId?: string | null; analytics?: RawNumbers[] | null }[] | null; total?: number | null }>("GET", `/post-history-import/posts?${params.toString()}`);
   const posts = (result.posts ?? []).map((post) => {
     const latest = [...(post.analytics ?? [])].sort((a, b) => String(b.updatedAt ?? b.createdAt ?? "").localeCompare(String(a.updatedAt ?? a.createdAt ?? "")))[0];
-    return { id: post.id, permalink: post.permalink ?? null, numbers: latest ? numbersOf(latest) : null };
+    return { id: post.id, permalink: post.permalink ?? null, externalId: post.externalId ?? null, numbers: latest ? numbersOf(latest) : null };
   });
   return { posts, total: typeof result.total === "number" ? result.total : posts.length };
 }

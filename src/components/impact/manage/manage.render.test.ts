@@ -6,6 +6,7 @@ import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { IMPACT_COPY } from "@/lib/i18n/impact";
 import { MANAGE_COPY } from "@/lib/i18n/impact-manage";
 import { IMPACT_PAGES_COPY } from "@/lib/i18n/impact-pages";
+import { CONNECTED_CHANNELS } from "@/lib/impact/calc";
 import { HORA_HISTORY, HORA_ROWS, HORA_SAMPLE } from "@/lib/impact/hora-sample";
 import { publicRowsOf, type ManageProject, type ManageRow } from "@/lib/impact/manage-types";
 
@@ -17,6 +18,7 @@ import { ImpactReport } from "../report";
 
 import { briefText, csvTable, handoutHtml, publicHtml } from "./exports";
 import { TABS, type Tab } from "./tabs";
+import type { ConnectedLinks } from "./shared";
 import { ImpactWorkspace } from "./workspace";
 
 const row = (more: Partial<ManageRow>): ManageRow => ({
@@ -85,7 +87,7 @@ const project: ManageProject = {
 const words = (locale: Locale) => ({ copy: IMPACT_COPY[locale], own: MANAGE_COPY[locale], locale });
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replaceAll("&amp;", "&").replaceAll("&#x27;", "'").replace(/\s+/g, " ");
 const workspace = (start: Tab, more: Partial<ManageProject> = {}, locale: Locale = "en") =>
-  renderToStaticMarkup(createElement(ImpactWorkspace, { ...words(locale), project: { ...project, ...more }, projects: [project], base: "/dashboard/impact", address: "https://example.com/impact/hora-sample", youtube: false, instagram: { on: false, connected: false, connectHref: null }, guest: null, start }));
+  renderToStaticMarkup(createElement(ImpactWorkspace, { ...words(locale), project: { ...project, ...more }, projects: [project], base: "/dashboard/impact", address: "https://example.com/impact/hora-sample", youtube: false, connected: { on: false, channels: Object.fromEntries(CONNECTED_CHANNELS.map((channel) => [channel, { connected: false, connectHref: null }])) as ConnectedLinks["channels"] }, guest: null, start }));
 
 describe("the Impact dashboard", () => {
   it("shows the same totals as the public report", () => {

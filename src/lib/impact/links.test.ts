@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { instagramCode, titleFromUrl, urlKey } from "./links";
+import { importedKeys, instagramCode, postKeys, titleFromUrl, urlKey } from "./links";
 
 describe("a first title for a link", () => {
   it("reads the words of an address", () => {
@@ -38,5 +38,52 @@ describe("the Instagram post a link opens", () => {
   it("makes one link of a post's addresses, so it is added once", () => {
     expect(urlKey("https://www.instagram.com/hora.ro/reel/C9xYz_12-a/?igsh=MWQ1")).toBe("instagram.com/p/C9xYz_12-a");
     expect(urlKey("https://instagram.com/p/C9xYz_12-a")).toBe("instagram.com/p/C9xYz_12-a");
+  });
+});
+
+describe("a connected platform's post, from the link people copy", () => {
+  it("reads the post id or code of every platform", () => {
+    const cases: [Parameters<typeof postKeys>[0], string, string[]][] = [
+      ["tiktok", "https://www.tiktok.com/@bakery/video/7312345678901234567?is_from_webapp=1", ["7312345678901234567"]],
+      ["tiktok", "https://www.tiktok.com/@bakery/photo/7312345678901234568", ["7312345678901234568"]],
+      ["threads", "https://www.threads.net/@bakery/post/C9abcDEF12", ["C9abcDEF12"]],
+      ["threads", "https://www.threads.com/@bakery/post/C9abcDEF12?xmt=1", ["C9abcDEF12"]],
+      ["pinterest", "https://ro.pinterest.com/pin/123456789012/", ["123456789012"]],
+      ["pinterest", "https://www.pinterest.co.uk/pin/fresh-bread--123456789012/", ["123456789012"]],
+      ["reddit", "https://www.reddit.com/r/baking/comments/abc123/fresh_bread/", ["abc123"]],
+      ["reddit", "https://redd.it/abc123", ["abc123"]],
+      ["bluesky", "https://bsky.app/profile/bakery.bsky.social/post/3kabcdefg2x", ["3kabcdefg2x"]],
+      ["linkedin", "https://www.linkedin.com/feed/update/urn:li:activity:7100000000000000001/", ["7100000000000000001"]],
+      ["linkedin", "https://www.linkedin.com/posts/bakery_fresh-bread-activity-7100000000000000001-AbCd", ["7100000000000000001"]],
+      ["facebook", "https://www.facebook.com/bakery/posts/pfbid02abcDEFghiJKLmnoPQR", ["pfbid02abcDEFghiJKLmnoPQR"]],
+      ["facebook", "https://www.facebook.com/bakery/videos/fresh-bread/1234567890123/", ["1234567890123"]],
+      ["facebook", "https://www.facebook.com/reel/1234567890123", ["1234567890123"]],
+      ["facebook", "https://www.facebook.com/watch/?v=1234567890123", ["1234567890123"]],
+      ["facebook", "https://www.facebook.com/permalink.php?story_fbid=1234567890123&id=100064", ["1234567890123"]],
+      ["instagram", "https://www.instagram.com/hora.ro/reel/C9xYz_12-a/", ["C9xYz_12-a"]],
+    ];
+    for (const [channel, link, keys] of cases) expect(postKeys(channel, link), link).toEqual(keys);
+  });
+
+  it("reads nothing from a short link, a profile or another platform", () => {
+    const cases: [Parameters<typeof postKeys>[0], string][] = [
+      ["tiktok", "https://vm.tiktok.com/ZMabc123/"],
+      ["pinterest", "https://pin.it/abc123"],
+      ["linkedin", "https://lnkd.in/abc123"],
+      ["facebook", "https://www.facebook.com/share/p/abc123/"],
+      ["facebook", "https://www.facebook.com/bakery"],
+      ["reddit", "https://www.reddit.com/r/baking/s/abc123"],
+      ["tiktok", "https://www.instagram.com/p/C9xYz_12-a/"],
+    ];
+    for (const [channel, link] of cases) expect(postKeys(channel, link), link).toEqual([]);
+  });
+
+  it("knows an imported post by its address and its platform id", () => {
+    expect(importedKeys("reddit", "/r/baking/comments/abc123/fresh_bread/", "t3_abc123")).toEqual(["abc123"]);
+    expect(importedKeys("bluesky", null, "at://did:plc:abc123/app.bsky.feed.post/3kabcdefg2x")).toEqual(["3kabcdefg2x"]);
+    expect(importedKeys("facebook", null, "123456789012_987654321098")).toEqual(["987654321098"]);
+    expect(importedKeys("linkedin", null, "urn:li:ugcPost:7100000000000000002")).toEqual(["7100000000000000002"]);
+    expect(importedKeys("tiktok", null, "7312345678901234567")).toEqual(["7312345678901234567"]);
+    expect(importedKeys("threads", "https://www.threads.net/@example/post/abcDE1", "17890000000000000")).toEqual(["abcDE1"]);
   });
 });

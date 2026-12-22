@@ -38,7 +38,8 @@ import {
   type RowRef,
   type TrackedArticle,
 } from "./manage";
-import { refreshProjectInstagram, type InstagramRefresh } from "./instagram";
+import { isConnectedChannel, type ConnectedChannel } from "./calc";
+import { refreshProjectConnected, type ConnectedRefresh } from "./connected";
 import { dropEvidence } from "./pictures";
 import { refreshProjectVideos, type VideoRefresh } from "./youtube";
 
@@ -110,30 +111,34 @@ export const saveResultsAction = async (projectId: string, results: Parameters<t
 
 export const decidePostsAction = async (projectId: string, posts: string[] | "pending", approval: "approved" | "hidden") => change((actor) => decidePosts(actor, projectId, posts, approval));
 
-/** Adds links, then asks YouTube and the connected Instagram about the posts among them. Links stay added when they do not answer. */
+/** Adds links, then asks YouTube and the connected accounts about the posts among them. Links stay added when they do not answer. */
 export async function addLinksAction(
   projectId: string,
   input: NewLinks,
-): Promise<Answer<{ ids: string[]; skipped: number; secret: boolean; youtube: VideoRefresh["state"]; instagram: InstagramNews }>> {
+): Promise<Answer<{ ids: string[]; skipped: number; secret: boolean; youtube: VideoRefresh["state"]; connected: ConnectedNews[] }>> {
   return change(async (actor) => {
     const answer = await addLinks(actor, projectId, input);
     if (!answer.ok) return answer;
-    return { ...answer, youtube: answer.youtube ? await askYouTube(projectId) : "none", instagram: answer.instagram ? await askInstagram(projectId) : "none" };
+    const { connected: channels, ...added } = answer;
+    const connected: ConnectedNews[] = [];
+    for (const channel of channels) connected.push(await askConnected(projectId, channel));
+    return { ...added, youtube: answer.youtube ? await askYouTube(projectId) : "none", connected: connected.filter((news) => news.news !== "none") };
   });
 }
 
-/** What the person is told after Instagram links: numbers came, they come soon (an import runs), or nothing to say. */
-export type InstagramNews = "none" | "updated" | "importing" | "refused";
+/** What the person is told after links of a connected platform: numbers came, they come soon (an import runs), a link can never match, or nothing to say. */
+export type ConnectedNews = { channel: ConnectedChannel; news: "none" | "updated" | "importing" | "refused" | "unreadable"; count: number };
 
-async function askInstagram(projectId: string): Promise<InstagramNews> {
+async function askConnected(projectId: string, channel: ConnectedChannel): Promise<ConnectedNews> {
   try {
-    const result = await refreshProjectInstagram({ projectId, which: "new" });
-    if (result.state === "refused") return "refused";
-    if (result.state !== "done") return "none";
-    return result.importing ? "importing" : result.updated ? "updated" : "none";
+    const result = await refreshProjectConnected({ projectId, channel, which: "new" });
+    if (result.state === "refused") return { channel, news: "refused", count: 0 };
+    if (result.unreadable) return { channel, news: "unreadable", count: result.unreadable };
+    if (result.state !== "done") return { channel, news: "none", count: 0 };
+    return { channel, news: result.importing ? "importing" : result.updated ? "updated" : "none", count: result.updated };
   } catch (error) {
-    console.error("[impact] new Instagram posts were not read", error);
-    return "refused";
+    console.error(`[impact] new ${channel} posts were not read`, error);
+    return { channel, news: "refused", count: 0 };
   }
 }
 
@@ -150,11 +155,12 @@ export async function saveRowAction(
   projectId: string,
   ref: RowRef | null,
   fields: RowFields,
-): Promise<Answer<{ id: string; review: boolean; secret: boolean; youtube: VideoRefresh["state"]; instagram: InstagramNews }>> {
+): Promise<Answer<{ id: string; review: boolean; secret: boolean; youtube: VideoRefresh["state"]; connected: ConnectedNews[] }>> {
   return change(async (actor) => {
     const answer = await saveRow(actor, projectId, ref, fields);
     if (!answer.ok) return answer;
-    return { ...answer, youtube: fields.channel === "youtube" ? await askYouTube(projectId) : "none", instagram: fields.channel === "instagram" ? await askInstagram(projectId) : "none" };
+    const connected = isConnectedChannel(fields.channel) ? [await askConnected(projectId, fields.channel)].filter((news) => news.news !== "none") : [];
+    return { ...answer, youtube: fields.channel === "youtube" ? await askYouTube(projectId) : "none", connected };
   });
 }
 
@@ -171,11 +177,11 @@ export async function refreshVideosAction(projectId: string): Promise<Answer<{ v
   });
 }
 
-/** "Refresh": the connected Instagram's numbers now, at most once in 15 minutes per project. */
-export async function refreshInstagramAction(projectId: string): Promise<Answer<{ posts: InstagramRefresh }>> {
-  return change<{ posts: InstagramRefresh }>(async (actor) => {
-    if (!(await actorProject(actor, projectId))) return { ok: false, error: "not_found" };
-    return { ok: true, posts: await refreshProjectInstagram({ projectId, which: "all" }) };
+/** "Refresh": a connected platform's numbers now, at most once in 15 minutes per project and platform. */
+export async function refreshConnectedAction(projectId: string, channel: ConnectedChannel): Promise<Answer<{ posts: ConnectedRefresh }>> {
+  return change<{ posts: ConnectedRefresh }>(async (actor) => {
+    if (!isConnectedChannel(channel) || !(await actorProject(actor, projectId))) return { ok: false, error: "not_found" };
+    return { ok: true, posts: await refreshProjectConnected({ projectId, channel, which: "all" }) };
   });
 }
 

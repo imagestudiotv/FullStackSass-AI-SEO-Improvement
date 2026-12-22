@@ -166,6 +166,112 @@ export function instagramCode(raw: string | null | undefined): string | null {
   return code && POST_CODE.test(code) ? code : null;
 }
 
+const DIGITS = /^\d{5,25}$/;
+const FACEBOOK_ID = /^(?:\d{5,25}|pfbid[A-Za-z0-9]{10,80})$/;
+const REDDIT_ID = /^[a-z0-9]{3,12}$/;
+const BLUESKY_KEY = /^[a-z0-9]{5,20}$/;
+
+/** The parts of an address's path, decoded. */
+function pathParts(url: URL): string[] {
+  return url.pathname
+    .split("/")
+    .filter(Boolean)
+    .map((part) => {
+      try {
+        return decodeURIComponent(part);
+      } catch {
+        return part;
+      }
+    });
+}
+
+/** The part after one of these words in a path. */
+const after = (parts: readonly string[], words: readonly string[]): string[] =>
+  parts.flatMap((part, at) => (words.includes(part.toLowerCase()) && parts[at + 1] ? [parts[at + 1]] : []));
+
+/**
+ * The keys a post of a connected platform is known by (docs/impact.md,
+ * "Connected accounts"): its id or code, read from the address people copy
+ * from the browser. The same post written another way shares a key with it.
+ * Empty: not a post's full address (a profile, a short link like
+ * vm.tiktok.com or pin.it, another website).
+ */
+export function postKeys(channel: ImpactChannel, raw: string | null | undefined): string[] {
+  const href = publicUrl(raw);
+  if (!href) return [];
+  const url = new URL(href);
+  const host = url.hostname.toLowerCase().replace(/^(?:www|m|mobile|web|mbasic|old|new|np)\./, "");
+  const parts = pathParts(url);
+  const keys = (() => {
+    switch (channel) {
+      case "instagram": {
+        const code = instagramCode(href);
+        return code ? [code] : [];
+      }
+      case "tiktok":
+        // /@name/video/123, /@name/photo/123, /embed/v2/123.
+        return host === "tiktok.com" ? [...after(parts, ["video", "photo", "v2"]), ...after(parts, ["v"]).map((part) => part.replace(/\.html$/, ""))].filter((id) => DIGITS.test(id)) : [];
+      case "threads":
+        // /@name/post/CODE, /t/CODE.
+        return host === "threads.net" || host === "threads.com" ? after(parts, ["post", "t"]).filter((code) => POST_CODE.test(code)) : [];
+      case "pinterest":
+        // /pin/123/ and /pin/some-title--123/, on every country's Pinterest.
+        return /^(?:[a-z]{2}\.)?pinterest\.[a-z.]+$/.test(host) ? after(parts, ["pin"]).map((pin) => pin.replace(/^.*--/, "")).filter((id) => DIGITS.test(id)) : [];
+      case "reddit":
+        // /r/name/comments/abc123/title, /comments/abc123, redd.it/abc123.
+        if (host === "redd.it") return parts.slice(0, 1).map((id) => id.toLowerCase()).filter((id) => REDDIT_ID.test(id));
+        return host === "reddit.com" ? after(parts, ["comments"]).map((id) => id.toLowerCase()).filter((id) => REDDIT_ID.test(id)) : [];
+      case "bluesky":
+        // /profile/name/post/3kabc.
+        return host === "bsky.app" ? after(parts, ["post"]).map((key) => key.toLowerCase()).filter((key) => BLUESKY_KEY.test(key)) : [];
+      case "linkedin": {
+        // /feed/update/urn:li:activity:123, /posts/name_title-activity-123-AbCd, /embed/feed/update/urn:li:share:123.
+        if (host !== "linkedin.com") return [];
+        const path = parts.join("/");
+        return [...path.matchAll(/urn:li:(?:activity|share|ugcPost):(\d{5,25})/gi), ...path.matchAll(/-(?:activity|share|ugcPost)-(\d{5,25})(?:-|$)/gi)].map((match) => match[1]);
+      }
+      case "facebook": {
+        // /page/posts/123 or pfbid..., /page/videos/title/123, /reel/123, /watch?v=123, permalink.php?story_fbid=..., photo.php?fbid=...
+        if (host !== "facebook.com" && host !== "fb.com") return [];
+        const words = after(parts, ["posts", "videos", "reel", "reels", "permalink"]);
+        const videoTitle = parts.flatMap((part, at) => (part.toLowerCase() === "videos" && parts[at + 2] ? [parts[at + 2]] : []));
+        const query = ["story_fbid", "fbid", "v"].map((name) => url.searchParams.get(name) ?? "");
+        return [...words, ...videoTitle, ...query].filter((id) => FACEBOOK_ID.test(id));
+      }
+      default:
+        return [];
+    }
+  })();
+  return [...new Set(keys)];
+}
+
+/** The keys of a post bundle.social imported: from its address, and from the platform's own id where people's links carry it. */
+export function importedKeys(channel: ImpactChannel, permalink: string | null | undefined, externalId: string | null | undefined): string[] {
+  const link = String(permalink ?? "").trim();
+  // Reddit gives the path only.
+  const absolute = link.startsWith("/") && channel === "reddit" ? `https://www.reddit.com${link}` : link;
+  const keys = postKeys(channel, absolute);
+  const id = String(externalId ?? "").trim();
+  if (id) {
+    if ((channel === "tiktok" || channel === "pinterest") && DIGITS.test(id)) keys.push(id);
+    if (channel === "reddit") {
+      const own = id.toLowerCase().replace(/^t3_/, "");
+      if (REDDIT_ID.test(own)) keys.push(own);
+    }
+    if (channel === "bluesky") {
+      const own = /app\.bsky\.feed\.post\/([a-z0-9]+)$/i.exec(id)?.[1]?.toLowerCase();
+      if (own && BLUESKY_KEY.test(own)) keys.push(own);
+    }
+    if (channel === "linkedin") for (const match of id.matchAll(/urn:li:(?:activity|share|ugcPost):(\d{5,25})/gi)) keys.push(match[1]);
+    if (channel === "facebook") {
+      // A Page's post is "pageId_postId".
+      const own = id.includes("_") ? id.slice(id.lastIndexOf("_") + 1) : id;
+      if (FACEBOOK_ID.test(own)) keys.push(own);
+    }
+  }
+  return [...new Set(keys)];
+}
+
 /** An uploaded evidence picture's address on this site; it opens only for who may see it (app/api/impact/evidence). */
 export const EVIDENCE_PATH = /^\/api\/impact\/evidence\/([0-9a-f-]{36})\/([0-9a-z-]{8,60}\.webp)$/;
 

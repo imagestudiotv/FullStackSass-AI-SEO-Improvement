@@ -21,10 +21,38 @@ export const METRICS = ["views", "likes", "comments", "shares", "saves"] as cons
 export type Metric = (typeof METRICS)[number];
 export type Counts = [views: number | null, likes: number | null, comments: number | null, shares: number | null, saves: number | null];
 
-/** The numbers a source reads itself, which cannot be typed over: YouTube views, likes and comments; the connected Instagram likes and comments. */
-export function sourceKeeps(source: ImpactSource | null | undefined, index: number): boolean {
+/**
+ * The platforms whose numbers come from the workspace's connected account
+ * (bundle.social's post import; lib/impact/connected.ts), and what each one
+ * gives, from bundle.social's platform pages. "always": written at every
+ * read, and not typed over. "withViews": insights, written only when the
+ * platform gave views (0 views is "no insights yet", not "nobody saw it").
+ * What is in neither stays what the owner typed. X is not here: every read
+ * of it is paid.
+ */
+export const CONNECTED_CHANNELS = ["instagram", "facebook", "tiktok", "linkedin", "threads", "pinterest", "reddit", "bluesky"] as const satisfies readonly ImpactChannel[];
+export type ConnectedChannel = (typeof CONNECTED_CHANNELS)[number];
+
+export const isConnectedChannel = (channel: string | null | undefined): channel is ConnectedChannel => CONNECTED_CHANNELS.includes(channel as ConnectedChannel);
+
+export const CONNECTED_READS: Record<ConnectedChannel, { always: readonly Metric[]; withViews: readonly Metric[] }> = {
+  instagram: { always: ["likes", "comments"], withViews: ["views", "shares", "saves"] },
+  facebook: { always: ["likes", "comments"], withViews: ["views", "shares", "saves"] },
+  // No saves from TikTok, LinkedIn, Threads or Reddit.
+  tiktok: { always: ["likes", "comments", "shares"], withViews: ["views"] },
+  linkedin: { always: ["likes", "comments", "shares"], withViews: ["views"] },
+  threads: { always: ["likes", "comments", "shares"], withViews: ["views"] },
+  // No shares from Pinterest; its views and saves are of the last 30 days.
+  pinterest: { always: ["likes", "comments"], withViews: ["views", "saves"] },
+  reddit: { always: ["likes", "comments", "shares"], withViews: ["views"] },
+  // Bluesky's "views" are likes + replies + reposts: not views, never written.
+  bluesky: { always: ["likes", "comments", "shares"], withViews: [] },
+};
+
+/** The numbers a source reads itself, which cannot be typed over: YouTube views, likes and comments; a connected account what it always gives. */
+export function sourceKeeps(source: ImpactSource | null | undefined, channel: ImpactChannel | null | undefined, index: number): boolean {
   if (source === "youtube") return index < 3;
-  if (source === "connected") return index === 1 || index === 2;
+  if (source === "connected" && isConnectedChannel(channel)) return CONNECTED_READS[channel].always.includes(METRICS[index]);
   return false;
 }
 

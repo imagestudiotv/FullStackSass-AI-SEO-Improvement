@@ -9,7 +9,7 @@ import { impactBriefs, impactCommitments, impactProjects, impactPublications, me
 import type { Executor, Transaction } from "@/lib/db/types";
 import { storedImagePrefix } from "@/lib/images/storage";
 
-import { METRICS, sourceKeeps, type Counts } from "./calc";
+import { isConnectedChannel, METRICS, sourceKeeps, type ConnectedChannel, type Counts } from "./calc";
 import {
   BRIEFS_MAX,
   COUNT_MAX,
@@ -25,7 +25,7 @@ import {
   type ImpactChannel,
   type ImpactRelationship,
 } from "./config";
-import { channelOf, coverOf, EVIDENCE_PATH, hasSecret, instagramCode, isImpactSlug, keptLink, networkPostIdOf, publicUrl, titleFromUrl, urlKey, youtubeId } from "./links";
+import { channelOf, coverOf, EVIDENCE_PATH, hasSecret, isImpactSlug, keptLink, networkPostIdOf, publicUrl, titleFromUrl, urlKey, youtubeId } from "./links";
 import { isCounted, publicRowsOf, type ManageCard, type ManageError, type ManageListCard, type ManageProject, type ManageRow } from "./manage-types";
 import { projectNetworkPosts, type NetworkPost } from "./network-posts";
 import { projectRows, trendFor } from "./report";
@@ -441,7 +441,7 @@ export type NewLinks = { publisher: string; handle?: string | null; channel?: st
  * skipped; one that is not a public address stops the whole paste, so nobody
  * wonders which ones went in. Network posts bring their own name and numbers.
  */
-export function addLinks(actor: Actor, projectId: string, input: NewLinks, executor: Executor = db, now: Date = new Date()): Promise<Answer<{ ids: string[]; skipped: number; secret: boolean; youtube: number; instagram: number }>> {
+export function addLinks(actor: Actor, projectId: string, input: NewLinks, executor: Executor = db, now: Date = new Date()): Promise<Answer<{ ids: string[]; skipped: number; secret: boolean; youtube: number; connected: ConnectedChannel[] }>> {
   return inProject(actor, projectId, "links added", executor, now, async (work) => {
     const words = String(input.urls ?? "").split(/\s+/).filter(Boolean);
     if (words.length === 0) refuse("url");
@@ -506,7 +506,8 @@ export function addLinks(actor: Actor, projectId: string, input: NewLinks, execu
       skipped,
       secret,
       youtube: links.filter((link) => link.channel === "youtube" && youtubeId(link.url)).length,
-      instagram: links.filter((link) => link.channel === "instagram" && instagramCode(link.url)).length,
+      // The connected platforms with links among them, asked right away.
+      connected: [...new Set(links.map((link) => link.channel).filter(isConnectedChannel))],
     };
   });
 }
@@ -590,10 +591,10 @@ export function saveRow(actor: Actor, projectId: string, ref: RowRef | null, fie
     const recordedOn = dayOf(fields.recordedOn, utcDay(now));
     const entered = METRICS.map((_, index) => countOf(fields.counts[index])) as Counts;
     const urlChanged = row !== null && urlKey(row.url) !== key;
-    // YouTube counted views, likes and comments; the connected Instagram likes and comments (its views,
-    // shares and saves can be typed when Instagram gives none). Only they change those, until the link is another one.
-    const counted = !urlChanged && ((row?.source === "youtube" && channel === "youtube") || (row?.source === "connected" && channel === "instagram")) ? row : null;
-    const counts: Counts = counted ? (METRICS.map((_, index) => (sourceKeeps(counted.source, index) ? counted.counts[index] : entered[index])) as Counts) : entered;
+    // YouTube counted views, likes and comments; a connected account what its platform always gives
+    // (calc.ts CONNECTED_READS; the rest can be typed). Only they change those, until the link is another one.
+    const counted = !urlChanged && ((row?.source === "youtube" && channel === "youtube") || (row?.source === "connected" && row.channel === channel && isConnectedChannel(channel))) ? row : null;
+    const counts: Counts = counted ? (METRICS.map((_, index) => (sourceKeeps(counted.source, channel, index) ? counted.counts[index] : entered[index])) as Counts) : entered;
     const evidence = evidenceFor(fields.evidence, project.id, key);
     if (fields.shareEvidence && !evidence) refuse("evidence_missing");
     const review = Boolean(row && evidence && row.evidence === evidence && row.shareEvidence && (urlChanged || counts.some((value, index) => value !== row.counts[index])));
@@ -616,7 +617,7 @@ export function saveRow(actor: Actor, projectId: string, ref: RowRef | null, fie
       source: counted ? counted.source : "manual",
       evidenceUrl: evidence,
       shareEvidence: fields.shareEvidence === true && !review,
-      // The day YouTube or Instagram was read stays with their numbers.
+      // The day YouTube or a connected account was read stays with their numbers.
       recordedOn: counted ? counted.recordedOn : recordedOn,
       inPublicReport,
       approval: "approved",

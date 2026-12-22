@@ -16,7 +16,7 @@ import { ExternalDesk, LinkTables, Visibility } from "./desk";
 import { DeskDialog } from "./dialogs";
 import { Amplification, Contributors, Delivery, Mentions } from "./engagement";
 import { Channels, Overview, PublicationList } from "./overview";
-import { day, DeskProvider, FilterBar, identity, NO_FILTERS, useDesk, type Desk, type Filters, type InstagramLink, type OpenDialog, type Words } from "./shared";
+import { day, DeskProvider, FilterBar, identity, NO_FILTERS, useDesk, type Desk, type Filters, type ConnectedLinks, type OpenDialog, type Words } from "./shared";
 import { TABS, type Tab } from "./tabs";
 
 import "./manage.css";
@@ -100,13 +100,13 @@ export type WorkspaceProps = Words & {
   base: string;
   address: string;
   youtube: boolean;
-  instagram: InstagramLink;
+  connected: ConnectedLinks;
   /** The workspace an administrator is a guest in. */
   guest: string | null;
   start: Tab;
 };
 
-export function ImpactWorkspace({ project, projects, base, address, youtube, instagram, guest, start, copy, own, locale }: WorkspaceProps) {
+export function ImpactWorkspace({ project, projects, base, address, youtube, connected, guest, start, copy, own, locale }: WorkspaceProps) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(start);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
@@ -157,7 +157,7 @@ export function ImpactWorkspace({ project, projects, base, address, youtube, ins
     say: (text) => toast(text),
     address,
     youtube,
-    instagram,
+    connected,
   };
   const list = { query, onQuery: setQuery };
   const views: Record<Tab, () => ReactNode> = {
