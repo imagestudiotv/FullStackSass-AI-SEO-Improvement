@@ -91,7 +91,7 @@ export const fr: ManageCopy = {
     rules: "Les partages des reposts ne comptent ni dans les interactions ni dans les partages déclarés, et les reposts n'entrent pas dans le taux d'engagement. Le taux est la somme des j'aime, commentaires et partages divisée par les vues, sur les publications originales qui donnent les quatre chiffres et ont des vues.",
     csvNote: "Les filtres de canal s'appliquent aussi au fichier CSV.",
   },
-  foot: { sample: "Chiffres d'exemple, pour montrer à quoi ressemble un rapport.", manual: "RepGet compte RepGet Network et lit YouTube. Les autres chiffres sont saisis par vous.", network: "RepGet compte RepGet Network. Les autres chiffres sont saisis par vous." },
+  foot: { sample: "Chiffres d'exemple, pour montrer à quoi ressemble un rapport.", manual: "RepGet compte RepGet Network et lit YouTube. Les autres chiffres sont saisis par vous.", network: "RepGet compte RepGet Network. Les autres chiffres sont saisis par vous.", social: "RepGet compte RepGet Network et lit YouTube et vos comptes sociaux connectés. Les autres chiffres sont saisis par vous.", socialNetwork: "RepGet compte RepGet Network et lit vos comptes sociaux connectés. Les autres chiffres sont saisis par vous." },
   desk: {
     title: "Gestion des publications",
     text: "Choisissez un canal, puis ajoutez une ligne par publication ou article.",
@@ -417,6 +417,7 @@ export const fr: ManageCopy = {
     project_full: "Cette campagne a atteint son maximum.",
     busy: "C'était beaucoup à la fois. Attendez un peu et réessayez.",
     network_post: "Utilisez le lien d'une publication publique de RepGet Network.",
+    short_link: "C'est un lien court : il ne contient pas le numéro de la publication, ses chiffres ne peuvent donc jamais être lus. Ouvrez la publication sur un ordinateur et copiez son adresse complète depuis le navigateur (LinkedIn : les … en haut à droite de la publication, puis Copier le lien vers le post).",
     not_article: "C'est une publication sociale. Ajoutez-la dans Tableaux de liens.",
     target: "Saisissez une adresse publique pour la page.",
     target_same: "La page doit être différente de l'article.",

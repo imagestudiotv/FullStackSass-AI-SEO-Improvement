@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/lib/db", () => ({ db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }), isDatabaseConfigured: () => true }));
 
 import { connectedLinks, FIRST_IMPORT, NEXT_IMPORT, refreshConnectedBatch, refreshProjectConnected, type ConnectedApi } from "./connected";
+import { urlKey } from "./links";
 import { readManageProject, saveRow, type Actor, type RowFields } from "./manage";
 
 let test: TestDb;
@@ -295,10 +296,23 @@ describe("the other platforms' numbers from the connected accounts", () => {
     expect((await rowsOf(who, mine.id)).get(tiktok)).toMatchObject({ counts: [1, 40, 6, 7, 1], source: "connected" });
   });
 
-  it("imports nothing for a short link, which can never be matched, and says so", async () => {
+  it("refuses a new short link of a platform it reads, with how to copy the full address", async () => {
+    const who = await workspace(["linkedin"]);
+    const mine = await project(who);
+    for (const [url, channel] of [["https://lnkd.in/p/aB3cD4eF", "linkedin"], ["https://vm.tiktok.com/ZMabc123/", "tiktok"], ["https://pin.it/3xYz", "pinterest"], ["https://www.facebook.com/share/r/1AbC/", "facebook"]]) {
+      expect(await saveRow(who.actor, mine.id, null, fields(url, ["50"], channel), undefined, tick())).toMatchObject({ ok: false, error: "short_link" });
+    }
+    // A full address is taken.
+    expect(await saveRow(who.actor, mine.id, null, fields("https://www.linkedin.com/posts/bakery_bread-activity-7312345678901234567-AbCd", ["50"], "linkedin"), undefined, tick())).toMatchObject({ ok: true });
+  });
+
+  it("imports nothing for a short link saved before they were refused, and says so; the row can still be saved", async () => {
     const who = await workspace(["tiktok"]);
     const mine = await project(who);
-    const short = await link(who, mine.id, "https://vm.tiktok.com/ZMabc123/", ["50"], "tiktok");
+    // Saved with a full address, then turned into the short link an older row has.
+    const short = await link(who, mine.id, "https://www.tiktok.com/@bakery/video/7399999999999999999", ["50"], "tiktok");
+    await test.db.update(impactPublications).set({ url: "https://vm.tiktok.com/ZMabc123/", urlKey: urlKey("https://vm.tiktok.com/ZMabc123/") }).where(eq(impactPublications.id, short));
+    expect(await saveRow(who.actor, mine.id, { recordId: short }, fields("https://vm.tiktok.com/ZMabc123/", ["50"], "tiktok"), undefined, tick())).toMatchObject({ ok: true });
     const api = bundle([]);
     expect(await refreshProjectConnected({ projectId: mine.id, channel: "tiktok", which: "new" }, undefined, NOW, api)).toEqual({ state: "done", checked: 1, updated: 0, missing: 0, unreadable: 1, importing: false });
     expect(api.importedPosts).not.toHaveBeenCalled();

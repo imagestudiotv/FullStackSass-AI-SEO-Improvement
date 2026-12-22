@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { channelOf, importedKeys, instagramCode, postKeys, titleFromUrl, urlKey } from "./links";
+import { channelOf, importedKeys, instagramCode, isShortPostLink, postKeys, titleFromUrl, urlKey } from "./links";
 
 describe("a first title for a link", () => {
   it("reads the words of an address", () => {
@@ -65,6 +65,11 @@ describe("a connected platform's post, from the link people copy", () => {
       ["instagram", "https://www.instagram.com/hora.ro/reel/C9xYz_12-a/", ["C9xYz_12-a"]],
     ];
     for (const [channel, link, keys] of cases) expect(postKeys(channel, link), link).toEqual(keys);
+  });
+
+  it("knows a platform's short link from a post's full address", () => {
+    for (const short of ["https://lnkd.in/p/aB3cD4eF", "https://pin.it/3xYz", "https://vm.tiktok.com/ZMabc/", "https://vt.tiktok.com/ZSabc/", "https://www.tiktok.com/t/ZTabc/", "https://fb.watch/abc123/", "https://www.facebook.com/share/r/1AbC/", "https://m.facebook.com/share/p/1AbC/"]) expect(isShortPostLink(short)).toBe(true);
+    for (const full of ["https://www.linkedin.com/posts/bakery_bread-activity-7312345678901234567-AbCd", "https://www.tiktok.com/@bakery/video/7312345678901234567", "https://www.facebook.com/reel/1234567890123456", "https://www.pinterest.com/pin/123456789012/", "https://www.facebook.com/sharer/sharer.php?u=x", "not a link"]) expect(isShortPostLink(full)).toBe(false);
   });
 
   it("reads nothing from a short link, a profile or another platform", () => {

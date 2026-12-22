@@ -91,7 +91,7 @@ export const es: ManageCopy = {
     rules: "Los compartidos de las republicaciones no entran en las interacciones ni en los compartidos declarados, y las republicaciones no entran en la tasa de interacción. La tasa es me gusta, comentarios y compartidos divididos entre visualizaciones, en las publicaciones originales que indican las cuatro cifras y tienen visualizaciones.",
     csvNote: "Los filtros de canal se aplican también al archivo CSV.",
   },
-  foot: { sample: "Cifras de ejemplo, para mostrar cómo es un informe.", manual: "RepGet cuenta RepGet Network y lee YouTube. Las demás cifras las introduce usted.", network: "RepGet cuenta RepGet Network. Las demás cifras las introduce usted." },
+  foot: { sample: "Cifras de ejemplo, para mostrar cómo es un informe.", manual: "RepGet cuenta RepGet Network y lee YouTube. Las demás cifras las introduce usted.", network: "RepGet cuenta RepGet Network. Las demás cifras las introduce usted.", social: "RepGet cuenta RepGet Network y lee YouTube y sus cuentas sociales conectadas. Las demás cifras las introduce usted.", socialNetwork: "RepGet cuenta RepGet Network y lee sus cuentas sociales conectadas. Las demás cifras las introduce usted." },
   desk: {
     title: "Gestor de publicaciones",
     text: "Elija un canal y añada una fila por cada publicación o artículo.",
@@ -417,6 +417,7 @@ export const es: ManageCopy = {
     project_full: "Esta campaña ha alcanzado su máximo.",
     busy: "Han sido muchas cosas a la vez. Espere un poco y vuelva a intentarlo.",
     network_post: "Use el enlace de una publicación pública de RepGet Network.",
+    short_link: "Es un enlace corto: no lleva el número de la publicación, así que sus cifras nunca se pueden leer. Abra la publicación en un ordenador y copie su dirección completa del navegador (LinkedIn: los … arriba a la derecha de la publicación y luego Copiar enlace de la publicación).",
     not_article: "Es una publicación social. Añádala en Tablas de enlaces.",
     target: "Introduzca una dirección pública para la página.",
     target_same: "La página debe ser distinta del artículo.",

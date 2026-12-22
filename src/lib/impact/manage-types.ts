@@ -80,6 +80,7 @@ export const MANAGE_ERRORS = [
   "project_full",
   "busy",
   "network_post",
+  "short_link",
   "not_article",
   "target",
   "target_same",

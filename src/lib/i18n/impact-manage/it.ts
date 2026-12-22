@@ -91,7 +91,7 @@ export const it: ManageCopy = {
     rules: "Le condivisioni dei repost non contano nelle interazioni né nelle condivisioni dichiarate, e i repost non entrano nel tasso di interazione. Il tasso è la somma di mi piace, commenti e condivisioni divisa per le visualizzazioni, sui post originali che riportano tutti e quattro i numeri e hanno visualizzazioni.",
     csvNote: "I filtri per canale valgono anche per il file CSV.",
   },
-  foot: { sample: "Numeri di esempio, per mostrare com'è un report.", manual: "RepGet conta RepGet Network e legge YouTube. Gli altri numeri li inserisce Lei.", network: "RepGet conta RepGet Network. Gli altri numeri li inserisce Lei." },
+  foot: { sample: "Numeri di esempio, per mostrare com'è un report.", manual: "RepGet conta RepGet Network e legge YouTube. Gli altri numeri li inserisce Lei.", network: "RepGet conta RepGet Network. Gli altri numeri li inserisce Lei.", social: "RepGet conta RepGet Network e legge YouTube e i Suoi account social collegati. Gli altri numeri li inserisce Lei.", socialNetwork: "RepGet conta RepGet Network e legge i Suoi account social collegati. Gli altri numeri li inserisce Lei." },
   desk: {
     title: "Gestione delle pubblicazioni",
     text: "Scelga un canale, poi aggiunga una riga per ogni post o articolo.",
@@ -417,6 +417,7 @@ export const it: ManageCopy = {
     project_full: "Questa campagna ha raggiunto il massimo.",
     busy: "Sono state molte cose insieme. Aspetti un po' e riprovi.",
     network_post: "Usi il link di un post pubblico di RepGet Network.",
+    short_link: "È un link breve: non contiene il numero del post, quindi i suoi numeri non si possono mai leggere. Apra il post su un computer e copi l'indirizzo completo dal browser (LinkedIn: i … in alto a destra del post, poi Copia link al post).",
     not_article: "Questo è un post social. Lo aggiunga in Tabelle dei link.",
     target: "Inserisca un indirizzo pubblico per la pagina.",
     target_same: "La pagina deve essere diversa dall'articolo.",
