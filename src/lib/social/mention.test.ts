@@ -141,6 +141,17 @@ describe("the reply instructions (prompt contract)", () => {
     expect(prompt).toMatch(/language of the discussion/);
   });
 
+  it("ask Quora for short, mixed, first-hand answers with no lists and no pitch (client, 22 Dec 2026)", () => {
+    const quora = socialSystemPrompt({ language: "English" }, ["quora"], 5);
+    expect(quora).toMatch(/Usually 1-3 sentences \(about 20-80 words\)/);
+    expect(quora).toMatch(/never more than 120 words/);
+    expect(quora).toMatch(/Vary the length/);
+    expect(quora).toMatch(/no lists/);
+    expect(quora).toMatch(/no sales pitch/);
+    expect(quora).toContain(`Never more than ${PLATFORMS.quora.maxLength} characters`);
+    expect(quora).not.toMatch(/80-250 words/);
+  });
+
   it("carry each platform's length, LinkedIn's included", () => {
     expect(prompt).toContain(`Never more than ${PLATFORMS.linkedin.maxLength} characters`);
     expect(prompt).toMatch(/LinkedIn: an own post only/);

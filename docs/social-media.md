@@ -53,6 +53,7 @@ The client asked for this explicitly. Every draft is checked in code (`lib/socia
    - There is no rules text to read (discussions come from Google), so the review drawer links each subreddit's rules page and warns where self-promotion is removed.
 9. **Honest mentions:** a reply that mentions the business says it is the writer's own (`replyText`).
    - Quora asks writers to disclose an affiliation, and Bluesky bans undisclosed commercial content (both checked on 2026-10-28).
+   - **Quora replies are short** (client, 22 Dec 2026: the long answers risked a ban): the style (`lib/social/write.ts` STYLE.quora) asks for 1-3 first-hand sentences, about 20-80 words, now and then up to 120, varied from reply to reply, with no headings, lists or pitch. `QUORA_MAX_LENGTH` (900 characters, `lib/social/platforms.ts`) drops a longer draft (`checkDraft`) and the review sheet flags an older suggestion that is longer until it is shortened.
    - The model keeps the name out of the reply and writes a separate disclosure sentence in the reply's language, such as "Disclosure: I run Image Studio." RepGet adds it at the end.
    - A reply whose body names the business is dropped, so the rule holds in code in any language.
 10. **A refusal of the account pauses automatic posting** (its login, permissions, a suspension, spam: `lib/social/refusal.ts`; a refusal of the post itself fails only that post, 2026-12-16) for that account (`social_accounts.paused_at`, the reason in `paused_reason`), and its other waiting posts become one-click.
