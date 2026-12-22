@@ -137,7 +137,7 @@ describe("whose project it is", () => {
     expect((await actorProject(boss, theirs.id))?.guest).toBe(true);
     expect((await saveRow(boss, theirs.id, null, fields(), undefined, tick())).ok).toBe(true);
     // A refused change is not a change.
-    expect((await saveRow(boss, theirs.id, null, fields({ title: " " }), undefined, tick())).ok).toBe(false);
+    expect((await saveRow(boss, theirs.id, null, fields({ url: "javascript:alert(1)" }), undefined, tick())).ok).toBe(false);
     const log = await test.db.select().from(adminAuditLog).where(eq(adminAuditLog.targetId, theirs.id));
     expect(log).toMatchObject([{ action: "impact.project_changed", actorEmail: "boss@mail.test", organizationId: owner.orgId }]);
     await publishProject(owner.actor, theirs.id, false);
@@ -217,8 +217,6 @@ describe("entering publications", () => {
       [{ counts: ["1e13"] }, "number"],
       [{ recordedOn: "2026-12-21" }, "date"],
       [{ recordedOn: "2026-02-30" }, "date"],
-      [{ title: "  " }, "title"],
-      [{ publisher: "" }, "publisher"],
       [{ url: "" }, "url"],
       [{ url: "javascript:alert(1)" }, "url"],
       [{ url: "ftp://example.com/a" }, "url"],

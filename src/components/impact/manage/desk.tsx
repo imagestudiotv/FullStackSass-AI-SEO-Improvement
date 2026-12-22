@@ -151,9 +151,10 @@ function LineForm({ channel, row, onDone }: { channel: ImpactChannel; row: Manag
         saveRowAction(project.id, row ? refOf(row) : null, {
           url: row?.networkPostId ? row.url : text(data, "url"),
           channel,
-          publisher: text(data, "publisher"),
-          handle: text(data, "handle"),
-          title: text(data, "title"),
+          // Not asked in the form any more: the row keeps its own; a new one gets the brand and a title from its address on the server.
+          publisher: article ? text(data, "publisher") : (row?.publisher ?? ""),
+          handle: article ? text(data, "handle") : (row?.handle ?? ""),
+          title: article ? text(data, "title") : (row?.title ?? ""),
           relationship: text(data, "relationship"),
           original: text(data, "original") || null,
           counts: METRICS.map((metric) => text(data, metric)),
@@ -191,22 +192,33 @@ function LineForm({ channel, row, onDone }: { channel: ImpactChannel; row: Manag
         <>
           <div className="wide">
             <Field label={words.link} name="url" value={row?.url ? absoluteShareUrl(row.url) : ""} placeholder="https://www.repget.com/post/..." maxLength={TEXT_MAX.url} readOnly={Boolean(row)} required />
-            <RelationshipFields row={row ?? undefined} />
+            <RelationshipFields row={row ?? undefined} short />
           </div>
           <p className="note">{row ? words.networkRow : words.network}</p>
         </>
       ) : (
         <>
-          <div className="wide">
-            <Field label={words.link} name="url" value={row?.url} placeholder="https://..." inputMode="url" maxLength={TEXT_MAX.url} required={!row || row.url !== null} />
-            <Field label={words.publisher} name="publisher" value={row?.publisher} placeholder={words.publisherHint} maxLength={TEXT_MAX.publisher} required />
-            <Field label={words.account} name="handle" value={row?.handle} placeholder="@profile" maxLength={TEXT_MAX.handle} />
-          </div>
-          <div className="wide">
-            <Field label={words.postTitle} name="title" value={row?.title} placeholder={words.postTitleHint} maxLength={TEXT_MAX.title} required />
-            <RelationshipFields row={row ?? undefined} article={article} />
-            <Field label={words.recordedOn} name="recordedOn" type="date" max={project.today} value={row?.recordedOn ?? project.today} required />
-          </div>
+          {article ? (
+            <>
+              <div className="wide">
+                <Field label={words.link} name="url" value={row?.url} placeholder="https://..." inputMode="url" maxLength={TEXT_MAX.url} required={!row || row.url !== null} />
+                <Field label={words.publisher} name="publisher" value={row?.publisher} placeholder={words.publisherHint} maxLength={TEXT_MAX.publisher} required />
+                <Field label={words.account} name="handle" value={row?.handle} placeholder="@profile" maxLength={TEXT_MAX.handle} />
+              </div>
+              <div className="wide">
+                <Field label={words.postTitle} name="title" value={row?.title} placeholder={words.postTitleHint} maxLength={TEXT_MAX.title} required />
+                <RelationshipFields row={row ?? undefined} article />
+                <Field label={words.recordedOn} name="recordedOn" type="date" max={project.today} value={row?.recordedOn ?? project.today} required />
+              </div>
+            </>
+          ) : (
+            // A post: its link, what it is to the brand and the day. Publisher, account and title come by themselves (Daniel, 22 Dec 2026).
+            <div className="wide">
+              <Field label={words.link} name="url" value={row?.url} placeholder="https://..." inputMode="url" maxLength={TEXT_MAX.url} required={!row || row.url !== null} />
+              <RelationshipFields row={row ?? undefined} short />
+              <Field label={words.recordedOn} name="recordedOn" type="date" max={project.today} value={row?.recordedOn ?? project.today} required />
+            </div>
+          )}
           <CountFields row={row ?? undefined} article={article} className="metrics" />
           <div className="proof">
             <label>

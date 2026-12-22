@@ -320,7 +320,10 @@ export const text = (form: FormData, name: string): string => String(form.get(na
 export const ticked = (form: FormData, name: string): boolean => form.get(name) !== null;
 
 /** The relationship of a publication, and its original when it is a repost. */
-export function RelationshipFields({ row, relationship, article = false }: { row?: ManageRow; relationship?: ImpactRelationship; article?: boolean }) {
+/** The relationships a post's own row offers (Daniel, 22 Dec 2026); a row that already has another keeps it in the list. */
+const SHORT_RELATIONSHIPS: readonly ImpactRelationship[] = ["owned", "contributor", "unclassified"];
+
+export function RelationshipFields({ row, relationship, article = false, short = false }: { row?: ManageRow; relationship?: ImpactRelationship; article?: boolean; short?: boolean }) {
   const { copy, own, rows } = useDesk();
   const [value, setValue] = useState<ImpactRelationship>(row?.relationship ?? relationship ?? "owned");
   const originals = rows.filter((item) => item !== row && item.channel !== "article" && item.relationship !== "repost");
@@ -332,6 +335,7 @@ export function RelationshipFields({ row, relationship, article = false }: { row
         <select name="relationship" value={value} onChange={(event) => setValue(event.target.value as ImpactRelationship)}>
           {(Object.keys(copy.relationships) as ImpactRelationship[])
             .filter((key) => !article || key !== "repost")
+            .filter((key) => !short || SHORT_RELATIONSHIPS.includes(key) || key === row?.relationship)
             .map((key) => (
               <option key={key} value={key}>
                 {copy.relationships[key]}

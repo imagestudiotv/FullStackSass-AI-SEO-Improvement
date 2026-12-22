@@ -302,3 +302,18 @@ describe("the other platforms' numbers from the connected accounts", () => {
     expect(rows.get(threads)).toMatchObject({ counts: [70, 7, 1, 2, null], source: "connected" });
   });
 });
+
+describe("a post's row without publisher, account and title", () => {
+  it("takes the project's brand and a title from the link, and keeps a row's own when edited", async () => {
+    const who = await workspace(false);
+    const mine = await project(who);
+    const bare = (url: string): RowFields => ({ ...fields(url, undefined, "facebook"), publisher: "", handle: "", title: "" });
+    const added = await saveRow(who.actor, mine.id, null, bare("https://www.facebook.com/reel/1739514311096357"), undefined, tick());
+    if (!added.ok) throw new Error(added.error);
+    expect((await rowsOf(who, mine.id)).get(added.id)).toMatchObject({ publisher: "Alpine Bakery", handle: null, title: "facebook.com/reel/1739514311096357", relationship: "owned" });
+
+    const own = await link(who, mine.id, "https://www.instagram.com/p/KeepTitle1/");
+    await saveRow(who.actor, mine.id, { recordId: own }, { ...bare("https://www.instagram.com/p/KeepTitle1/"), channel: "instagram" }, undefined, tick());
+    expect((await rowsOf(who, mine.id)).get(own)).toMatchObject({ publisher: "Alpine Bakery", title: "Fresh bread" });
+  });
+});

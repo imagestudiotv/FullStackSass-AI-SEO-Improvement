@@ -586,8 +586,9 @@ export function saveRow(actor: Actor, projectId: string, ref: RowRef | null, fie
 
     if (key && rows.some((item) => item !== row && urlKey(item.url) === key)) refuse("duplicate");
     const originalId = relationship === "repost" ? await originalFor(work, rows, fields.original, row) : null;
-    const publisher = line(fields.publisher, TEXT_MAX.publisher) || refuse("publisher");
-    const title = line(fields.title, TEXT_MAX.title) || refuse("title");
+    // The row form no longer asks for them (Daniel, 22 Dec 2026): the row's own, else the project's brand and a title from the address.
+    const publisher = line(fields.publisher, TEXT_MAX.publisher) || row?.publisher || line(project.preparedBy, TEXT_MAX.publisher) || refuse("publisher");
+    const title = line(fields.title, TEXT_MAX.title) || row?.title || (link ? line(titleFromUrl(link.url), TEXT_MAX.title) : "") || refuse("title");
     const recordedOn = dayOf(fields.recordedOn, utcDay(now));
     const entered = METRICS.map((_, index) => countOf(fields.counts[index])) as Counts;
     const urlChanged = row !== null && urlKey(row.url) !== key;
