@@ -99,6 +99,7 @@
 .rgn .site-badge-mark small{display:block;color:#69717e;font-size:10px;font-weight:750;letter-spacing:.12em;margin-bottom:3px}
 .rgn .badge-wordmark{display:block;white-space:nowrap;font-size:20px;font-weight:850;letter-spacing:-.06em;line-height:1.3}
 .rgn .badge-wordmark i{font-style:normal;color:#ff783d}
+.rgn .badge-wordmark .badge-r{display:inline-block;width:.74em;height:.83em;vertical-align:baseline;margin-right:1px}
 .rgn .badge-wordmark em{font-size:11px;letter-spacing:-.02em;color:#69717e;font-weight:650;font-style:normal}
 .rgn .badge-out-arrow{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#fff0e5;color:#e46023;flex-shrink:0}
 .rgn .badge-tile-dark .site-badge-mark{background:#1b1e25;border-color:#383d47;color:#fff}

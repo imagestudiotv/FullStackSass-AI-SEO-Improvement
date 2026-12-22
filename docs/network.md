@@ -622,3 +622,13 @@ does not move the window. The server refuses later edits of every kind (`feed.ts
 post window says so (`DEC22_NETWORK_COPY.edit.closed`, 6 languages). The post's "..." menu offers "Edit post" only
 inside the window, with "You can edit it for N more minutes." under it (worked out when the menu opens). An
 administrator's remove/restore is not limited.
+
+### The new "Find us on RepGet Network" badge
+
+"For future mentions we need to update our graphic, this current already shared don't remove - we need to make the
+'R' our favicon." `badge-markup.ts`: `badgeMarkup` (offered on /network/link from now on) draws RepGet's mark
+(traced from the logo, `BRAND_MARK_PATHS`, the brand orange gradient) as an inline SVG in place of the orange letter
+R; the words, the sizes, the link (`/@handle`, `rel="nofollow"`) and the arrow stay. It loads nothing (no image, no
+script), so it works on any website. `classicBadgeMarkup` is the former snippet, byte for byte (tested): the copies
+already on websites are theirs and keep working, and the weekly badge check finds both (`badge-rules.ts`: any link
+to repget.com). The in-app tiles (`pay/badge-tiles.tsx`) show the same mark.

@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 
+import { BRAND_MARK_COLORS, BRAND_MARK_PATHS, BRAND_MARK_VIEWBOX } from "@/lib/club/badge-markup";
 import { checkBadgeAction } from "@/lib/club/engage-actions";
 
 import { PayIcon } from "./pay-icon";
@@ -18,6 +19,24 @@ import { PayIcon } from "./pay-icon";
  * answer when the badge is not found and no badge was copied here yet, so a
  * member whose badge is already on the site is never blocked.
  */
+
+/** RepGet's mark as the badge's R (22 Dec 2026), the same drawing as the copied snippet. */
+function BadgeMark() {
+  const id = `rgn-badge-r-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return (
+    <svg className="badge-r" viewBox={BRAND_MARK_VIEWBOX} aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor={BRAND_MARK_COLORS.from} />
+          <stop offset="1" stopColor={BRAND_MARK_COLORS.to} />
+        </linearGradient>
+      </defs>
+      {BRAND_MARK_PATHS.map((d) => (
+        <path key={d} fill={`url(#${id})`} d={d} />
+      ))}
+    </svg>
+  );
+}
 
 export type BadgeCheckCopy = { label: string; found: string; missing: string; copyFirst: string; errors: Record<string, string>; generic: string };
 
@@ -42,7 +61,8 @@ export function BadgeTiles({ light, dark, hint, copied, check }: { light: string
             <span>
               <small>FIND US ON</small>
               <span className="badge-wordmark">
-                <i>R</i>epGet <em>Network</em>
+                <BadgeMark />
+                epGet <em>Network</em>
               </span>
             </span>
             <span className="badge-out-arrow">
