@@ -68,6 +68,8 @@ export function ArticleCostBox({ cost, setup, className }: { cost: ArticleCost |
             <Line part label="Corrections" cost={cost.wordStages.corrections} />
             <Line label="Images" cost={cost.images} detail={`${cost.pictures} ${cost.pictures === 1 ? "picture" : "pictures"} made`} />
             <Line label="HTML banners and graphics" cost={cost.banners} />
+            <Line part label="Banner words" cost={cost.bannerParts.words} detail={cost.bannerWordsReused ? "reused, no new call" : undefined} />
+            <Line part label="Graphics" cost={cost.bannerParts.graphics} />
             <Line label="Other" cost={cost.other} detail="translations, indexing" />
             <Line total label="Total" cost={cost.total} />
           </dl>

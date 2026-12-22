@@ -17,6 +17,14 @@ export type ArticleCost = {
   /** Pictures made for it, the ones replaced since included. */
   pictures: number;
   banners: StageCost;
+  /** The banners' words (one small call) and the graphics' plan, inside `banners`. */
+  bannerParts: { words: StageCost; graphics: StageCost };
+  /**
+   * Its banners use words saved from an earlier article ("Reuse article
+   * banners", lib/articles/blocks/banner-reuse.ts): no call was made for them,
+   * so none is recorded. Told by the article's article_banner_words row.
+   */
+  bannerWordsReused: boolean;
   /** Translations and the request to index its page. */
   other: StageCost;
   total: StageCost;
@@ -40,8 +48,13 @@ export const knownUsd = (cost: StageCost): number => cost.measuredUsd + cost.est
 const WORD_STAGES = ["research", "writing", "checks", "corrections"] as const;
 const IMAGES: ReadonlySet<string> = new Set(["article_header", "article_body_image", "article_header_regenerate", "article_header_publish"]);
 
-/** `current`: the article has a text, or is being written now. Otherwise everything spent on it was for nothing so far. Null: nothing is recorded. */
-export function articleCost(rows: RecordedCost[], article: { id: string; current: boolean }): ArticleCost | null {
+const BANNER_WORDS = "article_banner_text";
+
+/**
+ * `current`: the article has a text, or is being written now. Otherwise everything spent on it was for nothing so far. Null: nothing is recorded.
+ * `bannerWordsReused`: see ArticleCost.
+ */
+export function articleCost(rows: RecordedCost[], article: { id: string; current: boolean; bannerWordsReused?: boolean }): ArticleCost | null {
   const own = rows.filter((row) => row.articleId === article.id);
   if (own.length === 0) return null;
   const { stages, wasted } = costBreakdown(own, new Set(article.current ? [article.id] : []));
@@ -50,11 +63,15 @@ export function articleCost(rows: RecordedCost[], article: { id: string; current
   const words = addCosts(...WORD_STAGES.map((stage) => wordStages[stage]));
   // Setup is never recorded on an article; whatever has no name of its own is "other".
   const other = addCosts(of("other"), of("setup"));
+  const banners = own.filter((row) => costStage(row.purpose) === "banners");
+  const bannerPart = (part: RecordedCost[]) => costBreakdown(part, new Set()).stages.banners ?? none();
   return {
     words,
     wordStages,
     images: of("pictures"),
     banners: of("banners"),
+    bannerParts: { words: bannerPart(banners.filter((row) => row.purpose === BANNER_WORDS)), graphics: bannerPart(banners.filter((row) => row.purpose !== BANNER_WORDS)) },
+    bannerWordsReused: article.bannerWordsReused ?? false,
     other,
     wasted,
     pictures: own.filter((row) => row.purpose !== null && IMAGES.has(row.purpose) && costBasis(row) !== "unknown").length,
