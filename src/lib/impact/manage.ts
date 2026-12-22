@@ -629,7 +629,7 @@ export function saveRow(actor: Actor, projectId: string, ref: RowRef | null, fie
       language: !isArticle ? null : fields.language !== undefined ? line(fields.language, 12).toUpperCase() || null : urlChanged ? null : (row?.language ?? null),
       directCredit: isArticle && (fields.credit ?? (!urlChanged && (row?.credit ?? false))),
       ...(keepsBacklink ? {} : { backlink: false, destinationUrl: null, trackedOn: null }),
-      ...(urlChanged ? { workspaceClicks: 0, reportClicks: 0, checkedAt: null } : {}),
+      ...(urlChanged ? { workspaceClicks: 0, reportClicks: 0, checkedAt: null, importAskedAt: null } : {}),
     };
     if (row?.recordId) {
       await tx

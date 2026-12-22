@@ -85,6 +85,9 @@ function bundle(posts: ImportedPost[], imports: PostImport[] = [], fail = false)
   } satisfies ConnectedApi;
 }
 
+/** The imports started for this workspace's team: the daily job also reads the other tests' workspaces. */
+const importsFor = (api: ReturnType<typeof bundle>, who: Workspace) => api.startPostImport.mock.calls.filter(([input]) => input.teamId === who.teamId);
+
 const rowsOf = async (who: Workspace, projectId: string) => new Map((await readManageProject(who.actor, projectId, undefined, tick()))!.project.rows.map((row) => [row.recordId, row]));
 
 describe("Instagram numbers from the connected account", () => {
@@ -120,9 +123,45 @@ describe("Instagram numbers from the connected account", () => {
     const soon = bundle([], done);
     expect((await refreshProjectConnected({ projectId: mine.id, channel: "instagram", which: "new" }, undefined, hours(2), soon)).importing).toBe(false);
     expect(soon.startPostImport).not.toHaveBeenCalled();
+    // Its one import was had: the same link never starts another, so a post that is never there cannot use up the allowance.
     const later = bundle([], done);
-    await refreshProjectConnected({ projectId: mine.id, channel: "instagram", which: "new" }, undefined, hours(13), later);
-    expect(later.startPostImport).toHaveBeenCalledWith({ teamId: who.teamId, type: "INSTAGRAM", count: NEXT_IMPORT, onlyLatest: true });
+    expect(await refreshProjectConnected({ projectId: mine.id, channel: "instagram", which: "new" }, undefined, hours(13), later)).toMatchObject({ missing: 1, importing: false });
+    expect(later.startPostImport).not.toHaveBeenCalled();
+    await refreshConnectedBatch(undefined, hours(40), later);
+    expect(importsFor(later, who)).toHaveLength(0);
+  });
+
+  it("starts one import a link: a new link has its own, and so has a changed one", async () => {
+    const who = await workspace();
+    const mine = await project(who);
+    const first = await link(who, mine.id, "https://www.instagram.com/p/Missing001/");
+    const started = bundle([]);
+    await refreshProjectConnected({ projectId: mine.id, channel: "instagram", which: "new" }, undefined, NOW, started);
+    expect(started.startPostImport).toHaveBeenCalledTimes(1);
+    const done = [{ id: "i1", status: "COMPLETED", createdAt: NOW.toISOString(), error: null }];
+
+    // A link saved while an import runs keeps its own import for later: the running one may have missed it.
+    const second = await link(who, mine.id, "https://www.instagram.com/p/Missing002/");
+    const running = bundle([], [{ id: "i1", status: "FETCHING_POSTS", createdAt: NOW.toISOString(), error: null }]);
+    expect((await refreshProjectConnected({ projectId: mine.id, channel: "instagram", which: "new" }, undefined, hours(1), running)).importing).toBe(true);
+    expect(running.startPostImport).not.toHaveBeenCalled();
+    const next = bundle([], done);
+    await refreshConnectedBatch(undefined, hours(13), next);
+    expect(importsFor(next, who)).toEqual([[{ teamId: who.teamId, type: "INSTAGRAM", count: NEXT_IMPORT, onlyLatest: true }]]);
+    const asked = await test.db.select({ id: impactPublications.id, at: impactPublications.importAskedAt }).from(impactPublications).where(eq(impactPublications.projectId, mine.id));
+    expect(new Map(asked.map((row) => [row.id, row.at?.toISOString()]))).toEqual(new Map([[first, NOW.toISOString()], [second, hours(13).toISOString()]]));
+
+    // Both had theirs: nothing more, whatever the day.
+    const quiet = bundle([], [{ id: "i2", status: "COMPLETED", createdAt: hours(13).toISOString(), error: null }]);
+    await refreshConnectedBatch(undefined, hours(60), quiet);
+    expect(importsFor(quiet, who)).toHaveLength(0);
+
+    // The owner pastes another address: that link has an import again.
+    const edited = await saveRow(who.actor, mine.id, { recordId: first }, fields("https://www.instagram.com/p/Missing003/"), undefined, tick());
+    expect(edited.ok).toBe(true);
+    const again = bundle([], [{ id: "i2", status: "COMPLETED", createdAt: hours(13).toISOString(), error: null }]);
+    await refreshProjectConnected({ projectId: mine.id, channel: "instagram", which: "new" }, undefined, hours(61), again);
+    expect(again.startPostImport).toHaveBeenCalledTimes(1);
   });
 
   it("asks for fresh numbers when the imported ones are old", async () => {

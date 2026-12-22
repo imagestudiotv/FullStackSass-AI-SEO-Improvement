@@ -29,7 +29,9 @@ import { importedKeys, postKeys } from "./links";
  *   most FRESH_MAX posts a workspace and platform at a time.
  * - A link no imported post matches starts an import of the newest posts
  *   (at most once in IMPORT_EVERY_HOURS a platform): the numbers come at the
- *   next read. An older post that is never imported keeps the numbers typed
+ *   next read. Each link starts one import only (import_asked_at, until the
+ *   link changes), so a post that is never there (another account's, too
+ *   old) does not use up the monthly allowance; it keeps the numbers typed
  *   in. A link that is not a post's full address (a short link) imports
  *   nothing: it could never be matched.
  * - Without bundle.social, without a connected account, or when it does not
@@ -141,9 +143,13 @@ async function postsByKey(channel: ConnectedChannel, teams: readonly string[], a
   return found;
 }
 
-/** Starts an import where links are missing and none ran lately. True when one is running now. */
-async function importMissing(channel: ConnectedChannel, teams: readonly string[], api: ConnectedApi, now: Date): Promise<boolean> {
+/**
+ * Starts an import where links are missing and none ran lately; with `mayStart` false (every missing
+ * link already had its import) only says whether one is still running. `started`: an import began now.
+ */
+async function importMissing(channel: ConnectedChannel, teams: readonly string[], api: ConnectedApi, now: Date, mayStart: boolean): Promise<{ importing: boolean; started: boolean }> {
   let importing = false;
+  let started = false;
   const type = TYPES[channel];
   for (const teamId of teams) {
     try {
@@ -153,15 +159,16 @@ async function importMissing(channel: ConnectedChannel, teams: readonly string[]
         continue;
       }
       const at = latest?.createdAt ? Date.parse(latest.createdAt) : NaN;
-      if (latest && Number.isFinite(at) && now.getTime() - at < IMPORT_EVERY_HOURS * 3_600_000) continue;
+      if (!mayStart || (latest && Number.isFinite(at) && now.getTime() - at < IMPORT_EVERY_HOURS * 3_600_000)) continue;
       await api.startPostImport({ teamId, type, count: latest ? NEXT_IMPORT : FIRST_IMPORT, onlyLatest: Boolean(latest) });
       importing = true;
+      started = true;
     } catch (error) {
       // The month's allowance used up, or bundle.social refused: the numbers stay as they are.
       console.warn(`[impact] ${channel} posts were not imported`, error instanceof Error ? error.message.slice(0, 200) : "error");
     }
   }
-  return importing;
+  return { importing, started };
 }
 
 const hoursOld = (numbers: ImportedNumbers, now: Date): number => {
@@ -169,7 +176,8 @@ const hoursOld = (numbers: ImportedNumbers, now: Date): number => {
   return Number.isFinite(at) ? (now.getTime() - at) / 3_600_000 : Infinity;
 };
 
-type Row = { id: string; url: string | null };
+/** `importAskedAt`: when the link last started an import (one a link). */
+type Row = { id: string; url: string | null; importAskedAt: Date | null };
 
 /** Reads the posts of a workspace's teams on one platform and writes their numbers on these rows, in one statement per row. */
 async function refreshRows(organizationId: string, channel: ConnectedChannel, rows: readonly Row[], executor: Executor, now: Date, api: ConnectedApi): Promise<ConnectedRefresh> {
@@ -191,7 +199,7 @@ async function refreshRows(organizationId: string, channel: ConnectedChannel, ro
   const hasViews = reads.withViews.includes("views");
   const day = now.toISOString().slice(0, 10);
   let updated = 0;
-  let missing = 0;
+  const missingRows: Row[] = [];
   let fresh = 0;
   for (const row of readable) {
     const match = row.keys.map((key) => found.get(key)).find(Boolean);
@@ -206,7 +214,7 @@ async function refreshRows(organizationId: string, channel: ConnectedChannel, ro
       }
     }
     if (!numbers) {
-      missing += 1;
+      missingRows.push(row);
       continue;
     }
     // Only what the platform gives; insights only with views. The rest stays as typed or read before.
@@ -221,8 +229,20 @@ async function refreshRows(organizationId: string, channel: ConnectedChannel, ro
       .returning({ id: impactPublications.id });
     updated += written.length;
   }
-  const importing = missing > 0 ? await importMissing(channel, teams, api, now) : false;
-  return { state: "done", checked: links.length, updated, missing, unreadable, importing };
+  const unasked = missingRows.filter((row) => row.importAskedAt === null);
+  const { importing, started } = missingRows.length > 0 ? await importMissing(channel, teams, api, now, unasked.length > 0) : { importing: false, started: false };
+  if (started) {
+    await executor
+      .update(impactPublications)
+      .set({ importAskedAt: now })
+      .where(
+        inArray(
+          impactPublications.id,
+          unasked.map((row) => row.id),
+        ),
+      );
+  }
+  return { state: "done", checked: links.length, updated, missing: missingRows.length, unreadable, importing };
 }
 
 /**
@@ -247,7 +267,7 @@ export async function refreshProjectConnected(
       const [last] = await tx.select({ at: max(impactPublications.checkedAt) }).from(impactPublications).where(mine);
       if (last?.at && now.getTime() - last.at.getTime() < REFRESH_MINUTES * 60_000) return "wait" as const;
     }
-    const rows = await tx.select({ id: impactPublications.id, url: impactPublications.url }).from(impactPublications).where(mine).orderBy(asc(impactPublications.id));
+    const rows = await tx.select({ id: impactPublications.id, url: impactPublications.url, importAskedAt: impactPublications.importAskedAt }).from(impactPublications).where(mine).orderBy(asc(impactPublications.id));
     if (rows.length && input.which === "all") {
       await tx
         .update(impactPublications)
@@ -286,7 +306,7 @@ export async function refreshConnectedBatch(executor: Executor = db, now: Date =
   let updated = 0;
   for (const { organizationId } of orgs) {
     const rows = await executor
-      .select({ id: impactPublications.id, url: impactPublications.url, channel: impactPublications.channel })
+      .select({ id: impactPublications.id, url: impactPublications.url, channel: impactPublications.channel, importAskedAt: impactPublications.importAskedAt })
       .from(impactPublications)
       .innerJoin(impactProjects, eq(impactProjects.id, impactPublications.projectId))
       .where(and(due, eq(impactProjects.organizationId, organizationId)));
