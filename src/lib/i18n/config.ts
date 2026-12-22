@@ -166,6 +166,9 @@ export const TRANSLATED_PATHS: ReadonlySet<string> = new Set([
   // "Check a report" below /impact are not here: they are canonical in English or not for search engines.
   "/impact",
   "/network/impact",
+  // The 30-day plan funnel (Daniel, 22 Dec 2026: "make this link visible to Google"): its first screen only;
+  // the later screens say noindex (app/(funnel)/plan/plan-page.tsx planMetadata).
+  "/plan",
 ]);
 
 /**
@@ -187,10 +190,10 @@ export const LOCALE_ONLY_PATHS: Readonly<Record<string, readonly Locale[]>> = {
  * and are never in the sitemap. The growth plan (/growth-plan?domain=,
  * client 2026-11-18): the homepage field's website, researched. The start
  * funnel (/start, client 2026-12-17): where ads lead, in its own frame
- * (app/(funnel)). RepGet Impact's "Check a report" (/impact/verify,
+ * (app/(funnel)). (/plan, the other funnel, is public since 23 Dec 2026.) RepGet Impact's "Check a report" (/impact/verify,
  * docs/impact.md): a form with one visitor's answer on it.
  */
-export const PRIVATE_TRANSLATED_PATHS: ReadonlySet<string> = new Set(["/growth-plan", "/start", "/plan", "/impact/verify"]);
+export const PRIVATE_TRANSLATED_PATHS: ReadonlySet<string> = new Set(["/growth-plan", "/start", "/impact/verify"]);
 
 /**
  * Builds a path for a locale. English stays unprefixed, and so does any page
