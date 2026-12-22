@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { announcePoints } from "@/components/points/announce";
 import { COMMENT_MAX } from "@/lib/club/engage-config";
 import { withoutDeleted } from "@/lib/club/engage-rules";
+import { encodeMentions, type MentionRef } from "@/lib/club/mention-rules";
 import { addCommentAction, deleteCommentAction, reportCommentAction, upvoteCommentAction } from "@/lib/club/engage-actions";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
@@ -21,6 +22,7 @@ import { postThreadAction } from "@/lib/club/thread-actions";
 
 import { Avatar } from "./avatar";
 import { EngageIcon } from "./engage-icon";
+import { MentionBox } from "./mention-box";
 import { LinkedText } from "./post-text";
 import { RankButton, type RankCopy } from "./rank-button";
 import { askToJoin } from "./shell-events";
@@ -150,6 +152,7 @@ function CommentForm({
   writers: CommentWriters | null;
 }) {
   const [body, setBody] = useState("");
+  const [mentions, setMentions] = useState<MentionRef[]>([]);
   const [as, setAs] = useState(writers?.current ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -161,13 +164,14 @@ function CommentForm({
         event.preventDefault();
         setError(null);
         start(async () => {
-          const result = await addCommentAction({ postId, body, parentId, asProfileId: as || null });
+          const result = await addCommentAction({ postId, body: encodeMentions(body, mentions), parentId, asProfileId: as || null });
           if (!result.ok) {
             if (result.error === "signin") return go("/sign-in");
             setError(copy.errors[result.error as keyof CommentsCopy["errors"]] ?? copy.generic);
             return;
           }
           setBody("");
+          setMentions([]);
           toast.success(parentId ? FEED_COPY[locale].comments.replyPublished : FEED_COPY[locale].comments.commentPublished);
           announcePoints();
           onDone();
@@ -175,7 +179,7 @@ function CommentForm({
       }}
     >
       {writers ? <CommentingAs writers={writers} as={as} onChange={setAs} locale={locale} /> : null}
-      <textarea name="text" required maxLength={COMMENT_MAX} placeholder={placeholder} aria-label={placeholder} value={body} onChange={(event) => setBody(event.target.value)} autoFocus={Boolean(parentId) || autoFocus} />
+      <MentionBox name="text" required maxLength={COMMENT_MAX} placeholder={placeholder} aria-label={placeholder} value={body} onValue={setBody} mentions={mentions} onMentions={setMentions} locale={locale} autoFocus={Boolean(parentId) || autoFocus} />
       {error ? (
         <p className="rgn-error" role="alert">
           {error}

@@ -10,8 +10,12 @@
  * a bare domain gets https://. Punctuation that ends a sentence (".", ",",
  * "!", "?", ":", ";", quotes, an unmatched ")" or "]") is left outside the
  * link. An e-mail address is not a link. #hashtags are found in the text
- * between links only, so "https://x.com/#part" stays one link.
+ * between links only, so "https://x.com/#part" stays one link. An
+ * @mention token (mention-rules.ts, 22 Dec 2026) is one piece of its own:
+ * nothing inside it becomes a link or a hashtag.
  */
+
+import { mentionPieces } from "./mention-rules";
 
 /** A #hashtag (group 1: what comes before it, group 2: the topic), as the design reads them. */
 export const HASHTAG = /(^|[^\p{L}\p{N}_])#([\p{L}\p{N}_-]{1,30})/gu;
@@ -85,11 +89,14 @@ export function findLinks(text: string): LinkRange[] {
   return out;
 }
 
-export type TextPiece = { kind: "text"; text: string } | { kind: "link"; text: string; href: string } | { kind: "tag"; text: string; topic: string };
+export type TextPiece = { kind: "text"; text: string } | { kind: "link"; text: string; href: string } | { kind: "tag"; text: string; topic: string } | { kind: "mention"; text: string; id: string };
 
-/** A text as plain pieces, links and #hashtags (hashtags only outside links). */
+/** A text as plain pieces, @mentions, links and #hashtags (hashtags only outside links). */
 export function textPieces(text: string): TextPiece[] {
-  const source = String(text ?? "");
+  return mentionPieces(String(text ?? "")).flatMap((piece) => (piece.kind === "mention" ? [{ kind: "mention" as const, text: piece.name, id: piece.id }] : linkPieces(piece.text)));
+}
+
+function linkPieces(source: string): TextPiece[] {
   const pieces: TextPiece[] = [];
   const plain = (chunk: string) => {
     let at = 0;

@@ -8,6 +8,7 @@ import type { Executor } from "@/lib/db/types";
 
 import { dailyLimitReached, publishProblem, savePostImages } from "./feed";
 import { canEditPost } from "./edit-window";
+import { cleanMentions, notifyMentions } from "./mentions";
 import { canActAs } from "./ownership";
 import { checkKindPost, readIntroDetails, type KindContent, type KindError, type KindInput } from "./post-kinds";
 import { cleanPostImages, type PostImage } from "./post-rules";
@@ -46,7 +47,7 @@ export async function createKindPost(
 ): Promise<{ ok: true; id: string } | { ok: false; error: KindPostError }> {
   const problem = await publishProblem(input.userId, input.profileId, executor);
   if (problem) return { ok: false, error: problem };
-  const checked = checkKindPost(input.post);
+  const checked = checkKindPost({ ...input.post, body: await cleanMentions(String(input.post.body ?? ""), executor) });
   if (!checked.ok) return checked;
   const images = pictureOf(input.post.kind, input.images);
   if (!images) return { ok: false, error: "media" };
@@ -63,6 +64,7 @@ export async function createKindPost(
     await keepOpenTo(input.profileId, content, tx);
     return post.id;
   });
+  await notifyMentions({ text: content.body, userId: input.userId, authorProfileId: input.profileId, postId: id, now }, executor);
   return { ok: true, id };
 }
 
@@ -79,7 +81,7 @@ export async function updateKindPost(
   if (!post || post.kind !== input.post.kind || !(await canActAs(input.userId, post.profileId, executor))) return { ok: false, error: "not_found" };
   const now = input.now ?? new Date();
   if (!canEditPost(post.createdAt, now)) return { ok: false, error: "edit_closed" };
-  const checked = checkKindPost(input.post);
+  const checked = checkKindPost({ ...input.post, body: await cleanMentions(String(input.post.body ?? ""), executor) });
   if (!checked.ok) return checked;
   const images = pictureOf(input.post.kind, input.images);
   if (!images) return { ok: false, error: "media" };
@@ -90,5 +92,6 @@ export async function updateKindPost(
     await savePostImages(post.id, images, tx);
     await keepOpenTo(post.profileId, content, tx);
   });
+  await notifyMentions({ text: content.body, userId: input.userId, authorProfileId: post.profileId, postId: post.id, now }, executor);
   return { ok: true };
 }

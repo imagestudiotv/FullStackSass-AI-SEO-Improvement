@@ -8,6 +8,7 @@ import type { Executor } from "@/lib/db/types";
 
 import { TOP_POSTS_MAX } from "./config";
 import { listedProfileSql } from "./listing";
+import { mentionsToPlain } from "./mention-rules";
 import { isMissingClubSchema } from "./profiles";
 
 /**
@@ -49,7 +50,7 @@ const adminColumns = {
 export type TopPostRow = { id: string; text: string; kind: string; createdAt: string; handle: string; businessName: string; shown: boolean };
 
 function toRow(row: { id: string; title: string | null; body: string; kind: string; createdAt: Date; handle: string; businessName: string; shown: boolean }): TopPostRow {
-  const text = [row.title, row.body].filter(Boolean).join(" - ").replace(/\s+/g, " ").trim();
+  const text = [row.title, row.body ? mentionsToPlain(row.body) : row.body].filter(Boolean).join(" - ").replace(/\s+/g, " ").trim();
   return { id: row.id, text: text.slice(0, 160), kind: row.kind, createdAt: row.createdAt.toISOString(), handle: row.handle, businessName: row.businessName, shown: row.shown === true };
 }
 

@@ -3,3 +3,20 @@
 /* The post menu's "Edit post" with the minutes left under it. */
 .rgn .popup .n22-menu-two{display:flex;flex-direction:column;gap:2px;min-width:0}
 .rgn .popup .n22-menu-two small{font-size:11px;line-height:1.35;color:var(--muted);font-weight:400}
+
+/* @mentions: the text box and its suggestions (mention-box.tsx). */
+.rgn .n22-mention-box{position:relative;display:block;width:100%}
+.rgn .n22-mention-box > textarea{width:100%}
+.rgn .n22-mention-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:70;margin:0;padding:6px;list-style:none;background:var(--paper,#fff);border:1px solid var(--line,#e5e7eb);border-radius:11px;box-shadow:0 10px 35px #18172520;max-height:290px;overflow-y:auto}
+.rgn .n22-mention-list li{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 8px;border-radius:8px;cursor:pointer;color:var(--ink,#20212a)}
+.rgn .n22-mention-list li.active,.rgn .n22-mention-list li:hover{background:var(--soft,#f4f5f7)}
+.rgn .n22-mention-list li > span:last-child{display:flex;flex-direction:column;min-width:0}
+.rgn .n22-mention-list b{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rgn .n22-mention-list small{font-size:11px;color:var(--muted,#69717e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rgn .n22-mention-list .n22-mention-empty{cursor:default;color:var(--muted,#69717e);font-size:12px}
+.rgn .n22-mention-list .avatar{flex:none}
+.rgn .post-mention{color:var(--accent);font-weight:650;text-decoration:none}
+.rgn.rgn .social-bg-post .bg-copy .post-mention{color:#fff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.rgn .post-mention:hover{text-decoration:underline}
+.rgn.rgn .n22-field-foot{display:flex;justify-content:space-between;gap:12px;text-align:left}
+.rgn.rgn .n22-field-foot > span:last-child{flex:none}

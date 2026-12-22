@@ -11,6 +11,7 @@ import { listedProfileSql } from "./listing";
 import { FOLD_FROM, FOLD_TO, fold, foldedWords, SCOPE_FILTERS, SEARCH_PREVIEW, SEARCH_SCOPES, type ResultScope, type SearchScope, type SearchState } from "./network-search-rules";
 import { isPostKind, OPEN_TO_KEYS, type OpenToKey, type OpportunityCategory, type PostKind } from "./post-kinds";
 import { card, cardColumns, directoryCategories, type ClubCard } from "./profiles";
+import { mentionsToPlain } from "./mention-rules";
 import { postTitle } from "./shell-rules";
 import { showcaseIcon } from "./showcase";
 
@@ -164,7 +165,7 @@ export async function searchEverything(state: SearchState, labels: SearchLabels,
       // A picture alone has no words: its author names it.
       title: row.title || postTitle(row.body) || row.businessName,
       // A post without a headline shows its first line as one, so only what follows is its text.
-      body: row.title ? row.body : row.body.trim().split("\n").slice(1).join("\n").trim(),
+      body: mentionsToPlain(row.title ? row.body : row.body.trim().split("\n").slice(1).join("\n").trim()),
       createdAt: row.createdAt,
       author: { id: row.authorId, handle: row.handle, businessName: row.businessName, logoUrl: row.logoUrl },
       category: (row.category as OpportunityCategory | null) ?? null,

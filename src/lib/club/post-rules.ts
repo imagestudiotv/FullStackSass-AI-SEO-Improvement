@@ -1,6 +1,7 @@
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
 import { findLinks, HASHTAG, textPieces } from "./linkify";
+import { mentionRanges } from "./mention-rules";
 
 export { HASHTAG };
 
@@ -278,7 +279,7 @@ export function previewCut(text: string): number | null {
   if (end >= text.length) return null;
   const space = text.lastIndexOf(" ", end);
   if (space > Math.max(30, end - 35)) end = space;
-  const inside = findLinks(text).find((link) => link.start < end && end < link.end);
+  const inside = [...findLinks(text), ...mentionRanges(text)].find((link) => link.start < end && end < link.end);
   if (inside) end = inside.start > 30 ? inside.start : inside.end;
   if (end >= text.length) return null;
   while (end > 0 && /[\uD800-\uDBFF]/.test(text[end - 1])) end--;

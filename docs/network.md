@@ -632,3 +632,26 @@ R; the words, the sizes, the link (`/@handle`, `rel="nofollow"`) and the arrow s
 script), so it works on any website. `classicBadgeMarkup` is the former snippet, byte for byte (tested): the copies
 already on websites are theirs and keep working, and the weekly badge check finds both (`badge-rules.ts`: any link
 to repget.com). The in-app tiles (`pay/badge-tiles.tsx`) show the same mark.
+
+### @mentions
+
+"Mention other businesses by typing @business name, it searches once you start writing, same as Facebook."
+
+- **Typing** (`components/network/mention-box.tsx`, in the post window's main text of every format and in the comment and
+  reply boxes): "@" and a letter (at the start or after a space, up to 3 words) asks `GET /api/network/mention?q=`
+  (signed-in only, search limit per visitor) after 220 ms; up to 8 visible, listed businesses whose name or a word of it,
+  or whose handle, starts with what was typed. Up/Down, Enter or Tab, Escape (closes the list only), click or tap. The box
+  shows "@Business name"; the chosen ones are kept beside the text (`ComposeFields.mentions`) and sent as tokens.
+- **Stored** in the text as `@[Business name](<profile id>)` (`mention-rules.ts`). Before saving, the server rewrites
+  every token (`mentions.ts` `cleanMentions`, in `createPost`, `updatePost`, `createKindPost`, `updateKindPost`,
+  `addComment`): the name becomes the profile's real one; a hidden, removed, unlisted or unknown profile, or one past
+  `MENTIONS_MAX` (10 different businesses), becomes plain "@name". A token typed by hand cannot put one name on another
+  business's link.
+- **Shown** as a link (`post-text.tsx`, class `post-mention`) to `/network/m/<id>?l=<locale>`, which redirects (307,
+  noindex) to the business's current `/@handle`, or to Explore when it cannot be shown: renames and new handles never break
+  it. Search rows, the post page's description and Admin's top posts show "@name" (`mentionsToPlain`). "See more" never
+  cuts a token.
+- **Told**: a notification of kind `mention` ("{name} mentioned you", in a post / in a comment) to each mentioned
+  business, once per post or comment (dedupe key `mention:post:<id>` / `mention:comment:<id>`; an edit within the 30
+  minutes tells only new ones), never to profiles of the writer's own account. The Network has no blocking between
+  businesses; hidden and removed profiles are left out.

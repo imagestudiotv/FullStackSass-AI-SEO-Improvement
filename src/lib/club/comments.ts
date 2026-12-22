@@ -9,6 +9,7 @@ import type { Executor } from "@/lib/db/types";
 import { COMMENT_MAX, COMMENTS_PER_DAY, COMMENTS_SHOWN } from "./engage-config";
 import { dayOf } from "./engage-rules";
 import { onCommentUpvoteToggled } from "./engage-hooks";
+import { cleanMentions, notifyMentions } from "./mentions";
 import { notify } from "./notifications";
 import { canActAs, sameAccount } from "./ownership";
 import { voterFor, votesOf } from "./voting";
@@ -119,7 +120,7 @@ export async function addComment(
   if (me.visibility !== "visible") return { ok: false, error: "hidden" };
   const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), livePost)).limit(1);
   if (!post) return { ok: false, error: "not_found" };
-  const body = String(input.body ?? "").replace(/\r\n/g, "\n").trim();
+  const body = (await cleanMentions(String(input.body ?? "").replace(/\r\n/g, "\n"), executor)).trim();
   if (!body) return { ok: false, error: "empty" };
   if (body.length > COMMENT_MAX) return { ok: false, error: "too_long" };
   let parent: { id: string; profileId: string } | null = null;
@@ -149,6 +150,7 @@ export async function addComment(
   if (parent && parent.profileId !== post.profileId && !(await sameAccount(who, parent.profileId, executor))) {
     await notify({ profileId: parent.profileId, kind: "reply", actorProfileId: input.profileId, postId: post.id, dedupeKey: `reply:${row.id}`, now }, executor);
   }
+  await notifyMentions({ text: body, userId: input.userId, authorProfileId: input.profileId, postId: post.id, commentId: row.id, now }, executor);
   return { ok: true, id: row.id };
 }
 

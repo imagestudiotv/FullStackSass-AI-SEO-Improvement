@@ -1,4 +1,5 @@
 import type { ComposeInput } from "./feed-actions";
+import { cleanMentionName, decodeMentions, encodeMentions, MENTIONS_MAX, type MentionRef } from "./mention-rules";
 import {
   checkKindPost,
   KIND_BODY_MAX,
@@ -54,6 +55,8 @@ export type ComposeFields = {
   trend: string;
   source: string;
   options: string[];
+  /** The businesses @mentioned in `text` (22 Dec 2026): the text shows "@Name", these become tokens when it is sent. */
+  mentions: MentionRef[];
 };
 
 export type ComposeDrafts = Partial<Record<ComposeFormat, ComposeFields>>;
@@ -79,6 +82,7 @@ export function emptyFields(): ComposeFields {
     trend: "",
     source: "",
     options: ["", "", "", ""],
+    mentions: [],
   };
 }
 
@@ -86,7 +90,8 @@ export function emptyFields(): ComposeFields {
 export function switchFields(drafts: ComposeDrafts, from: ComposeFormat, to: ComposeFormat): ComposeFields {
   const own = drafts[to];
   if (!isTextFormat(from) || !isTextFormat(to)) return own ?? emptyFields();
-  return { ...(own ?? emptyFields()), text: drafts[from]?.text ?? own?.text ?? "" };
+  const text = drafts[from]?.text ?? own?.text ?? "";
+  return { ...(own ?? emptyFields()), text, mentions: drafts[from]?.text !== undefined ? (drafts[from]?.mentions ?? []) : (own?.mentions ?? []) };
 }
 
 /** Whether something was typed (the window keeps it when it closes by accident). */
@@ -101,13 +106,18 @@ export function composeTextLimit(format: ComposeFormat): number {
   return isTextFormat(format) ? POST_TEXT_MAX : KIND_BODY_MAX;
 }
 
+/** The text as it is sent: the chosen @mentions as tokens (mention-rules.ts). */
+export function sentText(fields: Pick<ComposeFields, "text" | "mentions">): string {
+  return encodeMentions(fields.text, fields.mentions ?? []);
+}
+
 const pollOptions = (fields: ComposeFields) => fields.options.map((option) => option.trim()).filter(Boolean);
 
 function kindInput(format: KindInput["kind"], fields: ComposeFields): KindInput {
   return {
     kind: format,
     title: fields.title,
-    body: fields.text,
+    body: sentText(fields),
     link: fields.link,
     openTo: [fields.openTo],
     category: fields.category,
@@ -144,7 +154,8 @@ const FIELD_OF: Record<KindError, ComposeField> = {
 
 /** What is still missing or wrong, the first thing first; null when it can be published. */
 export function composeProblem(format: ComposeFormat, fields: ComposeFields, media: ComposeMedia): ComposeProblem | null {
-  const text = fields.text.trim();
+  // Measured as sent: a mention is a little longer than the name shown.
+  const text = sentText(fields).trim();
   if (isTextFormat(format)) {
     if (format === "photo" && media.photos === 0) return { field: "media", error: "photo" };
     if (format === "video" && !media.video) return { field: "media", error: "video" };
@@ -154,7 +165,7 @@ export function composeProblem(format: ComposeFormat, fields: ComposeFields, med
   if (format === "poll") {
     if (!text) return { field: "text", error: "empty" };
     if (text.length > POLL_TEXT_MAX) return { field: "text", error: "too_long" };
-    if (pollDraftValid(fields.text, pollOptions(fields))) return null;
+    if (pollDraftValid(text, pollOptions(fields))) return null;
     const missing = fields.options.slice(0, 2).findIndex((option) => !option.trim());
     return { field: `option${Math.max(0, missing)}`, error: "options" };
   }
@@ -177,7 +188,7 @@ export function composeInput(
 ): ComposeInput {
   const images = format === "photo" ? media.photos : format === "opportunity" && fields.visual === "custom" ? media.picture.slice(0, 1) : [];
   const base = {
-    body: fields.text,
+    body: sentText(fields),
     background: format === "background" ? fields.background : null,
     imageUrl: images[0]?.url ?? null,
     images,
@@ -215,7 +226,8 @@ export function editStart(
   images: PostImage[],
   poll: { options: string[] } | null,
 ): Omit<ComposeStart, "id"> {
-  const fields: ComposeFields = { ...emptyFields(), text: post.body };
+  const shown = decodeMentions(post.body);
+  const fields: ComposeFields = { ...emptyFields(), text: shown.text, mentions: shown.mentions };
   if (poll) {
     fields.options = [...poll.options, "", "", "", ""].slice(0, Math.max(4, poll.options.length));
     return { ...newStart("poll", { poll: fields }), formats: ["poll"] };
@@ -265,6 +277,13 @@ export function unpackDraft(raw: string | null): { format: ComposeFormat; fields
     const item = given?.[key];
     if (key === "options") {
       if (Array.isArray(item)) fields.options = [...item.slice(0, 6).map((option) => String(option).slice(0, 100)), "", "", "", ""].slice(0, Math.max(4, Math.min(6, item.length)));
+    } else if (key === "mentions") {
+      if (Array.isArray(item)) {
+        fields.mentions = item
+          .filter((ref): ref is MentionRef => Boolean(ref) && typeof ref.id === "string" && /^[0-9a-f-]{36}$/i.test(ref.id) && typeof ref.name === "string")
+          .slice(0, MENTIONS_MAX)
+          .map((ref) => ({ id: ref.id.toLowerCase(), name: cleanMentionName(ref.name) }));
+      }
     } else if (key === "background") {
       if (isBackgroundKey(item)) fields.background = item;
     } else if (key === "category") {

@@ -11,6 +11,7 @@ import { canEditPost } from "./edit-window";
 import { profileWebsiteUrl } from "./handles";
 import { textPieces } from "./linkify";
 import { listedProfileSql } from "./listing";
+import { cleanMentions, notifyMentions } from "./mentions";
 import { canActAs, sameAccount } from "./ownership";
 import { deletePostFiles } from "./post-files";
 import { isPostKind, readOpportunity, type OpportunityView, type PostKind } from "./post-kinds";
@@ -284,7 +285,8 @@ export type PostError = "no_profile" | "hidden" | "link" | "rate" | ContentError
  * Publishes a post as `profileId` (one the member may act as); live at once.
  * Its text, photo, video or background are checked by checkPostContent
  * (lib/club/post-rules.ts); the caller has checked that a photo or video
- * address is one of ours, uploaded for this profile.
+ * address is one of ours, uploaded for this profile. @mentions in the text
+ * are checked (mentions.ts cleanMentions) and the businesses told once.
  */
 export async function createPost(
   input: { userId: string; profileId: string; body: string; linkUrl?: string | null; kind?: "post" | "poll"; now?: Date } & Omit<PostContentInput, "body">,
@@ -292,7 +294,7 @@ export async function createPost(
 ): Promise<{ ok: true; id: string } | { ok: false; error: PostError }> {
   const problem = await publishProblem(input.userId, input.profileId, executor);
   if (problem) return { ok: false, error: problem };
-  const checked = checkPostContent(input);
+  const checked = checkPostContent({ ...input, body: await cleanMentions(input.body, executor) });
   if (!checked.ok) return checked;
   const { body, background, imageUrl, videoUrl, videoName, videoCoverUrl, images } = checked.content;
   const rawLink = String(input.linkUrl ?? "").trim();
@@ -305,6 +307,7 @@ export async function createPost(
     .values({ profileId: input.profileId, userId: input.userId, body, linkUrl, imageUrl, videoUrl, videoName, videoCoverUrl, background, kind: input.kind ?? "post", createdAt: now })
     .returning({ id: clubPosts.id });
   if (input.images) await savePostImages(row.id, images, executor);
+  await notifyMentions({ text: body, userId: input.userId, authorProfileId: input.profileId, postId: row.id, now }, executor);
   return { ok: true, id: row.id };
 }
 
@@ -331,16 +334,17 @@ export async function updatePost(
     if (Number(votes?.n ?? 0) > 0) return { ok: false, error: "poll_locked" };
     const { cleanPollOptions } = await import("./engage-rules");
     const { POLL_MAX_OPTIONS, POLL_MIN_OPTIONS, POLL_OPTION_MAX, POLL_QUESTION_MAX } = await import("./engage-config");
-    const question = String(input.body ?? "").trim();
+    const question = (await cleanMentions(String(input.body ?? ""), executor)).trim();
     if (!question) return { ok: false, error: "empty" };
     if (question.length > POLL_QUESTION_MAX) return { ok: false, error: "too_long" };
     const options = cleanPollOptions(input.poll?.options ?? [], { min: POLL_MIN_OPTIONS, max: POLL_MAX_OPTIONS, length: POLL_OPTION_MAX });
     if (!options) return { ok: false, error: "options" };
     await executor.update(clubPosts).set({ body: question, editedAt: now }).where(eq(clubPosts.id, post.id));
     await executor.update(clubPolls).set({ options }).where(eq(clubPolls.postId, post.id));
+    await notifyMentions({ text: question, userId: input.userId, authorProfileId: post.profileId, postId: post.id, now }, executor);
     return { ok: true };
   }
-  const checked = checkPostContent(input);
+  const checked = checkPostContent({ ...input, body: await cleanMentions(String(input.body ?? ""), executor) });
   if (!checked.ok) return checked;
   const { body, background, imageUrl, videoUrl, videoName, images } = checked.content;
   // An older screen does not know the cover: it stays while the video does.
@@ -350,6 +354,7 @@ export async function updatePost(
   // first photo is unchanged; a removed or replaced photo makes the list that one photo (or none).
   if (input.images) await savePostImages(post.id, images, executor);
   else if (imageUrl !== post.imageUrl) await savePostImages(post.id, imageUrl ? images : [], executor);
+  await notifyMentions({ text: body, userId: input.userId, authorProfileId: post.profileId, postId: post.id, now }, executor);
   return { ok: true };
 }
 

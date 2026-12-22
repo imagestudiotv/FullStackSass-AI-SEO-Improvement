@@ -8,6 +8,8 @@ import { hiddenTopics, previewCut, topicPath } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
+import "./network-dec22.css";
+
 /**
  * A post's text as the design shows it (postCopy): cut at 245 characters
  * or the 4th line break with "See more" / "See less" (whole on the
@@ -16,13 +18,23 @@ import { FEED_COPY } from "@/lib/i18n/network-feed";
  * tab, rel "nofollow ugc noopener noreferrer"); "See more" never cuts a
  * link. While the text is cut, the hashtags it hides are small links below
  * it (hiddenTopics); opened, they are in the text only. Plain text only - nothing in a post is ever HTML. LinkedText is the
- * same linking for comments.
+ * same linking for comments. @mentions (22 Dec 2026, lib/club/mention-rules.ts) are links to the business.
  */
+
+/** Where an @mention leads: /network/m/<id>, which sends the reader to the business's current /@handle. */
+export function mentionHref(id: string, locale: Locale): string {
+  return `/network/m/${encodeURIComponent(id)}${locale === "en" ? "" : `?l=${locale}`}`;
+}
 
 export function LinkedText({ text, locale }: { text: string; locale: Locale }) {
   const out: ReactNode[] = textPieces(text).map((piece, index) =>
     piece.kind === "link" ? (
       <a key={index} className="post-link" href={piece.href} target="_blank" rel={POST_TEXT_LINK_REL}>
+        {piece.text}
+      </a>
+    ) : piece.kind === "mention" ? (
+      // An @mention (22 Dec 2026): the profile by its id, wherever its address is now (/network/m/<id>).
+      <a key={index} className="post-mention" href={mentionHref(piece.id, locale)}>
         {piece.text}
       </a>
     ) : piece.kind === "tag" ? (

@@ -9,12 +9,14 @@ import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_FEED_COPY, LINK_EXAMPLE } from "@/lib/i18n/dec17-network-feed";
 import { DEC19_NETWORK_COPY } from "@/lib/i18n/dec19-network";
+import { DEC22_NETWORK_COPY } from "@/lib/i18n/dec22-network";
 import { DEC17_OPPORTUNITIES_COPY } from "@/lib/i18n/dec17-network-opportunities";
 import { format as fill, plural } from "@/lib/i18n/format";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
 import { PhotoTray, type usePhotoDraft } from "./compose-photos";
 import { ComposerIcon } from "./composer-icon";
+import { MentionBox } from "./mention-box";
 import { VideoCover, type Cover } from "./video-cover";
 
 /**
@@ -111,9 +113,24 @@ export function ComposeForm({
   const area = (label: string, placeholder: string, required = true) => (
     <div className="n17-field">
       <label htmlFor={`${id}-text`}>{label}</label>
-      <textarea id={`${id}-text`} value={fields.text} placeholder={placeholder} maxLength={text} aria-required={required || undefined} onChange={change("text")} {...marks("text")} />
-      <div className="n17-field-count">
-        {fields.text.length}/{text}
+      {/* @mentions (22 Dec 2026): "@" and a name suggests businesses. */}
+      <MentionBox
+        id={`${id}-text`}
+        value={fields.text}
+        onValue={(value) => set({ text: value })}
+        mentions={fields.mentions}
+        onMentions={(mentions) => set({ mentions })}
+        locale={locale}
+        placeholder={placeholder}
+        maxLength={text}
+        aria-required={required || undefined}
+        {...marks("text")}
+      />
+      <div className="n17-field-count n22-field-foot">
+        <span>{DEC22_NETWORK_COPY[locale].mention.hint}</span>
+        <span>
+          {fields.text.length}/{text}
+        </span>
       </div>
       {error("text")}
     </div>

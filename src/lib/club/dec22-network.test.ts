@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { member, organization, user } from "@/lib/db/auth-tables";
-import { clubPosts, clubProfiles, websites } from "@/lib/db/schema";
+import { clubComments, clubNotifications, clubPosts, clubProfiles, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
@@ -17,9 +17,12 @@ vi.mock("@/lib/db", () => ({
   isDatabaseConfigured: () => true,
 }));
 
+import { addComment } from "./comments";
 import { createPost, getPost, setPostRemoved, updatePost } from "./feed";
 import { createKindPost, updateKindPost } from "./kind-posts";
 import { createPollPost, votePoll } from "./polls";
+import { mentionToken } from "./mention-rules";
+import { mentionedProfileHandle, suggestMentions } from "./mentions";
 import { ensureClubProfileForWebsite } from "./profiles";
 
 let test: TestDb;
@@ -33,16 +36,18 @@ beforeAll(async () => {
   state.db = test.db;
 });
 
-async function business() {
-  const userId = `u_${tag()}`;
-  await test.db.insert(user).values({ id: userId, name: "Owner", email: `${userId}@mail.test`, emailVerified: true });
-  const orgId = `org_${tag()}`;
-  await test.db.insert(organization).values({ id: orgId, name: "WS", slug: orgId, createdAt: new Date() });
-  await test.db.insert(member).values({ id: `m_${tag()}`, organizationId: orgId, userId, role: "owner", createdAt: new Date() });
+async function business(name?: string, same?: { userId: string; orgId: string }) {
+  const userId = same?.userId ?? `u_${tag()}`;
+  const orgId = same?.orgId ?? `org_${tag()}`;
+  if (!same) {
+    await test.db.insert(user).values({ id: userId, name: "Owner", email: `${userId}@mail.test`, emailVerified: true });
+    await test.db.insert(organization).values({ id: orgId, name: "WS", slug: orgId, createdAt: new Date() });
+    await test.db.insert(member).values({ id: `m_${tag()}`, organizationId: orgId, userId, role: "owner", createdAt: new Date() });
+  }
   const domain = `biz-${tag()}.com`;
   const [site] = await test.db
     .insert(websites)
-    .values({ organizationId: orgId, url: `https://${domain}`, domain, brandName: `Brand ${tag()}`, description: "We make things.", industry: "Crafts", country: "Norway", language: "en", status: "ready" })
+    .values({ organizationId: orgId, url: `https://${domain}`, domain, brandName: name ?? `Brand ${tag()}`, description: "We make things.", industry: "Crafts", country: "Norway", language: "en", status: "ready" })
     .returning({ id: websites.id });
   const profile = await ensureClubProfileForWebsite(site.id, "sync");
   const [row] = await test.db.select({ handle: clubProfiles.handle, name: clubProfiles.businessName }).from(clubProfiles).where(eq(clubProfiles.id, profile!.id));
@@ -97,5 +102,60 @@ describe("editing within 30 minutes (22 Dec 2026)", () => {
     expect(await setPostRemoved(id, true, "admin@example.test")).toBe(true);
     expect((await test.db.select({ removedBy: clubPosts.removedBy }).from(clubPosts).where(eq(clubPosts.id, id)))[0].removedBy).toBe("admin@example.test");
     expect(await setPostRemoved(id, false, "admin@example.test")).toBe(true);
+  });
+});
+
+describe("@mentions (22 Dec 2026)", () => {
+  const notices = async (profileId: string) => test.db.select({ kind: clubNotifications.kind, actor: clubNotifications.actorProfileId, data: clubNotifications.data, postId: clubNotifications.postId }).from(clubNotifications).where(eq(clubNotifications.profileId, profileId));
+  const mentionsOf = async (profileId: string) => (await notices(profileId)).filter((row) => row.kind === "mention");
+
+  it("saves the real name, links by id, and tells the business once per post", async () => {
+    const [writer, studio] = [await business(), await business("Lakeside Studio")];
+    const text = `Shot with ${mentionToken({ id: studio.id, name: "Someone Famous" })} today`;
+    const id = idOf(await createPost({ userId: writer.userId, profileId: writer.id, body: text, now: NOW }));
+    expect((await getPost(id))?.body).toBe(`Shot with ${mentionToken({ id: studio.id, name: studio.name })} today`);
+    expect(await mentionsOf(studio.id)).toEqual([{ kind: "mention", actor: writer.id, data: { on: "post" }, postId: id }]);
+    // An edit that keeps the mention tells nobody again.
+    expect(await updatePost({ userId: writer.userId, postId: id, body: `${(await getPost(id))!.body} again`, now: minutes(1) })).toEqual({ ok: true });
+    expect(await mentionsOf(studio.id)).toHaveLength(1);
+    expect(await mentionedProfileHandle(studio.id)).toBe(studio.handle);
+  });
+
+  it("never tells the writer's own profiles, and leaves hidden or unknown profiles as plain text", async () => {
+    const writer = await business("Writer One");
+    const sibling = await business("Writer Two", { userId: writer.userId, orgId: writer.orgId });
+    const hidden = await business("Hidden Shop");
+    await test.db.update(clubProfiles).set({ visibility: "hidden" }).where(eq(clubProfiles.id, hidden.id));
+    const ghost = "99999999-9999-4999-8999-999999999999";
+    const text = [writer, sibling, hidden].map((one) => mentionToken({ id: one.id, name: one.name })).join(" ") + ` ${mentionToken({ id: ghost, name: "Ghost" })}`;
+    const id = idOf(await createPost({ userId: writer.userId, profileId: writer.id, body: text, now: NOW }));
+    const saved = (await getPost(id))!.body;
+    expect(saved).toContain(mentionToken({ id: sibling.id, name: "Writer Two" }));
+    expect(saved).toContain("@Hidden Shop");
+    expect(saved).not.toContain(hidden.id);
+    expect(saved).toContain("@Ghost");
+    expect(await mentionsOf(writer.id)).toEqual([]);
+    expect(await mentionsOf(sibling.id)).toEqual([]);
+    expect(await mentionsOf(hidden.id)).toEqual([]);
+    expect(await mentionedProfileHandle(hidden.id)).toBeNull();
+  });
+
+  it("works in comments, once per comment", async () => {
+    const [writer, commenter, studio] = [await business(), await business(), await business("Comment Studio")];
+    const postId = idOf(await createPost({ userId: writer.userId, profileId: writer.id, body: "Which camera?", now: NOW }));
+    const comment = await addComment({ userId: commenter.userId, profileId: commenter.id, postId, body: `Ask ${mentionToken({ id: studio.id, name: "x" })}`, now: minutes(2) });
+    expect(comment.ok).toBe(true);
+    const [row] = await test.db.select({ body: clubComments.body }).from(clubComments).where(eq(clubComments.postId, postId));
+    expect(row.body).toBe(`Ask ${mentionToken({ id: studio.id, name: "Comment Studio" })}`);
+    expect(await mentionsOf(studio.id)).toEqual([{ kind: "mention", actor: commenter.id, data: { on: "comment" }, postId }]);
+  });
+
+  it("suggests visible businesses by the start of a name or a word, not hidden ones", async () => {
+    const [shown, word, hidden] = [await business("Zebra Photo House"), await business("Old Zebra Bakery"), await business("Zebra Hidden")];
+    await test.db.update(clubProfiles).set({ visibility: "hidden" }).where(eq(clubProfiles.id, hidden.id));
+    const found = await suggestMentions("zebra");
+    expect(found.map((row) => row.id)).toEqual([shown.id, word.id]);
+    expect(found[0]).toMatchObject({ businessName: "Zebra Photo House", handle: shown.handle });
+    expect(await suggestMentions("  ")).toEqual([]);
   });
 });
