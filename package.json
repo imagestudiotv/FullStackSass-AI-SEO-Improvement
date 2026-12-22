@@ -96,10 +96,14 @@
     "ws": "8.23.1",
     "zod": "$zod",
     "inngest": {
-      "zod": "$zod"
+      "zod": "$zod",
+      "@opentelemetry/auto-instrumentations-node": "~0.81.0"
     },
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.25.12"
+    },
+    "@sentry/bundler-plugins": {
+      "glob": "^14.0.6"
     }
   }
 }
