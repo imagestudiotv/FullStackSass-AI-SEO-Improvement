@@ -7,7 +7,6 @@ import {
   ExternalLink,
   Eye,
   ImageIcon,
-  Languages,
   Loader2,
   Lock,
   Pencil,
@@ -66,6 +65,7 @@ import { useUnsavedChanges } from "../_ui/use-unsaved-changes";
 import { ConfirmDialog } from "./confirm-dialog";
 import { adminBlogPath } from "./languages";
 import { postStatus } from "./post-status";
+import { TranslationsPanel } from "./translations-panel";
 import { uploadBlogPicture } from "./upload-picture";
 import { BusinessField } from "./business-field";
 import { BusinessProfileField } from "./business-profile-field";
@@ -754,48 +754,15 @@ export function BlogPostEditor({
                 ) : null}
 
                 {post && !post.original && post.locale === "en" ? (
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium">Translations</p>
-                    <ul className="divide-y rounded-lg border">
-                      {BLOG_LOCALES.filter((option) => option !== "en").map((option) => {
-                        const existing = post.translations.find((translation) => translation.locale === option);
-                        return (
-                          <li key={option} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                            <span className="font-medium">{LANGUAGE_NAMES_EN[option]}</span>
-                            {existing ? (
-                              <Link href={`/admin/blog/${existing.id}`} className="text-xs underline underline-offset-4">
-                                {existing.status === "published" ? "Published" : "Draft"}
-                                {existing.needsReview ? " · needs review" : ""}
-                              </Link>
-                            ) : (
-                              <span className="flex flex-wrap gap-1.5">
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={pending || unsaved}
-                                  onClick={() => translate(option, "ai")}
-                                >
-                                  {translating === option ? <Spinner /> : <Languages aria-hidden="true" />}
-                                  Draft with AI
-                                </Button>
-                                {/* Client, 22 Dec 2026: "Draft manually" - the English text as a starting point, to translate and edit by hand. */}
-                                <Button type="button" size="sm" variant="ghost" disabled={pending || unsaved} onClick={() => translate(option, "copy")}>
-                                  <Pencil aria-hidden="true" />
-                                  Draft manually
-                                </Button>
-                              </span>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    <p className="text-xs text-muted-foreground">
-                      {unsaved
-                        ? "Save your changes first: a translation is made from the saved post."
-                        : "“Draft with AI” translates and adapts the saved post (a minute or two for a long one). “Draft manually” makes the draft from the English text and opens it, for you to translate and edit by hand. Either way it starts as a draft that needs a native speaker's review."}
-                    </p>
-                  </div>
+                  <TranslationsPanel
+                    postId={post.id}
+                    initialTranslations={post.translations}
+                    initialJobs={post.translationJobs}
+                    unsaved={unsaved}
+                    busy={pending && translating === null}
+                    manualLocale={translating}
+                    onManual={(option) => translate(option, "copy")}
+                  />
                 ) : null}
               </div>
             </AdminSection>

@@ -15,6 +15,7 @@ import { auditWebsite } from "./audit-website";
 import { blogAutopilotRun, blogAutopilotSchedule } from "./blog-autopilot";
 import { blogRewriteBatch } from "./blog-rewrite";
 import { blogTeamEngagement } from "./blog-team-engagement";
+import { blogTranslationDraft } from "./blog-translation";
 import { checkGeo } from "./check-geo";
 import { collectAuthority } from "./collect-authority";
 import { generateArticle } from "./generate-article";
@@ -88,6 +89,7 @@ export const functions = [
   blogAutopilotSchedule,
   blogRewriteBatch,
   blogTeamEngagement,
+  blogTranslationDraft,
   refreshSiteInventories,
   translateLiveArticles,
   partnerWelcome,
