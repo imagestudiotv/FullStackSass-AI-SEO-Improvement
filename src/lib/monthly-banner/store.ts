@@ -151,7 +151,7 @@ export type MonthlyFacts = {
  */
 function factsQuery(month: string, where: { websiteId?: string; onlyEligible?: boolean; limit?: number }) {
   const id = outerColumn(websites.id);
-  const org = outerColumn(websites.organizationId);
+  const org = sql`${websites.organizationId}`; // what outerColumn does; its type takes websites.id only
   const facts = db
     .select({
       websiteId: websites.id,
