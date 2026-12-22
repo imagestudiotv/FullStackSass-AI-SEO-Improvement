@@ -80,7 +80,7 @@ function bundle(posts: ImportedPost[], imports: PostImport[] = [], fail = false)
       return { posts: posts.slice(offset, offset + limit), total: posts.length };
     }),
     postImports: vi.fn(async () => imports),
-    startPostImport: vi.fn(async () => ({ id: "import_new", status: "PENDING", createdAt: NOW.toISOString(), error: null })),
+    startPostImport: vi.fn<ConnectedApi["startPostImport"]>(async () => ({ id: "import_new", status: "PENDING", createdAt: NOW.toISOString(), error: null })),
     refreshImportedPost: vi.fn(async () => numbers(999)),
   } satisfies ConnectedApi;
 }
