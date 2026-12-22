@@ -44,6 +44,7 @@ import { makeVideo, publishVideoJob, suggestVideoIdeasJob, videoFollowupDaily, v
 import { chatCleanupDaily } from "./chat";
 import { websiteProjectFilesCleanup } from "./website-project-files";
 import { opportunitiesDaily, opportunitiesScan } from "./opportunities";
+import { monthlyBannerMake, monthlyBannerSchedule } from "./monthly-banner";
 import { clubBackfill, clubBadgeWeekly, clubDaily, clubEnsureProfile, clubFirstUpvote } from "./club";
 import { clubPayDaily } from "./club-pay";
 import { clubWeeklyReport } from "./club-weekly";
@@ -136,4 +137,7 @@ export const functions = [
   backlinkRecheckMonthly,
   // RepGet Impact (docs/impact.md): the day's totals of every project, for its chart.
   impactSnapshotsDaily,
+  // The monthly banner and its email (docs/monthly-banner.md): nothing runs until Admin -> Monthly banners is switched on.
+  monthlyBannerSchedule,
+  monthlyBannerMake,
 ];

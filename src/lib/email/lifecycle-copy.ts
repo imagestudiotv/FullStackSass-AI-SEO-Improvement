@@ -3,6 +3,7 @@ import { NETWORK_EMAIL_COPY, type NetworkEmailCopy } from "@/lib/club/email-copy
 import { FREE_FLOW_EMAIL_COPY, type FreeFlowEmailCopy } from "@/lib/i18n/dec12-s2";
 import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { OPPORTUNITY_EMAIL_COPY, type OpportunityEmailCopy } from "@/lib/i18n/dec12-s4";
+import { MONTHLY_BANNER_EMAIL_COPY, type MonthlyBannerEmailCopy } from "@/lib/i18n/monthly-banner";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { improvementProofCopy } from "@/lib/i18n/improvement-proof";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
@@ -58,6 +59,8 @@ export const LIFECYCLE_KINDS = [
   "free_flow_unlock",
   // A website improvement RepGet found (lib/opportunities; copy in lib/i18n/dec12-s4.ts).
   "website_opportunity",
+  // The monthly banner (lib/monthly-banner; copy in lib/i18n/monthly-banner.ts).
+  "monthly_banner",
 ] as const;
 
 export type LifecycleKind = (typeof LIFECYCLE_KINDS)[number];
@@ -99,6 +102,8 @@ export const ESSENTIAL: Record<LifecycleKind, boolean> = {
   // An upgrade reminder: tips, so it can be turned off.
   free_flow_unlock: false,
   website_opportunity: false,
+  // A free picture: tips, so it can be turned off.
+  monthly_banner: false,
 };
 
 /** What each email says about itself, by kind. */
@@ -205,6 +210,15 @@ export type LifecycleEmail =
       /** An absolute, signed, long-lived address of their own page as the scan saw it; null for none. */
       pictureUrl: string | null;
       pictureDevice: "desktop" | "mobile";
+    }
+  | {
+      kind: "monthly_banner";
+      websiteId: string;
+      brandName: string;
+      /** "2027-01": written as the month's name in the reader's language. */
+      month: string;
+      /** An absolute, signed address of the banner's picture (lib/monthly-banner/token.ts); null for none. */
+      pictureUrl: string | null;
     };
 
 type BaseCopy = {
@@ -318,7 +332,7 @@ type BaseCopy = {
   };
 };
 
-type Copy = BaseCopy & NetworkEmailCopy & FreeFlowEmailCopy & OpportunityEmailCopy;
+type Copy = BaseCopy & NetworkEmailCopy & FreeFlowEmailCopy & OpportunityEmailCopy & MonthlyBannerEmailCopy;
 
 const BASE_COPY: Record<Locale, BaseCopy> = {
   en: {
@@ -1380,7 +1394,7 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
 };
 
 export const LIFECYCLE_COPY: Record<Locale, Copy> = Object.fromEntries(
-  LOCALES.map((locale) => [locale, { ...BASE_COPY[locale], ...NETWORK_EMAIL_COPY[locale], ...FREE_FLOW_EMAIL_COPY[locale], ...OPPORTUNITY_EMAIL_COPY[locale] }]),
+  LOCALES.map((locale) => [locale, { ...BASE_COPY[locale], ...NETWORK_EMAIL_COPY[locale], ...FREE_FLOW_EMAIL_COPY[locale], ...OPPORTUNITY_EMAIL_COPY[locale], ...MONTHLY_BANNER_EMAIL_COPY[locale] }]),
 ) as Record<Locale, Copy>;
 
 export type LifecycleContext = {
@@ -1411,6 +1425,8 @@ type Parts = {
   link?: { label: string; href: string };
   /** The proof of a website improvement, after the paragraphs. */
   proof?: ProofBlock;
+  /** A picture after the paragraphs, linked to the button's page (the monthly banner). */
+  picture?: { src: string; alt: string; width: number };
   button: { label: string; path: string };
 };
 
@@ -1470,6 +1486,11 @@ function proofHtml(proof: ProofBlock, href: string): string {
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px 0;"><tr><td align="center"><a href="${escapeHtml(href)}" style="text-decoration:none;"><img src="${escapeHtml(proof.picture.src)}" alt="${escapeHtml(proof.picture.alt)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;margin:0 auto;border:1px solid #e4e4e7;border-radius:${proof.picture.phone ? 18 : 8}px;font-size:13px;line-height:1.5;color:#71717a;"></a></td></tr></table>`
     : "";
   return frame + picture;
+}
+
+/** One picture, as wide as the text, linked to the email's button page. */
+function pictureHtml(picture: NonNullable<Parts["picture"]>, href: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px 0;"><tr><td align="center"><a href="${escapeHtml(href)}" style="text-decoration:none;"><img src="${escapeHtml(picture.src)}" alt="${escapeHtml(picture.alt)}" width="${picture.width}" style="display:block;width:100%;max-width:${picture.width}px;height:auto;margin:0 auto;border:1px solid #e4e4e7;border-radius:10px;font-size:13px;line-height:1.5;color:#71717a;"></a></td></tr></table>`;
 }
 
 /** A long date in the reader's language, read the same everywhere (UTC). */
@@ -1794,7 +1815,27 @@ function parts(email: LifecycleEmail, locale: Locale): Parts {
         button: { label: c.button, path: `/websites/${encodeURIComponent(email.websiteId)}/improvements?o=${encodeURIComponent(email.opportunityId)}` },
       };
     }
+    case "monthly_banner": {
+      const c = copy.monthly_banner;
+      const month = formatDate(monthStartUtc(email.month), locale, { month: "long", year: "numeric", timeZone: "UTC" });
+      const values = { brand: email.brandName, month };
+      return {
+        subject: format(c.subject, values),
+        heading: format(c.subject, values),
+        preheader: c.preheader,
+        paragraphs: [format(c.intro, values), c.sizes],
+        picture: email.pictureUrl ? { src: email.pictureUrl, alt: format(c.pictureAlt, values), width: 480 } : undefined,
+        closing: [c.ideas],
+        button: { label: c.button, path: `/websites/${encodeURIComponent(email.websiteId)}/banners` },
+      };
+    }
   }
+}
+
+/** The first day of a "YYYY-MM" month, UTC. */
+function monthStartUtc(month: string): Date {
+  const [year, number] = month.split("-").map(Number);
+  return new Date(Date.UTC(year || 1970, (number || 1) - 1, 1));
 }
 
 /**
@@ -1817,6 +1858,7 @@ export function renderLifecycleEmail(email: LifecycleEmail, context: LifecycleCo
     body: [
       emailText(escapeHtml(greeting)),
       ...part.paragraphs.map((paragraph) => emailText(escapeHtml(paragraph))),
+      part.picture ? pictureHtml(part.picture, href) : "",
       part.facts?.length ? emailText(part.facts.map((fact) => `&bull; ${escapeHtml(fact)}`).join("<br>")) : "",
       ...(part.closing ?? []).map((paragraph) => emailText(escapeHtml(paragraph))),
       part.proof ? proofHtml(part.proof, href) : "",
