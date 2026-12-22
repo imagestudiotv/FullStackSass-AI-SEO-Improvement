@@ -94,7 +94,7 @@ describe("the reuse article banners setting", () => {
     expect(html).toContain("saved words serve at most 5 more articles and for 90 days");
     expect(html).toContain("Words that failed a check or fell back to the plain wording are never saved. Words are never shared between websites.");
     expect(html).toContain("Words written and saved 1 article");
-    expect(html).toContain("Recorded cost of one banner-words call None recorded");
+    expect(html).toContain("Average recorded cost of one banner-words call None recorded");
   });
   it("says when its counts cannot be read, and shows the setting in force", () => {
     expect(render("chosen", null)).toContain("Not available: the database update for this setting is not applied");

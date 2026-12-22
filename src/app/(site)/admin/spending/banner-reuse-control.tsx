@@ -51,15 +51,15 @@ export function BannerReuseControl({ initial, counts }: { initial: SwitchControl
             <dl className="mt-1.5 space-y-1 text-muted-foreground">
               <div className="flex justify-between gap-4">
                 <dt>Words written and saved</dt>
-                <dd className="tabular-nums text-foreground">{articles(counts.saved)}</dd>
+                <dd className="shrink-0 tabular-nums text-foreground">{articles(counts.saved)}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt>Saved words used again, no call</dt>
-                <dd className="tabular-nums text-foreground">{articles(counts.reused)}</dd>
+                <dd className="shrink-0 tabular-nums text-foreground">{articles(counts.reused)}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt>Recorded cost of one banner-words call</dt>
-                <dd className="tabular-nums text-foreground">{counts.averageCallUsd === null ? "None recorded" : `${usdText(counts.averageCallUsd)} on average`}</dd>
+                <dt>Average recorded cost of one banner-words call</dt>
+                <dd className="shrink-0 tabular-nums text-foreground">{counts.averageCallUsd === null ? "None recorded" : usdText(counts.averageCallUsd)}</dd>
               </div>
             </dl>
           )}
