@@ -655,3 +655,20 @@ to repget.com). The in-app tiles (`pay/badge-tiles.tsx`) show the same mark.
   business, once per post or comment (dedupe key `mention:post:<id>` / `mention:comment:<id>`; an edit within the 30
   minutes tells only new ones), never to profiles of the writer's own account. The Network has no blocking between
   businesses; hidden and removed profiles are left out.
+
+### Tagging businesses on a post
+
+"To be possible to tag persons in the network. So it shows for example imagestudio & dumitruculiuc like on other
+socials." Migration `0137_network_post_tags` (table `club_post_tags`, `src/lib/db/club-dec22-tables.ts`).
+
+- **The post window** (`compose-tags.tsx`, every format, members only): "Tag businesses", a search with the @mention
+  suggestions, chips with x, up to `TAGS_MAX` (10). Sent as `tagIds`; `feed-actions.ts` saves them after the post
+  (`post-tags.ts` `setPostTags`: only visible, listed businesses, never the author, in the chosen order; an edit
+  replaces the list).
+- **The post's head** (`post-tags.tsx` `TaggedNames`, also in the preview): "Image Studio & Dumitru Culiuc",
+  "A, B & C", "A, B, C & D"; more than 3: "A, B, C & 2 more", which opens the whole list. Each name links to the
+  profile. Read with every post (`feed.ts` `tagsJson`): visible profiles whose tag is on.
+- **Told**: a notification `tag` ("{name} tagged you in a post") to each newly tagged business, once per post, never to
+  the author's own profiles.
+- **Taking a tag off**: a tagged business (any profile of its account) has "Remove my tag" in the post's menu
+  (`removeTagAction`). The row keeps `removed_at`, so the author's next edit does not put it back.

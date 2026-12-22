@@ -51,6 +51,7 @@ const ICONS: Record<NotificationView["kind"], EngageIconName> = {
   connection_accepted: "handshake",
   grow_ending: "clock",
   mention: "message",
+  tag: "users",
 };
 
 export function notificationWords(item: NotificationView, locale: Locale): { title: string; text: string | null; href: string } {
@@ -79,6 +80,10 @@ export function notificationWords(item: NotificationView, locale: Locale): { tit
     case "mention": {
       const words = DEC22_NETWORK_COPY[locale].mention;
       return { title: format(words.notice, { name }), text: item.data.on === "comment" ? words.inComment : words.inPost, href: `${postHref}${item.data.on === "comment" ? "#commentsSection" : ""}` };
+    }
+    case "tag": {
+      const words = DEC22_NETWORK_COPY[locale].tag;
+      return { title: format(words.notice, { name }), text: words.noticeText, href: postHref };
     }
     case "grow_ending": {
       const words = POINTS_COPY[locale].notification;

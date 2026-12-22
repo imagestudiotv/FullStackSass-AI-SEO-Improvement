@@ -15,6 +15,7 @@ import { actingProfile, ownedProfiles } from "./ownership";
 import { createPollPost, type PollError } from "./polls";
 import { videoFolder } from "./post-files";
 import { postImageLimit } from "./post-images";
+import { removeOwnTag, setPostTags } from "./post-tags";
 import type { KindInput } from "./post-kinds";
 import { cleanPostImages, editedImagesAllowed, mediaProblem, NETWORK_POST_MAX_IMAGES, pollDraftValid, REPORT_REASONS, type ComposeMode, type PostImage } from "./post-rules";
 import { cleanVideoSize, type VideoSize } from "./post-video";
@@ -93,7 +94,19 @@ export type ComposeInput = {
   /** An introduction, an opportunity, a launch or a growth story: its own fields (16 Dec 2026); `body` is then not read. */
   kind?: KindInput | null;
   asProfileId?: string | null;
+  /** The businesses tagged on the post (22 Dec 2026, post-tags.ts); left out on an edit: the tags stay. */
+  tagIds?: string[] | null;
 };
+
+/** Saves the post's tags; a failure never fails the post itself. */
+async function saveTags(userId: string, postId: string, tagIds: unknown): Promise<void> {
+  if (!Array.isArray(tagIds)) return;
+  try {
+    await setPostTags({ userId, postId, profileIds: tagIds });
+  } catch (error) {
+    console.error("[club] post tags not saved", error);
+  }
+}
 
 type ComposeError = PostError | PollError | EditError | KindPostError | "media";
 
@@ -130,6 +143,7 @@ export async function publishFeedPostAction(input: ComposeInput): Promise<{ ok: 
     result = await createPost({ userId: id, profileId: acting.id, body: String(input.body ?? ""), background, imageUrl, images, videoUrl, videoName: input.videoName ?? null, videoCoverUrl });
   }
   if (!result.ok) return result;
+  await saveTags(id, result.id, input.tagIds);
   try {
     await onPostPublished({ profileId: acting.id, postId: result.id });
   } catch (error) {
@@ -149,6 +163,7 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
     const pictures = await kindPicture(id, input);
     if (!pictures) return { ok: false, error: "media" };
     const saved = await updateKindPost({ userId: id, postId: String(postId), post: input.kind, images: pictures });
+    if (saved.ok) await saveTags(id, String(postId), input.tagIds);
     if (saved.ok) await onContributionChanged("post", String(postId));
     if (saved.ok) revalidatePath("/network", "layout");
     return saved;
@@ -173,9 +188,20 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
     videoCoverUrl,
     poll: input.mode === "poll" ? { options: Array.isArray(input.pollOptions) ? input.pollOptions.map(String) : [] } : null,
   });
+  if (result.ok) await saveTags(id, String(postId), input.tagIds);
   if (result.ok) await onContributionChanged("post", String(postId));
   if (result.ok) revalidatePath("/network");
   return result;
+}
+
+/** A tagged business takes its tag off a post (as `asProfileId`, one of the member's profiles). */
+export async function removeTagAction(postId: string, asProfileId: string): Promise<{ ok: true } | Fail<"not_found">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(postId)) || !UUID.test(String(asProfileId))) return { ok: false, error: "not_found" };
+  if (!(await removeOwnTag({ userId: id, postId: String(postId), profileId: String(asProfileId) }))) return { ok: false, error: "not_found" };
+  revalidatePath("/network", "layout");
+  return { ok: true };
 }
 
 /** "Hide from feed" (other people's posts). */

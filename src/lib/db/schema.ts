@@ -5740,3 +5740,6 @@ export const platformUsageEvents = pgTable(
   },
   (table) => [index("platform_usage_events_created_idx").on(table.createdAt)],
 );
+
+// Daniel's ticket of 22 Dec 2026 (Network): post tags.
+export * from "./club-dec22-tables";

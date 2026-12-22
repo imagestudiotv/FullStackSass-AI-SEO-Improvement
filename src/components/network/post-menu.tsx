@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { announcePoints } from "@/components/points/announce";
 import { deletePostAction } from "@/lib/club/actions";
 import { toggleSaveAction } from "@/lib/club/engage-actions";
-import { hidePostAction, reportPostReasonAction } from "@/lib/club/feed-actions";
+import { hidePostAction, removeTagAction, reportPostReasonAction } from "@/lib/club/feed-actions";
 import type { ComposeStart } from "@/lib/club/compose-fields";
 import { editMinutesLeft } from "@/lib/club/edit-window";
 import { feedPath } from "@/lib/club/links";
@@ -102,6 +102,7 @@ export function PostMenu({
   saved,
   edit,
   author,
+  tagHolder = null,
 }: {
   postId: string;
   /** Written as the profile the viewer acts as. */
@@ -117,6 +118,8 @@ export function PostMenu({
   edit: PostEditData | null;
   /** The profile the edit shows as. */
   author: ComposeAuthor | null;
+  /** One of the viewer's profiles tagged on the post: "Remove my tag" (22 Dec 2026). */
+  tagHolder?: string | null;
 }) {
   const copy = FEED_COPY[locale];
   const router = useRouter();
@@ -190,6 +193,18 @@ export function PostMenu({
               })}
             </>
           ) : null}
+          {tagHolder
+            ? item("close", DEC22_NETWORK_COPY[locale].tag.removeMine, () => {
+                close();
+                start(async () => {
+                  const result = await removeTagAction(postId, tagHolder);
+                  if (result.ok) {
+                    toast.success(DEC22_NETWORK_COPY[locale].tag.removed);
+                    router.refresh();
+                  } else toast.error(copy.menu.generic);
+                });
+              })
+            : null}
           {own ? null : (
             <>
               {item("hide", copy.menu.hide, () => {

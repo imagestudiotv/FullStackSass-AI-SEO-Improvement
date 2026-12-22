@@ -33,6 +33,7 @@ import { smallest } from "@/lib/images/small-copy";
 import { ComposeForm } from "./compose-form";
 import { droppedPhotos, tooManyPhotos, usePhotoDraft, type PhotoProblem } from "./compose-photos";
 import { ComposePreview } from "./compose-preview";
+import { ComposeTags } from "./compose-tags";
 import { ComposerIcon } from "./composer-icon";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
@@ -543,6 +544,8 @@ export function ComposeModal({
                 onCoverPicture={(file, shape) => void addCover(file, shape)}
                 onCoverReset={dropCover}
               />
+              {/* Tagging businesses (22 Dec 2026): members only, the search needs an account. */}
+              {visitor ? null : <ComposeTags id={id} locale={locale} tags={fields.tags ?? []} onTags={(tags) => set({ tags })} authorId={author?.id ?? null} />}
               <div className="n17-compose-jump">
                 <button type="button" className="btn" onClick={() => showPart(preview.current)}>
                   {opportunityOnly ? words.window.opportunityToPreview : words.window.toPreview} <Icon name="chevron" className="sm" />

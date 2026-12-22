@@ -16,6 +16,7 @@ import { mentionToken } from "@/lib/club/mention-rules";
 
 import { ComposeModal } from "./compose-modal";
 import { LinkedText, mentionHref } from "./post-text";
+import { TaggedNames } from "./post-tags";
 
 const A = "11111111-1111-4111-8111-111111111111";
 
@@ -34,5 +35,20 @@ describe("@mentions on the page", () => {
     );
     expect(html).toMatch(/<textarea[^>]*role="combobox"[^>]*aria-autocomplete="list"/);
     expect(html).toContain("Type @ and a business name to mention it.");
+  });
+});
+
+describe("tagged businesses in a post's head", () => {
+  const tag = (n: number) => ({ id: `t${n}`, handle: `biz-${n}`, businessName: `Biz ${n}` });
+  const line = (count: number) => renderToStaticMarkup(createElement(TaggedNames, { tags: Array.from({ length: count }, (_, n) => tag(n + 1)), locale: "en" })).replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
+
+  it("read like other socials: A & B, A, B & C, then '& N more'", () => {
+    expect(line(0)).toBe("");
+    expect(line(1)).toBe(" & Biz 1");
+    expect(line(2)).toBe(", Biz 1 & Biz 2");
+    expect(line(3)).toBe(", Biz 1, Biz 2 & Biz 3");
+    expect(line(5)).toBe(", Biz 1, Biz 2 & 3 moreBiz 3Biz 4Biz 5");
+    const html = renderToStaticMarkup(createElement(TaggedNames, { tags: [tag(1)], locale: "it" }));
+    expect(html).toContain('href="/it/@biz-1"');
   });
 });

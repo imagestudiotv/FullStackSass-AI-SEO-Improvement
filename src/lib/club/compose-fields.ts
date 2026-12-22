@@ -57,6 +57,8 @@ export type ComposeFields = {
   options: string[];
   /** The businesses @mentioned in `text` (22 Dec 2026): the text shows "@Name", these become tokens when it is sent. */
   mentions: MentionRef[];
+  /** The businesses tagged on the post (22 Dec 2026, tag-rules.ts): id and name, in the order chosen. */
+  tags: MentionRef[];
 };
 
 export type ComposeDrafts = Partial<Record<ComposeFormat, ComposeFields>>;
@@ -83,6 +85,7 @@ export function emptyFields(): ComposeFields {
     source: "",
     options: ["", "", "", ""],
     mentions: [],
+    tags: [],
   };
 }
 
@@ -91,7 +94,7 @@ export function switchFields(drafts: ComposeDrafts, from: ComposeFormat, to: Com
   const own = drafts[to];
   if (!isTextFormat(from) || !isTextFormat(to)) return own ?? emptyFields();
   const text = drafts[from]?.text ?? own?.text ?? "";
-  return { ...(own ?? emptyFields()), text, mentions: drafts[from]?.text !== undefined ? (drafts[from]?.mentions ?? []) : (own?.mentions ?? []) };
+  return { ...(own ?? emptyFields()), text, mentions: drafts[from]?.text !== undefined ? (drafts[from]?.mentions ?? []) : (own?.mentions ?? []), tags: drafts[from]?.tags ?? own?.tags ?? [] };
 }
 
 /** Whether something was typed (the window keeps it when it closes by accident). */
@@ -196,6 +199,7 @@ export function composeInput(
     videoName: format === "video" ? media.videoName : null,
     videoCoverUrl: format === "video" ? (media.videoCoverUrl ?? null) : null,
     asProfileId,
+    tagIds: (fields.tags ?? []).map((tag) => tag.id),
   };
   if (isTextFormat(format)) return { ...base, mode: format === "background" ? "background" : "normal" };
   if (format === "poll") return { ...base, mode: "poll", pollOptions: pollOptions(fields) };
@@ -222,12 +226,12 @@ export function newStart(format: ComposeFormat, drafts: ComposeDrafts = {}): Com
 
 /** An existing post as the window edits it: it keeps its kind, and a plain post may move between text, photos, a video and a background. */
 export function editStart(
-  post: { body: string; background?: string | null; images?: PostImage[]; videoUrl?: string | null; videoName?: string | null; videoCoverUrl?: string | null; kind?: PostKind; title?: string | null; linkUrl?: string | null; details?: unknown; opportunity?: OpportunityView | null },
+  post: { tags?: { id: string; businessName: string }[]; body: string; background?: string | null; images?: PostImage[]; videoUrl?: string | null; videoName?: string | null; videoCoverUrl?: string | null; kind?: PostKind; title?: string | null; linkUrl?: string | null; details?: unknown; opportunity?: OpportunityView | null },
   images: PostImage[],
   poll: { options: string[] } | null,
 ): Omit<ComposeStart, "id"> {
   const shown = decodeMentions(post.body);
-  const fields: ComposeFields = { ...emptyFields(), text: shown.text, mentions: shown.mentions };
+  const fields: ComposeFields = { ...emptyFields(), text: shown.text, mentions: shown.mentions, tags: (post.tags ?? []).map((tag) => ({ id: tag.id, name: tag.businessName })) };
   if (poll) {
     fields.options = [...poll.options, "", "", "", ""].slice(0, Math.max(4, poll.options.length));
     return { ...newStart("poll", { poll: fields }), formats: ["poll"] };
@@ -277,9 +281,9 @@ export function unpackDraft(raw: string | null): { format: ComposeFormat; fields
     const item = given?.[key];
     if (key === "options") {
       if (Array.isArray(item)) fields.options = [...item.slice(0, 6).map((option) => String(option).slice(0, 100)), "", "", "", ""].slice(0, Math.max(4, Math.min(6, item.length)));
-    } else if (key === "mentions") {
+    } else if (key === "mentions" || key === "tags") {
       if (Array.isArray(item)) {
-        fields.mentions = item
+        fields[key] = item
           .filter((ref): ref is MentionRef => Boolean(ref) && typeof ref.id === "string" && /^[0-9a-f-]{36}$/i.test(ref.id) && typeof ref.name === "string")
           .slice(0, MENTIONS_MAX)
           .map((ref) => ({ id: ref.id.toLowerCase(), name: cleanMentionName(ref.name) }));

@@ -46,7 +46,9 @@ export type NotificationKind =
   // A free Grow period ends in two days (19 Dec 2026, lib/points/reminders.ts).
   | "grow_ending"
   // A business mentioned the profile with @ in a post or a comment (22 Dec 2026, lib/club/mentions.ts).
-  | "mention";
+  | "mention"
+  // A business tagged the profile on its post (22 Dec 2026, lib/club/post-tags.ts).
+  | "tag";
 
 export async function notify(
   input: {

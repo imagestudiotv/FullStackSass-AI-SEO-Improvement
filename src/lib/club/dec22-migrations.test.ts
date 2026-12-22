@@ -28,3 +28,19 @@ describe("migration 0136 (polls never close)", () => {
     expect((await client.query(`select count(*)::int as n from club_poll_votes`)).rows).toEqual([{ n: 1 }]);
   });
 });
+
+describe("migration 0137 (post tags)", () => {
+  it("adds club_post_tags with RLS, one tag per post and business, gone with the post", async () => {
+    const { client } = await createTestDb({ through: "0136_network_polls_open" });
+    const run = (text: string) => client.exec(text);
+    await applyMigration(client, "0137_network_post_tags");
+    await run(`insert into "user" (id, name, email) values ('ann', 'Ann', 'ann@example.test')`);
+    await run(`insert into club_profiles (id, handle, business_name, visibility) values ('${uuid(1)}', 'biz-1', 'Biz 1', 'visible'), ('${uuid(2)}', 'biz-2', 'Biz 2', 'visible')`);
+    await run(`insert into club_posts (id, profile_id, user_id, body) values ('${uuid(10)}', '${uuid(1)}', 'ann', 'Hello')`);
+    await run(`insert into club_post_tags (post_id, profile_id, tagged_by_profile_id) values ('${uuid(10)}', '${uuid(2)}', '${uuid(1)}')`);
+    await expect(run(`insert into club_post_tags (post_id, profile_id) values ('${uuid(10)}', '${uuid(2)}')`)).rejects.toThrow();
+    expect((await client.query<{ rls: boolean }>(`select relrowsecurity as rls from pg_class where relname = 'club_post_tags'`)).rows).toEqual([{ rls: true }]);
+    await run(`delete from club_posts where id = '${uuid(10)}'`);
+    expect((await client.query(`select count(*)::int as n from club_post_tags`)).rows).toEqual([{ n: 0 }]);
+  });
+});

@@ -3,7 +3,7 @@ import "server-only";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { clubHiddenPosts, clubOpportunities, clubPolls, clubPollVotes, clubPostImages, clubPosts, clubPostUpvotes, clubProfiles, clubReports } from "@/lib/db/schema";
+import { clubHiddenPosts, clubOpportunities, clubPolls, clubPollVotes, clubPostImages, clubPosts, clubPostTags, clubPostUpvotes, clubProfiles, clubReports } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
 import { POSTS_PER_DAY } from "./config";
@@ -16,6 +16,7 @@ import { canActAs, sameAccount } from "./ownership";
 import { deletePostFiles } from "./post-files";
 import { isPostKind, readOpportunity, type OpportunityView, type PostKind } from "./post-kinds";
 import { checkPostContent, REPORT_CONTEXT_MAX, REPORT_REASONS, type ContentError, type PostContentInput, type PostImage } from "./post-rules";
+import { readPostTags, type PostTag } from "./tag-rules";
 import { rememberTeamGesture } from "./team-gesture-log";
 import { utcDay } from "./upvotes";
 import { voterFor, votesOf } from "./voting";
@@ -40,6 +41,9 @@ export const upvoteWeight = sql<number>`(select count(*)::int from ${clubPostUpv
 const imagesJson = sql<unknown>`(select coalesce(json_agg(json_build_object('url', i.url, 'thumbUrl', i.thumb_url, 'width', i.width, 'height', i.height, 'alt', i.alt) order by i.position), '[]'::json) from ${clubPostImages} i where i.post_id = "club_posts"."id")`;
 /** An opportunity's facts (club_opportunities, 0125), as JSON: null for any other post. */
 const opportunityJson = sql<unknown>`(select json_build_object('category', o.category, 'location', o.location, 'theme', o.theme, 'status', o.status) from ${clubOpportunities} o where o.post_id = "club_posts"."id")`;
+
+/** The businesses tagged on it (club_post_tags, 0137), as JSON: visible ones whose tag is on, in the order tagged. */
+const tagsJson = sql<unknown>`(select coalesce(json_agg(json_build_object('id', tp.id, 'handle', tp.handle, 'businessName', tp.business_name) order by t.created_at, t.id), '[]'::json) from ${clubPostTags} t join ${clubProfiles} tp on tp.id = t.profile_id where t.post_id = "club_posts"."id" and t.removed_at is null and tp.visibility = 'visible')`;
 
 export type FeedSort = "recommended" | "latest";
 
@@ -67,6 +71,8 @@ export type FeedPost = {
   /** An introduction's and a growth story's other fields, read by readIntroDetails / readGrowthDetails. */
   details?: unknown;
   opportunity?: OpportunityView | null;
+  /** The businesses tagged on it (22 Dec 2026, tag-rules.ts); absent on posts read before. */
+  tags?: PostTag[];
 };
 
 /** The columns a FeedPost is read from (feed, saved posts, sponsored posts), with toFeedPost. */
@@ -85,6 +91,7 @@ export const feedPostColumns = {
   title: clubPosts.title,
   details: clubPosts.details,
   opportunity: opportunityJson,
+  tags: tagsJson,
   createdAt: clubPosts.createdAt,
   upvotes: upvoteCount,
   authorId: clubProfiles.id,
@@ -109,6 +116,7 @@ type FeedPostRow = {
   title?: string | null;
   details?: unknown;
   opportunity?: unknown;
+  tags?: unknown;
   createdAt: Date;
   upvotes: number;
   authorId: string;
@@ -134,6 +142,7 @@ export function toFeedPost(row: FeedPostRow): FeedPost {
     title: row.title ?? null,
     details: row.details ?? null,
     opportunity: readOpportunity(typeof row.opportunity === "string" ? safeJson(row.opportunity) : row.opportunity),
+    tags: readPostTags(row.tags),
     createdAt: row.createdAt,
     upvotes: Number(row.upvotes),
     author: { id: row.authorId, handle: row.handle, businessName: row.businessName, logoUrl: row.logoUrl, team: row.blogProfileId !== null },

@@ -31,6 +31,7 @@ import { GrowthFeature, IntroFeature, LaunchFeature, OpportunityFeature } from "
 import { PostGallery } from "./post-gallery";
 import type { PostEngageProps } from "./post-engage";
 import { PostFrame, PostMenu, PostSaveButton, type PostEditData } from "./post-menu";
+import { TaggedNames } from "./post-tags";
 import { LinkedText, PostText } from "./post-text";
 import { RankButton } from "./rank-button";
 import { ShareMenu } from "./share-menu";
@@ -63,6 +64,7 @@ export function PostCard({
   badge,
   sponsored = false,
   engage,
+  accountProfiles,
 }: {
   post: FeedPost;
   locale: Locale;
@@ -83,8 +85,11 @@ export function PostCard({
   sponsored?: boolean;
   /** Network wave 2: comments, poll, reputation emblem, save, views (post-engage.ts); without it the base card. */
   engage?: PostEngageProps | null;
+  /** Every profile of the viewer's account (viewerMarks.manage): one tagged on the post may take its tag off (22 Dec 2026). */
+  accountProfiles?: ReadonlySet<string>;
 }) {
   const feed = FEED_COPY[locale];
+  const tagHolder = signIn ? null : (post.tags?.find((tag) => accountProfiles?.has(tag.id))?.id ?? null);
   const authorHref = profilePath(locale, post.author.handle);
   const paid = sponsored || Boolean(badge);
   const rel = postLinkRel(paid);
@@ -129,6 +134,7 @@ export function PostCard({
             <div className="post-author">
               <Link href={authorHref}>{post.author.businessName}</Link>
               {engage ? <RankButton name={post.author.businessName} handle={post.author.handle} logoUrl={post.author.logoUrl} total={engage.rp} locale={locale} copy={engage.copy.rank} /> : null}
+              <TaggedNames tags={post.tags ?? []} locale={locale} />
             </div>
             <div className="post-meta">
               <span className="post-meta-handle">@{post.author.handle}</span>
@@ -151,6 +157,7 @@ export function PostCard({
             saved={engage?.saved ?? false}
             edit={edit}
             author={{ id: post.author.id, name: post.author.businessName, handle: post.author.handle, logoUrl: post.author.logoUrl }}
+            tagHolder={tagHolder}
           />
         </div>
         {background || !post.body || engage?.poll || (special && post.kind !== "growth") ? null : <PostText text={post.body} locale={locale} full={full} />}

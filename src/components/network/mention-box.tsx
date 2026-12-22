@@ -18,9 +18,50 @@ import "./network-dec22.css";
  * (lib/club/mention-rules.ts encodeMentions), and the server checks every one again.
  */
 
-type Suggestion = { id: string; handle: string; businessName: string; logoUrl: string | null; category: string | null };
+export type Suggestion = { id: string; handle: string; businessName: string; logoUrl: string | null; category: string | null };
 
 const PAUSE_MS = 220;
+
+/** The businesses /api/network/mention offers for `query` (after a short pause; null: none asked). The latest answer wins. */
+export function useBusinessSuggestions(query: string | null): { items: Suggestion[]; loading: boolean } {
+  const asked = useRef(0);
+  const [items, setItems] = useState<Suggestion[]>([]);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    const ticket = ++asked.current;
+    if (!query) return;
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      try {
+        const response = await fetch(`/api/network/mention?q=${encodeURIComponent(query)}`, { headers: { Accept: "application/json" } });
+        const data = response.ok ? ((await response.json()) as { profiles?: Suggestion[] }) : { profiles: [] };
+        if (ticket === asked.current) setItems(Array.isArray(data.profiles) ? data.profiles : []);
+      } catch {
+        if (ticket === asked.current) setItems([]);
+      } finally {
+        if (ticket === asked.current) setLoading(false);
+      }
+    }, PAUSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+  return { items: query ? items : [], loading: query ? loading : false };
+}
+
+/** One suggestion row (the mention list and the tag search share it). */
+export function SuggestionRow({ item }: { item: Suggestion }) {
+  return (
+    <>
+      <Avatar name={item.businessName} handle={item.handle} logoUrl={item.logoUrl} size="small" />
+      <span>
+        <b>{item.businessName}</b>
+        <small>
+          @{item.handle}
+          {item.category ? ` · ${item.category}` : ""}
+        </small>
+      </span>
+    </>
+  );
+}
 
 export function MentionBox({
   value,
@@ -39,10 +80,8 @@ export function MentionBox({
   const words = DEC22_NETWORK_COPY[locale].mention;
   const listId = useId();
   const box = useRef<HTMLTextAreaElement>(null);
-  const asked = useRef(0);
   const [query, setQuery] = useState<{ start: number; query: string } | null>(null);
-  const [items, setItems] = useState<Suggestion[]>([]);
-  const [loading, setLoading] = useState(false);
+  const { items, loading } = useBusinessSuggestions(query?.query ?? null);
   const [active, setActive] = useState(0);
   const [caretTo, setCaretTo] = useState<number | null>(null);
   const open = query !== null;
@@ -51,28 +90,10 @@ export function MentionBox({
     const found = mentionQuery(text, caret);
     // No more suggestions once the text holds the most mentions a post may have.
     const full = mentionsInText(text, mentions).length >= MENTIONS_MAX;
-    setQuery(found && !full ? found : null);
+    const next = found && !full ? found : null;
+    if (next?.query !== query?.query) setActive(0);
+    setQuery(next);
   };
-
-  useEffect(() => {
-    if (!query) return;
-    const ticket = ++asked.current;
-    const timer = window.setTimeout(async () => {
-      setLoading(true);
-      try {
-        const response = await fetch(`/api/network/mention?q=${encodeURIComponent(query.query)}`, { headers: { Accept: "application/json" } });
-        const data = response.ok ? ((await response.json()) as { profiles?: Suggestion[] }) : { profiles: [] };
-        if (ticket !== asked.current) return;
-        setItems(Array.isArray(data.profiles) ? data.profiles : []);
-        setActive(0);
-      } catch {
-        if (ticket === asked.current) setItems([]);
-      } finally {
-        if (ticket === asked.current) setLoading(false);
-      }
-    }, PAUSE_MS);
-    return () => window.clearTimeout(timer);
-  }, [query]);
 
   useEffect(() => {
     if (caretTo === null || !box.current) return;
@@ -88,7 +109,6 @@ export function MentionBox({
     onValue(next.text);
     onMentions(mentionsInText(next.text, [...mentions, { id: item.id, name: item.businessName }]));
     setQuery(null);
-    setItems([]);
     setCaretTo(next.caret);
   };
 
@@ -161,14 +181,7 @@ export function MentionBox({
                 onMouseEnter={() => setActive(index)}
                 onClick={() => choose(item)}
               >
-                <Avatar name={item.businessName} handle={item.handle} logoUrl={item.logoUrl} size="small" />
-                <span>
-                  <b>{item.businessName}</b>
-                  <small>
-                    @{item.handle}
-                    {item.category ? ` · ${item.category}` : ""}
-                  </small>
-                </span>
+                <SuggestionRow item={item} />
               </li>
             ))
           )}

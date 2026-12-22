@@ -135,6 +135,7 @@ export async function feedBatch(input: { locale: Locale; viewer: ClubViewer; sor
         following={marks.following.has(post.author.id)}
         own={marks.own.has(post.author.id)}
         manage={marks.manage.has(post.author.id)}
+        accountProfiles={marks.manage}
         signIn={signIn}
         engage={postEngageProps(post, extras, locale, now, engageCopy)}
       />

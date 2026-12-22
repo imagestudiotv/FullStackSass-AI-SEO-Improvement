@@ -24,6 +24,24 @@ export type Dec22NetworkCopy = {
     inPost: string;
     inComment: string;
   };
+  tag: {
+    /** The post window's field. */
+    label: string;
+    hint: string;
+    search: string;
+    /** Remove {name} from the tags (the chip's x). */
+    remove: string;
+    /** {n}: TAGS_MAX. */
+    full: string;
+    /** "& {n} more" when more than 3 are tagged. */
+    more: string;
+    /** The post menu, for a tagged business. */
+    removeMine: string;
+    removed: string;
+    /** The notification ({name}: the author). */
+    notice: string;
+    noticeText: string;
+  };
 };
 
 export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
@@ -41,6 +59,18 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       inPost: "In a post.",
       inComment: "In a comment.",
     },
+    tag: {
+      label: "Tag businesses",
+      hint: "The businesses you tag are shown beside your name and are told.",
+      search: "Search a business",
+      remove: "Remove {name}",
+      full: "You can tag up to {n} businesses.",
+      more: "{n} more",
+      removeMine: "Remove my tag",
+      removed: "Your tag was removed.",
+      notice: "{name} tagged you in a post",
+      noticeText: "Open the post to see it, or remove your tag from its menu.",
+    },
   },
   es: {
     edit: {
@@ -55,6 +85,18 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       notice: "{name} le ha mencionado",
       inPost: "En una publicación.",
       inComment: "En un comentario.",
+    },
+    tag: {
+      label: "Etiquetar negocios",
+      hint: "Los negocios que etiquete aparecen junto a su nombre y reciben un aviso.",
+      search: "Busque un negocio",
+      remove: "Quitar {name}",
+      full: "Puede etiquetar hasta {n} negocios.",
+      more: "{n} más",
+      removeMine: "Quitar mi etiqueta",
+      removed: "Se ha quitado su etiqueta.",
+      notice: "{name} le ha etiquetado en una publicación",
+      noticeText: "Abra la publicación para verla o quite su etiqueta desde su menú.",
     },
   },
   fr: {
@@ -71,6 +113,18 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       inPost: "Dans une publication.",
       inComment: "Dans un commentaire.",
     },
+    tag: {
+      label: "Identifier des entreprises",
+      hint: "Les entreprises que vous identifiez apparaissent à côté de votre nom et sont prévenues.",
+      search: "Rechercher une entreprise",
+      remove: "Retirer {name}",
+      full: "Vous pouvez identifier jusqu’à {n} entreprises.",
+      more: "{n} de plus",
+      removeMine: "Retirer mon identification",
+      removed: "Votre identification a été retirée.",
+      notice: "{name} vous a identifié dans une publication",
+      noticeText: "Ouvrez la publication pour la voir, ou retirez votre identification depuis son menu.",
+    },
   },
   it: {
     edit: {
@@ -85,6 +139,18 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       notice: "{name} l’ha menzionata",
       inPost: "In un post.",
       inComment: "In un commento.",
+    },
+    tag: {
+      label: "Tagga attività",
+      hint: "Le attività che tagga compaiono accanto al suo nome e ricevono un avviso.",
+      search: "Cerchi un’attività",
+      remove: "Rimuovi {name}",
+      full: "Può taggare fino a {n} attività.",
+      more: "altri {n}",
+      removeMine: "Rimuovi il mio tag",
+      removed: "Il suo tag è stato rimosso.",
+      notice: "{name} l’ha taggata in un post",
+      noticeText: "Apra il post per vederlo, oppure rimuova il suo tag dal menu del post.",
     },
   },
   de: {
@@ -101,6 +167,18 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       inPost: "In einem Beitrag.",
       inComment: "In einem Kommentar.",
     },
+    tag: {
+      label: "Unternehmen markieren",
+      hint: "Die markierten Unternehmen stehen neben Ihrem Namen und werden benachrichtigt.",
+      search: "Unternehmen suchen",
+      remove: "{name} entfernen",
+      full: "Sie können bis zu {n} Unternehmen markieren.",
+      more: "{n} weitere",
+      removeMine: "Meine Markierung entfernen",
+      removed: "Ihre Markierung wurde entfernt.",
+      notice: "{name} hat Sie in einem Beitrag markiert",
+      noticeText: "Öffnen Sie den Beitrag, um ihn zu sehen, oder entfernen Sie Ihre Markierung über sein Menü.",
+    },
   },
   ro: {
     edit: {
@@ -115,6 +193,18 @@ export const DEC22_NETWORK_COPY: Record<Locale, Dec22NetworkCopy> = {
       notice: "{name} v-a menționat",
       inPost: "Într-o postare.",
       inComment: "Într-un comentariu.",
+    },
+    tag: {
+      label: "Etichetați afaceri",
+      hint: "Afacerile pe care le etichetați apar lângă numele dvs. și sunt anunțate.",
+      search: "Căutați o afacere",
+      remove: "Eliminați {name}",
+      full: "Puteți eticheta până la {n} afaceri.",
+      more: "încă {n}",
+      removeMine: "Eliminați eticheta mea",
+      removed: "Eticheta dvs. a fost eliminată.",
+      notice: "{name} v-a etichetat într-o postare",
+      noticeText: "Deschideți postarea pentru a o vedea sau eliminați eticheta din meniul ei.",
     },
   },
 };

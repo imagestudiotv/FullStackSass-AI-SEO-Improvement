@@ -19,6 +19,7 @@ import type { PhotoTile } from "./compose-photos";
 import { Icon } from "./icon";
 import { GrowthFeature, IntroFeature, LaunchFeature, OpportunityFeature } from "./post-feature";
 import { PostGallery } from "./post-gallery";
+import { TaggedNames } from "./post-tags";
 
 /**
  * The post window's live preview (16 Dec 2026 design richPost): the post as
@@ -58,7 +59,10 @@ export function ComposePreview({
             </span>
           )}
           <div className="grow">
-            <div className="post-author">{name}</div>
+            <div className="post-author">
+              {name}
+              <TaggedNames tags={(fields.tags ?? []).map((tag) => ({ id: tag.id, handle: "", businessName: tag.name }))} locale={locale} link={false} />
+            </div>
             <div className="post-meta">
               {author ? <span className="post-meta-handle">@{author.handle}</span> : null}
               <span>
