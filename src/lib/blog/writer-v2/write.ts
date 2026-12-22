@@ -30,7 +30,7 @@ import { checkBlogQuality, RULE_LABELS, type QualityCheck } from "./quality-chec
  *              wide the topic is - from which CODE sets the length
  *              (lib/blog/writer-v2/length-plan.ts), 6 to 8 sections, 0 to 4
  *              FAQ questions, 1 or 2 diagrams;
- *   2. body:   the whole body and its FAQs in one call (1,200 to 2,200 words
+ *   2. body:   the whole body and its FAQs in one call (1,000 to 1,700 words
  *              fit one answer, so there are no parts to stitch);
  *   3. fix:    only when the quality check failed: ONE targeted rewrite of
  *              only the blocks and fields that failed (lib/blog/writer-v2/
@@ -281,7 +281,8 @@ export async function planArticleV2(claim: TopicClaim, context: WriterContext, o
     system: blogWriterV2Instructions(context, { locale: options.locale }),
     request: [topicBlock(claim), rewriteBlock(options.rewrite), PLAN_REQUEST_V2].filter(Boolean).join("\n\n"),
     schema: planSchemaV2(categories),
-    effort: "high",
+    // medium, as the client articles on Lower-cost (Daniel, 22 Dec 2026: "set the style and spending as we are doing for the clients").
+    effort: "medium",
     cache: true,
   });
   try {
@@ -330,7 +331,7 @@ function readFaqs(value: unknown): BlogFaq[] {
 
 export async function writeBodyV2(claim: TopicClaim, context: WriterContext, plan: ArticlePlanV2, options: WriterV2Options = {}): Promise<WrittenBody> {
   const request = [topicBlock(claim), rewriteBlock(options.rewrite), `<plan_json>\n${JSON.stringify(plan)}\n</plan_json>`, bodyRequestV2(plan)].filter(Boolean).join("\n\n");
-  const { value, usage } = await askClaude({ system: blogWriterV2Instructions(context, { locale: options.locale }), request, schema: BODY_SCHEMA, effort: "high", cache: true });
+  const { value, usage } = await askClaude({ system: blogWriterV2Instructions(context, { locale: options.locale }), request, schema: BODY_SCHEMA, effort: "medium", cache: true });
   const html = tidyPart(String(value.bodyHtml ?? ""));
   const $ = cheerio.load(html, null, false);
   if (!$.root().text().trim() || $("h2").length === 0) throw new SpentError("The article came back without its sections. Try again.", usage);
@@ -506,7 +507,7 @@ export async function fixDraftV2(
 ): Promise<WrittenBody & { shortAnswer?: string }> {
   const parts = fixPlan(quality);
   const request = [topicBlock(claim), `<plan_json>\n${JSON.stringify(plan)}\n</plan_json>`, fixRequestV2(draft, quality, plan)].join("\n\n");
-  const { value, usage } = await askClaude({ system: blogWriterV2Instructions(context, { locale: options.locale }), request, schema: FIX_SCHEMA, effort: "high", cache: true });
+  const { value, usage } = await askClaude({ system: blogWriterV2Instructions(context, { locale: options.locale }), request, schema: FIX_SCHEMA, effort: "medium", cache: true });
 
   let html = draft.bodyHtml;
   if (parts.whole) {

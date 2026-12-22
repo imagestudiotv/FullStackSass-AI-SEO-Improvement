@@ -199,7 +199,7 @@ describe("the blog autopilot's job", () => {
     expect(ai.stream).toHaveBeenCalledTimes(4);
     const systems = ai.stream.mock.calls.map(([params]) => JSON.stringify((params as { system: unknown }).system));
     expect(new Set(systems).size).toBe(1);
-    for (const [params] of ai.stream.mock.calls) expect(params).toMatchObject({ model: "claude-sonnet-5", output_config: { effort: "high" } });
+    for (const [params] of ai.stream.mock.calls) expect(params).toMatchObject({ model: "claude-sonnet-5", output_config: { effort: "medium" } });
 
     const [post] = await test.db.select().from(blogPosts).where(eq(blogPosts.id, result.postId));
     expect(post).toMatchObject({
