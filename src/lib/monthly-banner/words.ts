@@ -69,12 +69,23 @@ export function fold(text: string): string {
     .trim();
 }
 
+/**
+ * One line of text with even gaps: composed letters (NFC, so "ș" is one letter, not "s" and a mark), every kind of
+ * space, tab and line break (no-break, thin, ideographic...) as one plain space, invisible characters out. Line breaks
+ * and tabs become spaces before the invisible characters go, so "word\nword" stays two words.
+ */
+export function oneLine(text: string | null | undefined): string {
+  return (text ?? "")
+    .normalize("NFC")
+    .replace(/[\s\u{200B}\u{2060}\u{180E}]+/gu, " ")
+    .replace(CONTROL, "")
+    .replace(/ {2,}/g, " ")
+    .trim();
+}
+
 /** Whitespace collapsed, pictograms and control characters out, stray separators off both ends. */
 export function clean(text: string | null | undefined): string {
-  return (text ?? "")
-    .replace(PICTOGRAMS, " ")
-    .replace(CONTROL, "")
-    .replace(/\s+/g, " ")
+  return oneLine((text ?? "").replace(PICTOGRAMS, " "))
     .replace(/^[\s|\-–—·•:»~,;/]+|[\s|\-–—·•:»~,;/]+$/gu, "")
     .trim();
 }

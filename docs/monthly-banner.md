@@ -82,7 +82,16 @@ white, whichever reads. The logo is the one the article graphic uses (the
 customer's upload, else the site's), checked (decodes, at least 16 pixels) and
 kept on the row fitted (at most 400 KB), so an earlier month looks the same even
 if the website's file moves; without one, the name's first letter in a circle.
-The font is next/og's Geist, which has every letter of the six languages.
+The logo is always shown whole (fitted inside its chip, never cropped), and the
+chip takes the logo's own shape: wide word marks, tall marks and square ones.
+The name stays beside it, since a logo may or may not already spell it.
+The font is next/og's Geist, which has every letter of the six languages. It is
+drawn with its kerning and ligature tables switched off (`flatFont`): Satori
+places a word by its letters' widths one by one but drew it kerned, so words
+with many kerned pairs left wider gaps after them. The words are also put on one
+line with single plain spaces (`oneLine`: no-break, thin and other spaces, tabs
+and line breaks become one space). The font file is traced into the banner
+routes in next.config.ts; if it cannot be read, next/og's default font is used.
 
 ## The email
 

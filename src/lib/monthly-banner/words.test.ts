@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { acceptable, bannerWords, clean, homepageHeadline, LIMITS, readHomepage, type WordsInput } from "./words";
+import { acceptable, bannerWords, clean, homepageHeadline, LIMITS, oneLine, readHomepage, type WordsInput } from "./words";
 
 /**
  * The monthly banner's words (docs/monthly-banner.md): only the business's own words or its analysis, never a figure
@@ -80,5 +80,15 @@ describe("monthly banner words", () => {
     const html = `<html><head><title>Casa Lumen | Lámparas</title><meta name="description" content="Hechas a mano en el taller."></head><body><h1> Lámparas <b>sopladas</b> a mano </h1><h1>Otra</h1></body></html>`;
     expect(readHomepage(html)).toEqual({ h1: "Lámparas sopladas a mano", title: "Casa Lumen | Lámparas", description: "Hechas a mano en el taller." });
     expect(readHomepage(`<meta property="og:description" content="Only og">`).description).toBe("Only og");
+  });
+});
+
+describe("even gaps between words", () => {
+  it("puts every kind of space and line break as one plain space, letters composed", () => {
+    expect(oneLine("Fournitures  de\u00a0bateau\u2009choisies\nau\tport\u3000ici")).toBe("Fournitures de bateau choisies au port ici");
+    expect(oneLine("Pa\u0306durea\u200bVerde \u200e Atelier")).toBe("Pădurea Verde Atelier");
+    expect(oneLine("Bra\u0219ov")).toBe("Brașov");
+    expect(clean(" Roggenbrot  und\r\nHochzeitstorten ")).toBe("Roggenbrot und Hochzeitstorten");
+    expect(oneLine(null)).toBe("");
   });
 });
