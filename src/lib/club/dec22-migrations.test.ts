@@ -59,3 +59,21 @@ describe("migration 0138 (photos and videos in the same post)", () => {
     await expect(run(`insert into club_post_images (post_id, position, url, kind) values ('${uuid(10)}', 2, 'https://cdn.example.test/c.gif', 'gif')`)).rejects.toThrow();
   });
 });
+
+describe("migration 0139 (the team profiles' automatic comments)", () => {
+  it("adds club_team_comments with RLS, one row per post and slot and per post and team profile, gone with the post", async () => {
+    const { client } = await createTestDb({ through: "0138_network_mixed_media" });
+    const run = (text: string) => client.exec(text);
+    await applyMigration(client, "0139_network_team_comments");
+    await run(`insert into "user" (id, name, email) values ('ann', 'Ann', 'ann@example.test')`);
+    await run(`insert into club_profiles (id, handle, business_name, visibility) values ('${uuid(1)}', 'biz-1', 'Biz 1', 'visible'), ('${uuid(2)}', 'team-1', 'Team 1', 'visible'), ('${uuid(3)}', 'team-2', 'Team 2', 'visible')`);
+    await run(`insert into club_posts (id, profile_id, user_id, body) values ('${uuid(10)}', '${uuid(1)}', 'ann', 'Hello')`);
+    await run(`insert into club_team_comments (post_id, slot, team_profile_id, due_at) values ('${uuid(10)}', 1, '${uuid(2)}', now())`);
+    await expect(run(`insert into club_team_comments (post_id, slot, team_profile_id, due_at) values ('${uuid(10)}', 1, '${uuid(3)}', now())`)).rejects.toThrow();
+    await expect(run(`insert into club_team_comments (post_id, slot, team_profile_id, due_at) values ('${uuid(10)}', 2, '${uuid(2)}', now())`)).rejects.toThrow();
+    await expect(run(`insert into club_team_comments (post_id, slot, team_profile_id, due_at) values ('${uuid(10)}', 4, '${uuid(3)}', now())`)).rejects.toThrow();
+    expect((await client.query<{ rls: boolean }>(`select relrowsecurity as rls from pg_class where relname = 'club_team_comments'`)).rows).toEqual([{ rls: true }]);
+    await run(`delete from club_posts where id = '${uuid(10)}'`);
+    expect((await client.query(`select count(*)::int as n from club_team_comments`)).rows).toEqual([{ n: 0 }]);
+  });
+});

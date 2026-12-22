@@ -11,6 +11,7 @@ import { listRecentPostsAdmin, listReportedPosts, setPostRemoved } from "@/lib/c
 import { onPostRemoved } from "@/lib/club/engage-hooks";
 import { onContributionChanged } from "@/lib/points/hooks";
 import { listReportedMessages } from "@/lib/club/messages";
+import { TEAM_COMMENTS_CONTROL_KEY } from "@/lib/club/team-comment-rules";
 import { listRemovedProfiles, removeClubProfile, restoreClubProfile } from "@/lib/club/profiles";
 import { db } from "@/lib/db";
 import { clubProfiles, platformControls } from "@/lib/db/schema";
@@ -28,6 +29,7 @@ export async function getGrowthClubAdmin() {
   await requireAdmin();
   const [control] = await db.select().from(platformControls).where(eq(platformControls.key, FORCE_NOFOLLOW_CONTROL_KEY)).limit(1);
   const [multiPhoto] = await db.select().from(platformControls).where(eq(platformControls.key, MULTI_PHOTO_CONTROL_KEY)).limit(1);
+  const [teamComments] = await db.select().from(platformControls).where(eq(platformControls.key, TEAM_COMMENTS_CONTROL_KEY)).limit(1);
   const [counts] = await db
     .select({
       total: sql<number>`count(*)::int`,
@@ -48,6 +50,7 @@ export async function getGrowthClubAdmin() {
     updatedBy: control?.updatedBy ?? null,
     updatedAt: control?.updatedAt ?? null,
     multiPhoto: { enabled: multiPhoto?.enabled ?? false, updatedBy: multiPhoto?.updatedBy ?? null, updatedAt: multiPhoto?.updatedAt ?? null },
+    teamComments: { enabled: teamComments?.enabled ?? false, updatedBy: teamComments?.updatedBy ?? null, updatedAt: teamComments?.updatedAt ?? null },
     counts: {
       total: Number(counts?.total ?? 0),
       visible: Number(counts?.visible ?? 0),
@@ -141,6 +144,36 @@ export async function setMultiPhoto(enabled: boolean): Promise<ActionResult<{ en
         targetId: MULTI_PHOTO_CONTROL_KEY,
         summary: on ? "Network posts can carry up to 10 photos" : "Network posts carry one photo again",
         detail: { key: MULTI_PHOTO_CONTROL_KEY, enabled: on },
+      },
+      tx,
+    );
+  });
+  revalidatePath("/admin/growth-club");
+  return { ok: true, data: { enabled: on } };
+}
+
+/**
+ * The team profiles' automatic comments on new posts (Daniel, 22 Dec 2026;
+ * lib/club/team-comments.ts): off by default. Each post's run asks again at
+ * every step, so turning it off stops the runs under way.
+ */
+export async function setTeamComments(enabled: boolean): Promise<ActionResult<{ enabled: boolean }>> {
+  const admin = await requireAdmin();
+  const on = enabled === true;
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(platformControls)
+      .values({ key: TEAM_COMMENTS_CONTROL_KEY, enabled: on, updatedBy: admin.email, updatedAt: now })
+      .onConflictDoUpdate({ target: platformControls.key, set: { enabled: on, updatedBy: admin.email, updatedAt: now } });
+    await recordAdminAction(
+      {
+        actorEmail: admin.email,
+        action: "platform.control_changed",
+        targetType: "platform_control",
+        targetId: TEAM_COMMENTS_CONTROL_KEY,
+        summary: on ? "The team profiles comment automatically on new Network posts" : "The team profiles no longer comment automatically on new Network posts",
+        detail: { key: TEAM_COMMENTS_CONTROL_KEY, enabled: on },
       },
       tx,
     );

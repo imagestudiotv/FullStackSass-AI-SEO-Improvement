@@ -46,6 +46,7 @@ import { opportunitiesDaily, opportunitiesScan } from "./opportunities";
 import { clubBackfill, clubBadgeWeekly, clubDaily, clubEnsureProfile, clubFirstUpvote } from "./club";
 import { clubPayDaily } from "./club-pay";
 import { clubWeeklyReport } from "./club-weekly";
+import { clubTeamComments } from "./club-team-comments";
 import { impactSnapshotsDaily } from "./impact";
 import { crispDigestDaily } from "./support-crisp";
 import { lifecycleConfirmReminder, lifecycleHourly, lifecycleSignup, lifecycleWeeklySummary, lifecycleWeeklySummaryOne, lifecycleWinback } from "./lifecycle-emails";
@@ -63,6 +64,8 @@ export const functions = [
   clubPayDaily,
   // The Network's weekly visibility report notification.
   clubWeeklyReport,
+  // The team profiles' automatic comments on a new post (22 Dec 2026), while Admin's switch is on.
+  clubTeamComments,
   analyzeWebsite,
   auditWebsite,
   researchKeywords,

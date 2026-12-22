@@ -695,3 +695,37 @@ socials." Migration `0137_network_post_tags` (table `club_post_tags`, `src/lib/d
   or an arrow key on the video works the video, not the lightbox.
 - **Deleting a post** (`post-files.ts`): the videos of its list go with their stills, as the Video format's video.
 - **Not built**: a chosen cover for a video inside a mixed post (it uses the automatic still, or the first picture).
+
+### Automatic comments from the team profiles
+
+"To add auto comments from our 3 profiles on each repget network post, but just do it randomly time, 1 in about
+15-28min, a second one in about 1.5-4, and third one 4.4-7 hours so they all look natural." Migration
+`0139_network_team_comments` (table `club_team_comments`, `src/lib/db/club-dec22-tables.ts`).
+
+- **Admin switch** `network_team_comments` (Admin -> Growth Club, "Automatic comments from the team profiles", next to
+  the multi-photo switch): OFF by default (a missing row is off). Off, nothing is queued; every step of a run asks
+  again, so turning it off stops the runs under way.
+- **When**: every post published through the post window (`feed-actions.ts` `publishFeedPostAction`, `actions.ts`
+  `publishPostAction`) calls `scheduleTeamComments` (`team-comments.ts`), which queues `club/post.team-comments` (event
+  id per post). Posts written by other code (for example RepGet's own social publishing) get comments only if that code
+  calls `scheduleTeamComments` too.
+- **The job** (`src/inngest/functions/club-team-comments.ts`): `plan` -> `write` -> for each comment `sleepUntil` its
+  time -> `comment-N`. The plan picks up to three different team profiles (the active blog profiles' visible Network
+  profiles, at most `TEAM_UPVOTERS`) in a random order and a uniform random time in each window
+  (`team-comment-rules.ts` `TEAM_COMMENT_WINDOWS`: 15-28 min, 90-240 min, 264-420 min after the post's `created_at`),
+  stored in `club_team_comments`, so a replay reads them back.
+- **Skipped**: a post of a team profile; a post of a business of the same account as a team profile (that profile is
+  left out, and with none left the post is skipped); polls (our choice: a comment that does not answer the question
+  reads oddly, and answering means voting, which the team does not do by itself); a post with almost nothing to read
+  (fewer than 3 words in its title, text and pictures' alt text: a comment could only guess); a post removed, deleted
+  or whose business is hidden (checked at the plan and again before each comment).
+- **Writing**: one AI call per post (`askClaude`, `MODELS.GENERATION` = Claude Opus 5.5, effort low) writes the
+  comments, one per planned profile, in the post's language: 1-2 short sentences about something specific in the post,
+  different from each other, no hashtags, links or @mentions, no sales talk, never a made-up experience. Each answer
+  is checked (`checkedTeamComment`: 20-280 characters, no address, @ or hashtag, no sales words); one that fails is
+  not posted (its row is skipped "no_text"). Its cost is recorded in Admin -> Spending as `network_team_comments`.
+  Without `ANTHROPIC_API_KEY` nothing is written and nothing posted.
+- **Posting** (`postTeamComment`): with the row locked, once: the comment goes through `addComment` (mentions,
+  the "comment" notification to the post's business) but not the members' daily limit (`team: true`); the row keeps
+  `comment_id`, or `skipped` with the reason (off, gone, no_text, profile). A retried or replayed step finds the row
+  done and posts nothing.

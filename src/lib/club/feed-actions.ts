@@ -16,6 +16,7 @@ import { createPollPost, type PollError } from "./polls";
 import { videoFolder } from "./post-files";
 import { postImageLimit } from "./post-images";
 import { removeOwnTag, setPostTags } from "./post-tags";
+import { scheduleTeamComments } from "./team-comments";
 import type { KindInput } from "./post-kinds";
 import { cleanPostImages, editedImagesAllowed, firstPhoto, isVideoItem, mediaProblem, NETWORK_POST_MAX_IMAGES, pollDraftValid, REPORT_REASONS, type ComposeMode, type PostImage } from "./post-rules";
 import { cleanVideoSize, type VideoSize } from "./post-video";
@@ -151,6 +152,8 @@ export async function publishFeedPostAction(input: ComposeInput): Promise<{ ok: 
   } catch (error) {
     console.error("[club] engagement after a post not recorded", error);
   }
+  // The team profiles' automatic comments (22 Dec 2026): queued only while Admin's switch is on; never throws.
+  await scheduleTeamComments(result.id);
   await onContribution(id);
   revalidatePath("/network");
   return result;

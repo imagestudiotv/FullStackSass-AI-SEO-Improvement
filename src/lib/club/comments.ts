@@ -111,7 +111,8 @@ export type CommentError = "no_profile" | "hidden" | "not_found" | "empty" | "to
 
 /** Writes a comment (or a reply) on a live post as `profileId`; notifies the post's and the parent's authors. */
 export async function addComment(
-  input: { userId: string; profileId: string; postId: string; parentId?: string | null; body: string; now?: Date },
+  /** `team`: an automatic comment of a team profile (22 Dec 2026, team-comments.ts): not counted against the daily limit. */
+  input: { userId: string; profileId: string; postId: string; parentId?: string | null; body: string; now?: Date; team?: boolean },
   executor: Executor = db,
 ): Promise<{ ok: true; id: string } | { ok: false; error: CommentError }> {
   if (!(await canActAs(input.userId, input.profileId, executor))) return { ok: false, error: "no_profile" };
@@ -139,7 +140,7 @@ export async function addComment(
     .select({ n: sql<number>`count(*)::int` })
     .from(clubComments)
     .where(and(eq(clubComments.profileId, input.profileId), gte(clubComments.createdAt, new Date(`${dayOf(now)}T00:00:00Z`))));
-  if (Number(today?.n ?? 0) >= COMMENTS_PER_DAY) return { ok: false, error: "rate" };
+  if (!input.team && Number(today?.n ?? 0) >= COMMENTS_PER_DAY) return { ok: false, error: "rate" };
   const [row] = await executor
     .insert(clubComments)
     .values({ postId: post.id, profileId: input.profileId, userId: input.userId, parentId: parent?.id ?? null, body, createdAt: now })

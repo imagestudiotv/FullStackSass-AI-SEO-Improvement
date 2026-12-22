@@ -15,6 +15,7 @@ import { verifyHideToken } from "./hide-token";
 import { reportMessage, sendMessage, type Quota, type SendError } from "./messages";
 import { actingProfile, canActAs, ownedProfiles } from "./ownership";
 import { hideOrganizationProfiles, setProfileVisibility, updateClubProfile, type EditError, type ProfileEdit } from "./profiles";
+import { scheduleTeamComments } from "./team-comments";
 import { toggleFollow, toggleProfileUpvote } from "./upvotes";
 
 /**
@@ -98,6 +99,8 @@ export async function publishPostAction(input: { body: string; linkUrl?: string 
   if (!acting) return { ok: false, error: "no_profile" };
   const result = await createPost({ userId: id, profileId: acting.id, body: String(input.body ?? ""), linkUrl: input.linkUrl ?? null });
   if (result.ok) await engage("a post", () => onPostPublished({ profileId: acting.id, postId: result.id }));
+  // The team profiles' automatic comments (22 Dec 2026), while Admin's switch is on.
+  if (result.ok) await scheduleTeamComments(result.id);
   if (result.ok) await onContribution(id);
   if (result.ok) revalidatePath("/network");
   return result;
