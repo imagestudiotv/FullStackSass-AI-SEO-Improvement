@@ -70,7 +70,7 @@ describe("the public Impact report", () => {
       "228,050 17 of 20 posts reporting",
       "16,124 3,554 from external posts",
       "6.81% 13 eligible social posts",
-      "6 6 external articles",
+      "6 External engagement: 6",
       "0 of 20 social posts linked · 0 with supporting evidence · 6 article links",
       "20 posts · 20 profiles",
       "11.9%",

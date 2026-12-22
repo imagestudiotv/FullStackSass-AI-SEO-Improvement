@@ -28,7 +28,7 @@ const en = {
     rate: "Engagement rate",
     rateNote: "{count} eligible social post|{count} eligible social posts",
     articles: "Article mentions",
-    articlesNote: "{count} external article|{count} external articles",
+    articlesNote: "External engagement: {count}",
     details: "{label}: details",
   },
   trace: {
@@ -193,7 +193,7 @@ const es: ImpactCopy = {
     rate: "Tasa de interacción",
     rateNote: "{count} publicación social válida|{count} publicaciones sociales válidas",
     articles: "Menciones en artículos",
-    articlesNote: "{count} artículo externo|{count} artículos externos",
+    articlesNote: "Interacción externa: {count}",
     details: "{label}: detalles",
   },
   trace: {
@@ -355,7 +355,7 @@ const fr: ImpactCopy = {
     rate: "Taux d’engagement",
     rateNote: "{count} publication sociale prise en compte|{count} publications sociales prises en compte",
     articles: "Mentions dans des articles",
-    articlesNote: "{count} article externe|{count} articles externes",
+    articlesNote: "Engagement externe : {count}",
     details: "{label} : détails",
   },
   trace: {
@@ -517,7 +517,7 @@ const it: ImpactCopy = {
     rate: "Tasso di interazione",
     rateNote: "{count} post social valido|{count} post social validi",
     articles: "Menzioni negli articoli",
-    articlesNote: "{count} articolo esterno|{count} articoli esterni",
+    articlesNote: "Interazioni esterne: {count}",
     details: "{label}: dettagli",
   },
   trace: {
@@ -679,7 +679,7 @@ const de: ImpactCopy = {
     rate: "Interaktionsrate",
     rateNote: "{count} gewerteter Beitrag|{count} gewertete Beiträge",
     articles: "Erwähnungen in Artikeln",
-    articlesNote: "{count} externer Artikel|{count} externe Artikel",
+    articlesNote: "Externe Interaktionen: {count}",
     details: "{label}: Details",
   },
   trace: {
@@ -841,7 +841,7 @@ const ro: ImpactCopy = {
     rate: "Rata de interacțiune",
     rateNote: "{count} postare luată în calcul|{count} postări luate în calcul|{count} de postări luate în calcul",
     articles: "Mențiuni în articole",
-    articlesNote: "{count} articol extern|{count} articole externe|{count} de articole externe",
+    articlesNote: "Interacțiuni externe: {count}",
     details: "{label}: detalii",
   },
   trace: {
