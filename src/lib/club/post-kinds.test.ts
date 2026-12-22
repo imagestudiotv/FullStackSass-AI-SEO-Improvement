@@ -9,8 +9,6 @@ import {
   KIND_TITLE_MAX,
   opportunityTheme,
   parseTrend,
-  pollClosed,
-  pollEndsAt,
   readFeedFilter,
   readGrowthDetails,
   readTheme,
@@ -76,15 +74,7 @@ describe("a growth story's chart", () => {
   });
 });
 
-describe("poll times and the feed's filters", () => {
-  const now = new Date("2026-12-16T10:00:00Z");
-  it("close a poll after the offered times only", () => {
-    expect(pollEndsAt(24, now)?.toISOString()).toBe("2026-12-17T10:00:00.000Z");
-    expect(pollEndsAt(5, now)).toBeNull();
-    expect(pollClosed(null, now)).toBe(false);
-    expect(pollClosed(now, now)).toBe(true);
-    expect(pollClosed(new Date(now.getTime() + 1), now)).toBe(false);
-  });
+describe("the feed's filters", () => {
   it("fall back to the whole feed", () => {
     expect(readFeedFilter("growth")).toBe("growth");
     expect(readFeedFilter("anything")).toBe("all");

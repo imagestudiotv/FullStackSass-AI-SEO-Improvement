@@ -151,6 +151,9 @@ describe("localePath", () => {
     // The start funnel is under [locale] in a root of its own (app/(funnel)), one page for all its screens.
     const funnel = path.resolve(__dirname, "../../app/(funnel)/[locale]/start/[[...step]]");
     if (readdirSync(funnel).includes("page.tsx")) pages.push("/start");
+    // The 30-day plan funnel (22 Dec 2026), in the same root.
+    const planFunnel = path.resolve(__dirname, "../../app/(funnel)/[locale]/plan/[[...step]]");
+    if (readdirSync(planFunnel).includes("page.tsx")) pages.push("/plan");
     /*
       Pages under [locale] that are not public pages, so not in TRANSLATED_PATHS
       (which gives hreflang and sitemap entries): the page Stripe returns a

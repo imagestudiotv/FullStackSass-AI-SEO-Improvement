@@ -5,7 +5,6 @@ import { revalidatePath } from "next/cache";
 
 import { recordAdminAction, type AdminAction } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/guard";
-import { isAiConfigured } from "@/lib/ai/client";
 import { blogLocale, blogPath, categoryPath, isBlogLocale, LANGUAGE_NAMES_EN } from "@/lib/blog/locale";
 import {
   blogSlug,
@@ -17,13 +16,13 @@ import {
   type BlogFeaturedImage,
   type BlogSource,
 } from "@/lib/blog/shared";
-import { removeAddedLinks } from "@/lib/blog/autopilot/links";
 import type { BlogBusiness } from "@/lib/blog/business";
 import type { BusinessProfile } from "@/lib/discover/profile-fields";
 import { customerStoriesCategory, keepDiscussionOnDelete } from "@/lib/blog/engagement";
 import { scheduleTeamEngagement } from "@/lib/blog/team-engagement";
-import { translateBlogPost, type TranslatableFields } from "@/lib/blog/translate";
-import { blogLinkTargets, localizeLinks } from "@/lib/blog/translation-links";
+import { draftBlogTranslation, profileSlugTaken } from "@/lib/blog/translation-draft";
+import { blogViewTotals } from "@/lib/blog/views";
+import { queueBlogTranslations as queueBlogTranslations0, TranslationQueueError, translationJobs, type QueueResult, type TranslationJob } from "@/lib/blog/translation-jobs";
 import { db } from "@/lib/db";
 import { blogCategories, blogPosts } from "@/lib/db/schema";
 import { DEFAULT_LOCALE, LOCALES, localePath, type Locale } from "@/lib/i18n/config";
@@ -39,16 +38,13 @@ import {
   storeArticleImage,
 } from "@/lib/images/storage";
 import {
-  blogSiteHosts,
   BlogPostError as BlogError,
   cleanBlogPost as clean,
   isUniqueViolation,
   oneLine,
-  RESERVED_SLUGS,
   type BlogPostInput,
   type CleanBlogPost as Clean,
 } from "@/lib/blog/post-fields";
-import { siteUrl } from "@/lib/site-url";
 import type { ActionResult } from "@/lib/websites/actions";
 
 /**
@@ -131,6 +127,8 @@ export type AdminBlogPost = AdminBlogRow & {
   version: number;
   /** For an original: its translations, one per language. */
   translations: BlogTranslationRow[];
+  /** For an original: each language's latest background AI draft (lib/blog/translation-jobs.ts), for the panel's states. */
+  translationJobs: TranslationJob[];
   /** For a translation: the post it translates. */
   original: BlogTranslationRow | null;
 };
@@ -150,17 +148,6 @@ function isProfileSlugViolation(error: unknown): boolean {
   const e = error as { constraint?: string; constraint_name?: string; cause?: { constraint?: string; constraint_name?: string } } | null;
   const name = e?.constraint ?? e?.constraint_name ?? e?.cause?.constraint ?? e?.cause?.constraint_name ?? "";
   return name === PROFILE_SLUG_INDEX || String((error as Error | null)?.message ?? "").includes(PROFILE_SLUG_INDEX);
-}
-
-/** Whether another post in the language already has this profile address. */
-async function profileSlugTaken(tx: Pick<typeof db, "select">, slug: string | null | undefined, locale: Locale, except: string | null): Promise<boolean> {
-  if (!slug) return false;
-  const rows = await tx
-    .select({ id: blogPosts.id })
-    .from(blogPosts)
-    .where(and(eq(blogPosts.businessSlug, slug), eq(blogPosts.locale, locale)))
-    .limit(2);
-  return rows.some((row) => row.id !== except);
 }
 
 function profileOf(row: typeof blogPosts.$inferSelect): BusinessProfile {
@@ -237,6 +224,17 @@ async function refreshCustomerStories(liveIn: string[]) {
   }
 }
 
+/** Each listed post's views so far (lib/blog/views.ts), for the list's Views column; a post never read is left out. */
+export async function blogViewsAdmin(postIds: string[]): Promise<Record<string, number>> {
+  await requireAdmin();
+  try {
+    return Object.fromEntries(await blogViewTotals(Array.isArray(postIds) ? postIds.map(String).slice(0, 2000) : []));
+  } catch (error) {
+    console.error("[admin/blog] reading the views failed", error);
+    return {};
+  }
+}
+
 /** Every post, drafts included, most recently edited first. */
 export async function listBlogPostsAdmin(): Promise<AdminBlogRow[]> {
   await requireAdmin();
@@ -273,9 +271,10 @@ export async function getBlogPostAdmin(id: string): Promise<AdminBlogPost | null
   if (!UUID.test(id)) return null;
   const [row] = await db.select().from(blogPosts).where(eq(blogPosts.id, id)).limit(1);
   if (!row) return null;
-  const [translations, [original]] = await Promise.all([
+  const [translations, [original], translationJobList] = await Promise.all([
     row.translationOf ? Promise.resolve([]) : db.select(translationRow).from(blogPosts).where(eq(blogPosts.translationOf, row.id)).orderBy(asc(blogPosts.locale)),
     row.translationOf ? db.select(translationRow).from(blogPosts).where(eq(blogPosts.id, row.translationOf)).limit(1) : Promise.resolve([]),
+    row.translationOf ? Promise.resolve([]) : translationJobs(row.id),
   ]);
   const withLocale = (entry: (typeof translations)[number]) => ({ ...entry, locale: blogLocale(entry.locale) });
   return {
@@ -313,6 +312,7 @@ export async function getBlogPostAdmin(id: string): Promise<AdminBlogPost | null
     translationOf: row.translationOf,
     needsReview: row.needsReview,
     translations: translations.map(withLocale),
+    translationJobs: translationJobList,
     original: original ? withLocale(original) : null,
   };
 }
@@ -569,33 +569,14 @@ export async function deleteBlogPost(input: { id: string; expectedVersion: numbe
   return { ok: true, data: null };
 }
 
-/** The fields an article's translation is made from. */
-function translatable(row: typeof blogPosts.$inferSelect): TranslatableFields {
-  return {
-    title: row.title,
-    seoTitle: row.seoTitle ?? "",
-    description: row.description,
-    shortAnswer: row.shortAnswer ?? "",
-    tldr: row.tldr,
-    breadcrumbLabel: row.breadcrumbLabel ?? "",
-    primaryKeyword: row.primaryKeyword ?? "",
-    secondaryKeywords: row.secondaryKeywords,
-    bodyHtml: row.bodyHtml,
-    faqs: row.faqs,
-  };
-}
-
 /**
- * Starts the translation of an English post into another language, as a
- * draft marked "needs review" (see the rules at the top), and returns its
- * id. `mode` "ai" drafts it with AI (lib/blog/translate.ts) - a minute or
- * two for a long post; "copy" copies the English text, to translate by hand.
- * A language that already has a translation returns that one instead.
- *
- * The draft keeps the original's category, author, sources and featured
- * image (a copy: changing either post's later leaves the other's). Its address
- * is made from the translated title (unique across languages: the language
- * code is added when the plain one is taken).
+ * Starts one language's draft of an English post (the translations panel's
+ * "Draft with AI" or "Draft manually"), as a draft marked "needs review" (see
+ * the rules at the top), and returns its id. The work is
+ * lib/blog/translation-draft.ts draftBlogTranslation, shared with the
+ * background job that drafts several languages at once
+ * (queueBlogTranslations below). A language that already has a translation
+ * returns that one instead.
  */
 export async function createBlogTranslation(input: {
   sourceId: string;
@@ -603,143 +584,7 @@ export async function createBlogTranslation(input: {
   mode: "ai" | "copy";
 }): Promise<ActionResult<{ id: string; existed: boolean }>> {
   const admin = await requireAdmin();
-  if (!UUID.test(input.sourceId)) return { ok: false, error: "Post not found" };
-  if (!isBlogLocale(input.locale) || input.locale === DEFAULT_LOCALE) return { ok: false, error: "Choose a language to translate into" };
-  if (input.mode !== "ai" && input.mode !== "copy") return { ok: false, error: "Unknown way to translate" };
-  const locale = input.locale;
-
-  const [source] = await db.select().from(blogPosts).where(eq(blogPosts.id, input.sourceId)).limit(1);
-  if (!source) return { ok: false, error: "Post not found" };
-  if (source.translationOf || blogLocale(source.locale) !== DEFAULT_LOCALE) {
-    return { ok: false, error: "Translations are made from the English post" };
-  }
-  const existing = async () =>
-    (await db.select({ id: blogPosts.id }).from(blogPosts).where(and(eq(blogPosts.translationOf, source.id), eq(blogPosts.locale, locale))).limit(1))[0];
-  const already = await existing();
-  if (already) return { ok: true, data: { id: already.id, existed: true } };
-
-  let content: TranslatableFields & { slug: string };
-  if (input.mode === "ai") {
-    if (!isAiConfigured()) return { ok: false, error: "AI is not set up on this server (ANTHROPIC_API_KEY). Copy the post to translate it by hand instead." };
-    try {
-      const drafted = await translateBlogPost(translatable(source), DEFAULT_LOCALE, locale);
-      /*
-        Links to other websites the English post already has were put there by a
-        person and stay; one the translator added goes, its words kept
-        (lib/blog/autopilot/links.ts).
-      */
-      const originals = [source.bodyHtml, ...source.faqs.map((faq) => faq.answer)];
-      const rules = { siteOrigin: new URL(siteUrl()).origin, siteHosts: blogSiteHosts() };
-      content = {
-        ...drafted,
-        bodyHtml: removeAddedLinks(drafted.bodyHtml, originals, rules).html,
-        faqs: drafted.faqs.map((faq) => ({ ...faq, answer: removeAddedLinks(faq.answer, originals, rules).html })),
-      };
-    } catch (error) {
-      console.error("[admin/blog] AI translation failed", error);
-      return { ok: false, error: `The ${LANGUAGE_NAMES_EN[locale]} draft could not be written: ${error instanceof Error ? error.message : "the AI did not answer"}. Try again, or copy the post to translate it by hand.` };
-    }
-  } else {
-    content = { ...translatable(source), slug: `${source.slug}-${locale}` };
-  }
-  // Its links lead to that language's pages, not the English ones (client, 2026-10-20; lib/blog/translation-links.ts).
-  const links = await blogLinkTargets(locale);
-  content = {
-    ...content,
-    bodyHtml: localizeLinks(content.bodyHtml, locale, links),
-    faqs: content.faqs.map((faq) => ({ ...faq, answer: localizeLinks(faq.answer, locale, links) })),
-  };
-
-  let fields: Clean;
-  try {
-    fields = clean(
-      {
-        ...content,
-        slug: blogSlug(content.slug) || blogSlug(content.title),
-        category: source.category,
-        author: source.author,
-        sources: source.sources,
-      },
-      false,
-    );
-  } catch (error) {
-    if (error instanceof BlogError) return { ok: false, error: `The ${LANGUAGE_NAMES_EN[locale]} draft could not be saved: ${error.message}` };
-    throw error;
-  }
-
-  try {
-    const created = await db.transaction(async (tx) => {
-      // The plain address, then with the language code, then numbered: never another post's.
-      const candidates = [fields.slug, `${fields.slug}-${locale}`, ...[2, 3, 4, 5].map((n) => `${fields.slug}-${locale}-${n}`)];
-      let slug: string | null = null;
-      for (const candidate of candidates) {
-        const [taken] = await tx.select({ id: blogPosts.id }).from(blogPosts).where(eq(blogPosts.slug, candidate)).limit(1);
-        if (!taken && !RESERVED_SLUGS.has(candidate)) {
-          slug = candidate;
-          break;
-        }
-      }
-      if (!slug) throw new BlogError("Every address tried for the translation is taken. Rename the English post's address, then try again.");
-      // Its business profile keeps the original's address (/it/discover/<same>), unless that language already uses it.
-      const profileSlug = (await profileSlugTaken(tx, source.businessSlug, locale, null)) ? null : source.businessSlug;
-      const now = new Date();
-      const [row] = await tx
-        .insert(blogPosts)
-        .values({
-          ...fields,
-          slug,
-          locale,
-          // The English post's cover as it is now; from here on each language's is its own.
-          featuredImageUrl: source.featuredImageUrl,
-          featuredImageAlt: source.featuredImageAlt,
-          // A customer story's business, the same; its category label and tagline are translated by hand.
-          businessLogoUrl: source.businessLogoUrl,
-          businessName: source.businessName,
-          businessCategory: source.businessCategory,
-          businessWebsiteUrl: source.businessWebsiteUrl,
-          businessTagline: source.businessTagline,
-          // Its showcase profile, the same; the words are translated by hand like the tagline.
-          businessSlug: profileSlug,
-          businessTags: source.businessTags,
-          businessLocation: source.businessLocation,
-          businessAvailability: source.businessAvailability,
-          businessAbout: source.businessAbout,
-          businessAudience: source.businessAudience,
-          businessServices: source.businessServices,
-          businessIndustry: source.businessIndustry,
-          translationOf: source.id,
-          needsReview: true,
-          status: "draft",
-          createdBy: admin.email,
-          updatedBy: admin.email,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .returning({ id: blogPosts.id });
-      await recordAdminAction(
-        {
-          actorEmail: admin.email,
-          action: "blog.translation_created",
-          targetType: "blog_post",
-          targetId: row.id,
-          summary: `Started the ${LANGUAGE_NAMES_EN[locale]} translation of "${source.title}" (${input.mode === "ai" ? "AI draft" : "copied to translate by hand"})`,
-          detail: { source: source.id, locale, mode: input.mode, slug },
-        },
-        tx,
-      );
-      return row;
-    });
-    refresh(source.id);
-    return { ok: true, data: { id: created.id, existed: false } };
-  } catch (error) {
-    if (error instanceof BlogError) return { ok: false, error: error.message };
-    // Two administrators asked at once: the other one's draft is the translation.
-    if (isUniqueViolation(error)) {
-      const other = await existing();
-      if (other) return { ok: true, data: { id: other.id, existed: true } };
-    }
-    throw error;
-  }
+  return draftBlogTranslation({ ...input, actorEmail: admin.email });
 }
 
 /**
@@ -751,6 +596,34 @@ export async function createBlogTranslation(input: {
  * (lib/admin/blog-images.ts). Without a language, the blog folder itself, as
  * before languages.
  */
+/**
+ * "Draft selected with AI": one background AI draft per chosen language
+ * (lib/blog/translation-jobs.ts). A language that already has a translation
+ * or a job still running is skipped, so a second click starts nothing twice.
+ */
+export async function queueBlogTranslations(input: { sourceId: string; locales: string[] }): Promise<ActionResult<QueueResult & { jobs: TranslationJob[] }>> {
+  const admin = await requireAdmin();
+  if (!UUID.test(input.sourceId)) return { ok: false, error: "Post not found" };
+  try {
+    const result = await queueBlogTranslations0({ sourceId: input.sourceId, locales: Array.isArray(input.locales) ? input.locales.map(String) : [], requestedBy: admin.email });
+    return { ok: true, data: { ...result, jobs: await translationJobs(input.sourceId) } };
+  } catch (error) {
+    if (error instanceof TranslationQueueError) return { ok: false, error: error.message };
+    throw error;
+  }
+}
+
+/** The panel's refresh while drafts are being written: each language's latest job, and the translations made so far. */
+export async function blogTranslationStatus(sourceId: string): Promise<ActionResult<{ jobs: TranslationJob[]; translations: BlogTranslationRow[] }>> {
+  await requireAdmin();
+  if (!UUID.test(sourceId)) return { ok: false, error: "Post not found" };
+  const [jobs, translations] = await Promise.all([
+    translationJobs(sourceId),
+    db.select(translationRow).from(blogPosts).where(eq(blogPosts.translationOf, sourceId)).orderBy(asc(blogPosts.locale)),
+  ]);
+  return { ok: true, data: { jobs, translations: translations.map((entry) => ({ ...entry, locale: blogLocale(entry.locale) })) } };
+}
+
 export async function uploadBlogImage(formData: FormData): Promise<ActionResult<{ url: string }>> {
   await requireAdmin();
   if (!isImageStorageConfigured()) return { ok: false, error: "Image storage is not set up yet" };

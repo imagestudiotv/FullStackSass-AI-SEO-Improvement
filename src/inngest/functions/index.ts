@@ -15,6 +15,7 @@ import { auditWebsite } from "./audit-website";
 import { blogAutopilotRun, blogAutopilotSchedule } from "./blog-autopilot";
 import { blogRewriteBatch } from "./blog-rewrite";
 import { blogTeamEngagement } from "./blog-team-engagement";
+import { blogTranslationDraft } from "./blog-translation";
 import { checkGeo } from "./check-geo";
 import { collectAuthority } from "./collect-authority";
 import { generateArticle } from "./generate-article";
@@ -43,9 +44,11 @@ import { makeVideo, publishVideoJob, suggestVideoIdeasJob, videoFollowupDaily, v
 import { chatCleanupDaily } from "./chat";
 import { websiteProjectFilesCleanup } from "./website-project-files";
 import { opportunitiesDaily, opportunitiesScan } from "./opportunities";
+import { monthlyBannerMake, monthlyBannerSchedule } from "./monthly-banner";
 import { clubBackfill, clubBadgeWeekly, clubDaily, clubEnsureProfile, clubFirstUpvote } from "./club";
 import { clubPayDaily } from "./club-pay";
 import { clubWeeklyReport } from "./club-weekly";
+import { clubTeamComments } from "./club-team-comments";
 import { impactSnapshotsDaily } from "./impact";
 import { crispDigestDaily } from "./support-crisp";
 import { lifecycleConfirmReminder, lifecycleHourly, lifecycleSignup, lifecycleWeeklySummary, lifecycleWeeklySummaryOne, lifecycleWinback } from "./lifecycle-emails";
@@ -63,6 +66,8 @@ export const functions = [
   clubPayDaily,
   // The Network's weekly visibility report notification.
   clubWeeklyReport,
+  // The team profiles' automatic comments on a new post (22 Dec 2026), while Admin's switch is on.
+  clubTeamComments,
   analyzeWebsite,
   auditWebsite,
   researchKeywords,
@@ -88,6 +93,7 @@ export const functions = [
   blogAutopilotSchedule,
   blogRewriteBatch,
   blogTeamEngagement,
+  blogTranslationDraft,
   refreshSiteInventories,
   translateLiveArticles,
   partnerWelcome,
@@ -131,4 +137,7 @@ export const functions = [
   backlinkRecheckMonthly,
   // RepGet Impact (docs/impact.md): the day's totals of every project, for its chart.
   impactSnapshotsDaily,
+  // The monthly banner and its email (docs/monthly-banner.md): nothing runs until Admin -> Monthly banners is switched on.
+  monthlyBannerSchedule,
+  monthlyBannerMake,
 ];

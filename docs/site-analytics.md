@@ -92,6 +92,15 @@ Code cannot enforce these, and the privacy policy relies on them.
 - Campaign tags (`utm_*`, `gclid`, `fbclid`...) stay in the address from screen to screen and on the sign-up link.
 - The answers stay in the visitor's browser tab and are never in an address. Only the website address reaches RepGet, through onboarding.
 
+## The 30-day plan funnel (`/plan`, 22 Dec 2026)
+
+`/plan` (and `/es/plan`, `/fr/plan`, `/it/plan`, `/de/plan`, `/ro/plan`) is the second landing page, from Daniel's design RepGet-Website-Funnel.html, for next month's campaigns. `/start` stays as it is. Same rules: noindex, in no menu, not in the sitemap, the same cookie answer and the same page-view counting (`src/app/(funnel)/plan`).
+
+- Each screen has its own address: `/plan`, `/plan/business`, `/plan/goal`, `/plan/blocker`, `/plan/posting`, `/plan/time`, `/plan/pace`, `/plan/website`, `/plan/results`, `/plan/plans`, `/plan/your-plan`.
+- Campaign tags stay from screen to screen and on the sign-up links. The answers stay in the browser tab (sessionStorage); only the website address reaches RepGet, through sign-up and onboarding.
+- The plans screen is /pricing's plans, prices, "40% off" (only while the REPGET offer runs) and trial words, read where /start reads them (`start-plans.ts`). The calendar is next month's, labelled as a sample. Image Studio's figures are one constant, `PLAN_CASE_STUDY` in `plan-page.tsx`: the "before" figures still await Daniel's confirmation.
+- Words: `src/lib/i18n/dec22-plan-funnel.ts` (6 languages). Styles: the design's own, scoped, in `plan-funnel.css`, loaded only by this funnel's root.
+
 ## Google Ads: Consent Mode v2, Tag Manager and conversions
 
 Added 2026-10-10 for the client's request to measure sign-ups, free trials and paid subscriptions before spending on Google Ads.

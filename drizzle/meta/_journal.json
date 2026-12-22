@@ -939,6 +939,62 @@
       "when": 1796965223111,
       "tag": "0135_impact_import_once",
       "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1796965283111,
+      "tag": "0136_network_polls_open",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1796965343111,
+      "tag": "0137_network_post_tags",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1796965403111,
+      "tag": "0138_network_mixed_media",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1796965463111,
+      "tag": "0139_network_team_comments",
+      "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1796965523111,
+      "tag": "0140_blog_post_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1796965583111,
+      "tag": "0141_network_shares",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1796965643111,
+      "tag": "0142_article_banner_words",
+      "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1796965703111,
+      "tag": "0143_monthly_banners",
+      "breakpoints": true
     }
   ]
 }

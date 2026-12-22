@@ -15,8 +15,10 @@ import { actingProfile, ownedProfiles } from "./ownership";
 import { createPollPost, type PollError } from "./polls";
 import { videoFolder } from "./post-files";
 import { postImageLimit } from "./post-images";
+import { removeOwnTag, setPostTags } from "./post-tags";
+import { scheduleTeamComments } from "./team-comments";
 import type { KindInput } from "./post-kinds";
-import { cleanPostImages, editedImagesAllowed, mediaProblem, NETWORK_POST_MAX_IMAGES, pollDraftValid, REPORT_REASONS, type ComposeMode, type PostImage } from "./post-rules";
+import { cleanPostImages, editedImagesAllowed, firstPhoto, isVideoItem, mediaProblem, NETWORK_POST_MAX_IMAGES, pollDraftValid, REPORT_REASONS, type ComposeMode, type PostImage } from "./post-rules";
 import { cleanVideoSize, type VideoSize } from "./post-video";
 
 /**
@@ -39,17 +41,19 @@ type Fail<E extends string> = { ok: false; error: E | "signin" | "generic" };
 
 const uuidOrNull = (value: unknown) => (UUID.test(String(value ?? "")) ? String(value) : null);
 
-/** Photo and video addresses are ours, uploaded for one of the member's profiles (every photo and its thumbnail, a video's cover). */
+/** Photo and video addresses are ours, uploaded for one of the member's profiles (every photo and its thumbnail, a video's cover, the videos of a mixed list - 22 Dec 2026). */
 async function mediaIsTheirs(user: string, imageUrl: string | null, videoUrl: string | null, images: PostImage[] = [], videoCoverUrl: string | null = null): Promise<boolean> {
-  const photos = [imageUrl, videoCoverUrl, ...images.flatMap((image) => [image.url, image.thumbUrl])].filter((url): url is string => Boolean(url));
-  if (photos.length === 0 && !videoUrl) return true;
+  const photos = [imageUrl, videoCoverUrl, ...images.filter((image) => !isVideoItem(image)).flatMap((image) => [image.url, image.thumbUrl])].filter((url): url is string => Boolean(url));
+  // A video item's still is read from its own address (cleanPostImages), so the video file is what is checked.
+  const videos = [videoUrl, ...images.filter(isVideoItem).map((image) => image.url)].filter((url): url is string => Boolean(url));
+  if (photos.length === 0 && videos.length === 0) return true;
   const ids = (await ownedProfiles(user)).map((profile) => profile.id);
   for (const url of photos) {
     const path = storedImagePath(url);
     // app/api/network/post-image stores them under network/posts/<profile id>/.
     if (!path || path.includes("..") || !ids.some((id) => path.startsWith(`network/posts/${id}/`))) return false;
   }
-  if (videoUrl && !ids.some((id) => videoFilePath(videoUrl, videoFolder(id)))) return false;
+  for (const url of videos) if (!ids.some((id) => videoFilePath(url, videoFolder(id)))) return false;
   return true;
 }
 
@@ -90,12 +94,22 @@ export type ComposeInput = {
   /** The video's chosen cover, uploaded like a photo (19 Dec 2026); null: the automatic still. */
   videoCoverUrl?: string | null;
   pollOptions?: string[];
-  /** How long a new poll is open, in hours (post-kinds.ts POLL_DURATIONS). */
-  pollHours?: number | null;
   /** An introduction, an opportunity, a launch or a growth story: its own fields (16 Dec 2026); `body` is then not read. */
   kind?: KindInput | null;
   asProfileId?: string | null;
+  /** The businesses tagged on the post (22 Dec 2026, post-tags.ts); left out on an edit: the tags stay. */
+  tagIds?: string[] | null;
 };
+
+/** Saves the post's tags; a failure never fails the post itself. */
+async function saveTags(userId: string, postId: string, tagIds: unknown): Promise<void> {
+  if (!Array.isArray(tagIds)) return;
+  try {
+    await setPostTags({ userId, postId, profileIds: tagIds });
+  } catch (error) {
+    console.error("[club] post tags not saved", error);
+  }
+}
 
 type ComposeError = PostError | PollError | EditError | KindPostError | "media";
 
@@ -120,23 +134,26 @@ export async function publishFeedPostAction(input: ComposeInput): Promise<{ ok: 
   } else if (input.mode === "poll") {
     const options = Array.isArray(input.pollOptions) ? input.pollOptions.slice(0, 12).map(String) : [];
     if (!pollDraftValid(String(input.body ?? ""), options)) return { ok: false, error: "options" };
-    result = await createPollPost({ userId: id, profileId: acting.id, question: String(input.body ?? ""), options, hours: Number(input.pollHours) || null });
+    result = await createPollPost({ userId: id, profileId: acting.id, question: String(input.body ?? ""), options });
   } else {
     const background = input.mode === "background" ? (input.background ?? null) : null;
     const images = await postImagesOf(input);
     if (images === null) return { ok: false, error: "media" };
-    const imageUrl = input.mode === "normal" ? (images?.[0]?.url ?? input.imageUrl ?? null) : null;
+    const imageUrl = input.mode === "normal" ? (images?.length ? (firstPhoto(images)?.url ?? null) : (input.imageUrl ?? null)) : null;
     const videoUrl = input.mode === "normal" ? (input.videoUrl ?? null) : null;
     const videoCoverUrl = videoUrl ? input.videoCoverUrl : null;
     if (!(await mediaIsTheirs(id, imageUrl, videoUrl, images ?? [], videoCoverUrl ?? null))) return { ok: false, error: "media" };
     result = await createPost({ userId: id, profileId: acting.id, body: String(input.body ?? ""), background, imageUrl, images, videoUrl, videoName: input.videoName ?? null, videoCoverUrl });
   }
   if (!result.ok) return result;
+  await saveTags(id, result.id, input.tagIds);
   try {
     await onPostPublished({ profileId: acting.id, postId: result.id });
   } catch (error) {
     console.error("[club] engagement after a post not recorded", error);
   }
+  // The team profiles' automatic comments (22 Dec 2026): queued only while Admin's switch is on; never throws.
+  await scheduleTeamComments(result.id);
   await onContribution(id);
   revalidatePath("/network");
   return result;
@@ -151,6 +168,7 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
     const pictures = await kindPicture(id, input);
     if (!pictures) return { ok: false, error: "media" };
     const saved = await updateKindPost({ userId: id, postId: String(postId), post: input.kind, images: pictures });
+    if (saved.ok) await saveTags(id, String(postId), input.tagIds);
     if (saved.ok) await onContributionChanged("post", String(postId));
     if (saved.ok) revalidatePath("/network", "layout");
     return saved;
@@ -158,7 +176,7 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
   const background = input.mode === "background" ? (input.background ?? null) : null;
   const images = await postImagesOf(input, String(postId));
   if (images === null) return { ok: false, error: "media" };
-  const imageUrl = input.mode === "normal" ? (images?.[0]?.url ?? input.imageUrl ?? null) : null;
+  const imageUrl = input.mode === "normal" ? (images?.length ? (firstPhoto(images)?.url ?? null) : (input.imageUrl ?? null)) : null;
   const videoUrl = input.mode === "normal" ? (input.videoUrl ?? null) : null;
   if (input.mode === "poll" && !pollDraftValid(String(input.body ?? ""), Array.isArray(input.pollOptions) ? input.pollOptions.map(String) : [])) return { ok: false, error: "options" };
   const videoCoverUrl = videoUrl ? input.videoCoverUrl : null;
@@ -175,9 +193,20 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
     videoCoverUrl,
     poll: input.mode === "poll" ? { options: Array.isArray(input.pollOptions) ? input.pollOptions.map(String) : [] } : null,
   });
+  if (result.ok) await saveTags(id, String(postId), input.tagIds);
   if (result.ok) await onContributionChanged("post", String(postId));
   if (result.ok) revalidatePath("/network");
   return result;
+}
+
+/** A tagged business takes its tag off a post (as `asProfileId`, one of the member's profiles). */
+export async function removeTagAction(postId: string, asProfileId: string): Promise<{ ok: true } | Fail<"not_found">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(postId)) || !UUID.test(String(asProfileId))) return { ok: false, error: "not_found" };
+  if (!(await removeOwnTag({ userId: id, postId: String(postId), profileId: String(asProfileId) }))) return { ok: false, error: "not_found" };
+  revalidatePath("/network", "layout");
+  return { ok: true };
 }
 
 /** "Hide from feed" (other people's posts). */

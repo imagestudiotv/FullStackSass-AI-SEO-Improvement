@@ -70,6 +70,7 @@ const SAMPLES: Record<LifecycleKind, LifecycleEmail> = {
     pictureUrl: "https://app.test/api/opportunities/image?id=o1&role=proof&token=t",
     pictureDevice: "mobile",
   },
+  monthly_banner: { kind: "monthly_banner", websiteId: "w1", brandName: "Acme", month: "2027-01", pictureUrl: "https://app.test/api/monthly-banners/b1?size=wide&token=t" },
 };
 
 describe("lifecycle email copy", () => {

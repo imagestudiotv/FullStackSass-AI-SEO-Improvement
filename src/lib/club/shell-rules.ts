@@ -1,3 +1,4 @@
+import { mentionsToPlain } from "./mention-rules";
 import { CLUB_PRODUCTS } from "./pay-config";
 
 /**
@@ -200,7 +201,7 @@ export function matchesAll(text: string, words: string[]): boolean {
 
 /** A post's title for a search row: its first line, cut at 90 characters. */
 export function postTitle(body: string): string {
-  const first = String(body ?? "").trim().split(/\n/)[0]?.trim() ?? "";
+  const first = mentionsToPlain(String(body ?? "")).trim().split(/\n/)[0]?.trim() ?? "";
   return first.length > 90 ? `${first.slice(0, 89).trimEnd()}…` : first;
 }
 

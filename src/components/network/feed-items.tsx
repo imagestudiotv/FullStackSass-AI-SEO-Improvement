@@ -8,7 +8,7 @@ import { AD_EVERY, AD_FIRST, FEED_MAX, TOP_POSTS_ON_FEED } from "@/lib/club/conf
 import { countryLabel } from "@/lib/club/countries";
 import { postExtras } from "@/lib/club/engage-data";
 import { listFeed, type FeedPost, type FeedSort } from "@/lib/club/feed";
-import { businessesYouMightLike, type BusinessCard } from "@/lib/club/businesses";
+import { carouselBusinesses, type BusinessCard } from "@/lib/club/businesses";
 import { explorePath, profilePath } from "@/lib/club/links";
 import type { PostKind } from "@/lib/club/post-kinds";
 import { BUSINESSES_AFTER, feedSlots } from "@/lib/club/post-rules";
@@ -135,6 +135,7 @@ export async function feedBatch(input: { locale: Locale; viewer: ClubViewer; sor
         following={marks.following.has(post.author.id)}
         own={marks.own.has(post.author.id)}
         manage={marks.manage.has(post.author.id)}
+        accountProfiles={marks.manage}
         signIn={signIn}
         engage={postEngageProps(post, extras, locale, now, engageCopy)}
       />
@@ -149,7 +150,7 @@ export async function feedBatch(input: { locale: Locale; viewer: ClubViewer; sor
 /** The carousel's businesses for this viewer; never fails the feed. */
 async function suggestedBusinesses(viewer: ClubViewer): Promise<BusinessCard[]> {
   try {
-    return await businessesYouMightLike({ actingId: viewer.acting?.id ?? null });
+    return await carouselBusinesses({ actingId: viewer.acting?.id ?? null });
   } catch (error) {
     if (!isMissingClubSchema(error)) console.error("[club] businesses you might like could not be read", error);
     return [];

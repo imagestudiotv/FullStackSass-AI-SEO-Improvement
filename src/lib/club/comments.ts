@@ -9,6 +9,7 @@ import type { Executor } from "@/lib/db/types";
 import { COMMENT_MAX, COMMENTS_PER_DAY, COMMENTS_SHOWN } from "./engage-config";
 import { dayOf } from "./engage-rules";
 import { onCommentUpvoteToggled } from "./engage-hooks";
+import { cleanMentions, notifyMentions } from "./mentions";
 import { notify } from "./notifications";
 import { canActAs, sameAccount } from "./ownership";
 import { voterFor, votesOf } from "./voting";
@@ -110,7 +111,8 @@ export type CommentError = "no_profile" | "hidden" | "not_found" | "empty" | "to
 
 /** Writes a comment (or a reply) on a live post as `profileId`; notifies the post's and the parent's authors. */
 export async function addComment(
-  input: { userId: string; profileId: string; postId: string; parentId?: string | null; body: string; now?: Date },
+  /** `team`: an automatic comment of a team profile (22 Dec 2026, team-comments.ts): not counted against the daily limit. */
+  input: { userId: string; profileId: string; postId: string; parentId?: string | null; body: string; now?: Date; team?: boolean },
   executor: Executor = db,
 ): Promise<{ ok: true; id: string } | { ok: false; error: CommentError }> {
   if (!(await canActAs(input.userId, input.profileId, executor))) return { ok: false, error: "no_profile" };
@@ -119,7 +121,7 @@ export async function addComment(
   if (me.visibility !== "visible") return { ok: false, error: "hidden" };
   const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), livePost)).limit(1);
   if (!post) return { ok: false, error: "not_found" };
-  const body = String(input.body ?? "").replace(/\r\n/g, "\n").trim();
+  const body = (await cleanMentions(String(input.body ?? "").replace(/\r\n/g, "\n"), executor)).trim();
   if (!body) return { ok: false, error: "empty" };
   if (body.length > COMMENT_MAX) return { ok: false, error: "too_long" };
   let parent: { id: string; profileId: string } | null = null;
@@ -138,7 +140,7 @@ export async function addComment(
     .select({ n: sql<number>`count(*)::int` })
     .from(clubComments)
     .where(and(eq(clubComments.profileId, input.profileId), gte(clubComments.createdAt, new Date(`${dayOf(now)}T00:00:00Z`))));
-  if (Number(today?.n ?? 0) >= COMMENTS_PER_DAY) return { ok: false, error: "rate" };
+  if (!input.team && Number(today?.n ?? 0) >= COMMENTS_PER_DAY) return { ok: false, error: "rate" };
   const [row] = await executor
     .insert(clubComments)
     .values({ postId: post.id, profileId: input.profileId, userId: input.userId, parentId: parent?.id ?? null, body, createdAt: now })
@@ -149,6 +151,7 @@ export async function addComment(
   if (parent && parent.profileId !== post.profileId && !(await sameAccount(who, parent.profileId, executor))) {
     await notify({ profileId: parent.profileId, kind: "reply", actorProfileId: input.profileId, postId: post.id, dedupeKey: `reply:${row.id}`, now }, executor);
   }
+  await notifyMentions({ text: body, userId: input.userId, authorProfileId: input.profileId, postId: post.id, commentId: row.id, now }, executor);
   return { ok: true, id: row.id };
 }
 

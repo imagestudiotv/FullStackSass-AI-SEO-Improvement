@@ -8,6 +8,7 @@ import { ANALYTICS_PATH, CLUB_PRODUCTS, isClubProductId, PRO_PATH, PROMOTE_PATH 
 import { timeAgo } from "@/lib/club/time";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
+import { DEC22_NETWORK_COPY } from "@/lib/i18n/dec22-network";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
 import { POINTS_COPY } from "@/lib/i18n/network-points";
@@ -49,6 +50,8 @@ const ICONS: Record<NotificationView["kind"], EngageIconName> = {
   connection_request: "handshake",
   connection_accepted: "handshake",
   grow_ending: "clock",
+  mention: "message",
+  tag: "users",
 };
 
 export function notificationWords(item: NotificationView, locale: Locale): { title: string; text: string | null; href: string } {
@@ -73,6 +76,14 @@ export function notificationWords(item: NotificationView, locale: Locale): { tit
     case "level_up": {
       const index = Math.max(0, Math.min(RP_LEVELS.length - 1, Number(item.data.level) || 0));
       return { title: format(k.level_up, { level: index + 1 }), text: format(k.level_upText, { name: copy.levels[RP_LEVELS[index].key].name }), href: ENGAGE_PATHS.reputation };
+    }
+    case "mention": {
+      const words = DEC22_NETWORK_COPY[locale].mention;
+      return { title: format(words.notice, { name }), text: item.data.on === "comment" ? words.inComment : words.inPost, href: `${postHref}${item.data.on === "comment" ? "#commentsSection" : ""}` };
+    }
+    case "tag": {
+      const words = DEC22_NETWORK_COPY[locale].tag;
+      return { title: format(words.notice, { name }), text: words.noticeText, href: postHref };
     }
     case "grow_ending": {
       const words = POINTS_COPY[locale].notification;

@@ -257,18 +257,12 @@ export function checkKindPost(input: KindInput): { ok: true; content: KindConten
 /* Polls                                                                      */
 /* ------------------------------------------------------------------------- */
 
-/** How long a poll is open (design: 24 hours, 3 days, 7 days), in hours. */
-export const POLL_DURATIONS = [24, 72, 168] as const;
-export type PollDuration = (typeof POLL_DURATIONS)[number];
-
-/** When a poll published now closes; null for a duration that is not offered (the poll then stays open, as polls did). */
-export function pollEndsAt(hours: unknown, now: Date): Date | null {
-  return (POLL_DURATIONS as readonly unknown[]).includes(hours) ? new Date(now.getTime() + Number(hours) * 60 * 60 * 1000) : null;
-}
-
-export function pollClosed(endsAt: Date | string | null | undefined, now: Date = new Date()): boolean {
-  return endsAt ? new Date(endsAt).getTime() <= now.getTime() : false;
-}
+/**
+ * A poll never closes (Daniel, 22 Dec 2026: "Pool votes should not having
+ * expiring vote time"): every poll, old and new, can be voted for as long as
+ * it is live. club_polls.ends_at stays in the table, always null since
+ * migration 0136.
+ */
 
 /* ------------------------------------------------------------------------- */
 /* The feed's filters                                                         */

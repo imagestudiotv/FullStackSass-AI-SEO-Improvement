@@ -92,3 +92,16 @@ describe("the cover sent with a video", () => {
     expect(await videoCover("team_1", { id: "idea-1", coverUrl: COVER_URL }, "reel", [{ platform: "tiktok" }])).toEqual({ url: COVER_URL, hosted: null });
   });
 });
+
+describe("slides on Pinterest (social_formats_v2, client 22 Dec 2026)", () => {
+  it("go as one carousel Pin of the first 5 slides, to the board, with no cover", async () => {
+    const slides = ["u1", "u2", "u3", "u4", "u5", "u6", "u7"];
+    const data = await platformData("pinterest", input({ format: "carousel", uploadIds: slides, link: "https://shop.example/blog/a" }));
+    expect(data).toMatchObject({ boardName: "Ideas", uploadIds: ["u1", "u2", "u3", "u4", "u5"], link: "https://shop.example/blog/a" });
+    expect(data).not.toHaveProperty("thumbnail");
+  });
+
+  it("leave a video Pin as it was", async () => {
+    expect(await platformData("pinterest", input())).toMatchObject({ uploadIds: ["upl_video"], thumbnail: COVER_URL });
+  });
+});

@@ -2,6 +2,10 @@
 
 One composition for every language: `src/app/(marketing)/home-page.tsx` (its comment lists the sections in order). Sections are in `src/app/(marketing)/_home/sections/`, their words in `src/lib/i18n/home/`. The page is built ahead and refreshed at most hourly (`revalidate = 3600`); admin saves that change it rebuild it at once.
 
+## Order (client, 22 Dec 2026)
+
+Hero, Trusted, Meet, Top features, then the sections moved up from lower on the page: the walkthrough video ("The platform in action"), the three steps ("From signup to setup"), the integrations ("Connect to the tools you already use"), the plans ("One platform. Everything to grow.", `#pricing`) and the published articles ("Written in your voice. Built for search."). The rest keep their earlier order: AI Visibility, Why choose, the growth engines, Network + Backlink Exchange, the Copilot band, the comparison, success stories, founder, reviews, questions, closing call. `home-page.render.test.ts` checks the order in all 6 languages; move a section in `home-page.tsx` and that test together.
+
 ## "Already trusted by N businesses" (client, 19 Dec 2026)
 
 Right under the hero: `sections/trusted.tsx`, data `src/lib/marketing/trusted-businesses.ts`.
@@ -14,7 +18,7 @@ Right under the hero: `sections/trusted.tsx`, data `src/lib/marketing/trusted-bu
 
 ## "Written in your voice. Built for search." (client, 19 Dec 2026)
 
-After the three steps: `sections/article-showcase.tsx`, from the client's `RepGet-Article-Showcase-v3.html`. Three real published articles.
+After the plans (since 22 Dec 2026; before that after the three steps): `sections/article-showcase.tsx`, from the client's `RepGet-Article-Showcase-v3.html`. Three real published articles.
 
 - **To take a business off**: delete its line in `SHOWN_ARTICLES` (`src/lib/marketing/article-showcase.ts`). The tab, the panel and "three" in the introduction follow.
 - Titles, tables and FAQ counts are a snapshot of the live articles (checked 19 Dec 2026). If an article is rewritten, check them again.

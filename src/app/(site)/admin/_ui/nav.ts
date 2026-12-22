@@ -375,6 +375,13 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         description: "The automatic customer emails: on/off, and what they sent",
       },
       {
+        href: "/admin/monthly-banners",
+        label: "Monthly banners",
+        icon: Megaphone,
+        keywords: ["banner", "monthly", "social picture", "keep customers", "email"],
+        description: "A free banner for each website once a month, and its email: on/off, preview, test",
+      },
+      {
         // Ticket 2026-11-24: customers no longer see these problems, so the team must.
         href: "/admin/social-posting",
         label: "Social posting",

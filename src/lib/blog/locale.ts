@@ -77,6 +77,20 @@ export function categoryAlternates(slug: string, locales: readonly Locale[]): Re
   return map;
 }
 
+/**
+ * "1.2K views": a post's views in the post's language, compact, with the
+ * right plural form. Empty for 0 or less - the label is hidden until a post
+ * has been read.
+ */
+export function blogViewsLabel(views: number, locale: Locale): string {
+  if (!Number.isFinite(views) || views <= 0) return "";
+  const whole = Math.floor(views);
+  const words = BLOG_CHROME[locale].views;
+  const form = words[new Intl.PluralRules(locale).select(whole)] ?? words.other;
+  const n = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(whole);
+  return form.replace("{n}", n);
+}
+
 /** The site's home page in a language. */
 export function homePath(locale: Locale): string {
   return locale === DEFAULT_LOCALE ? "/" : `/${locale}`;
@@ -85,6 +99,8 @@ export function homePath(locale: Locale): string {
 export type BlogChrome = {
   /** "{n}" is the number of minutes. */
   minRead: string;
+  /** The post's views beside "min read" (client, 22 Dec 2026), by plural form; "{n}" is the number, compact ("1.2K"). */
+  views: Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
   /** "{date}" is the date. */
   updated: string;
   shortAnswer: string;
@@ -144,6 +160,7 @@ export type BlogChrome = {
 export const BLOG_CHROME: Record<Locale, BlogChrome> = {
   en: {
     minRead: "{n} min read",
+    views: { one: "{n} view", few: "{n} views", other: "{n} views" },
     updated: "Updated {date}",
     shortAnswer: "Short answer",
     inThisArticle: "In this article",
@@ -182,6 +199,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
   },
   es: {
     minRead: "{n} min de lectura",
+    views: { one: "{n} visita", other: "{n} visitas" },
     updated: "Actualizado el {date}",
     shortAnswer: "Respuesta corta",
     inThisArticle: "En este artículo",
@@ -220,6 +238,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
   },
   fr: {
     minRead: "{n} min de lecture",
+    views: { one: "{n} vue", other: "{n} vues" },
     updated: "Mis à jour le {date}",
     shortAnswer: "Réponse courte",
     inThisArticle: "Dans cet article",
@@ -258,6 +277,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
   },
   it: {
     minRead: "{n} min di lettura",
+    views: { one: "{n} visualizzazione", other: "{n} visualizzazioni" },
     updated: "Aggiornato il {date}",
     shortAnswer: "Risposta breve",
     inThisArticle: "In questo articolo",
@@ -296,6 +316,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
   },
   de: {
     minRead: "{n} Min. Lesezeit",
+    views: { one: "{n} Aufruf", other: "{n} Aufrufe" },
     updated: "Aktualisiert am {date}",
     shortAnswer: "Kurze Antwort",
     inThisArticle: "In diesem Artikel",
@@ -335,6 +356,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
   ro: {
     aiDisclosure: "Articolele noastre sunt scrise inițial cu ajutorul AI, apoi editate și verificate de echipa RepGet.",
     minRead: "{n} min de lectură",
+    views: { one: "{n} vizualizare", few: "{n} vizualizări", other: "{n} de vizualizări" },
     updated: "Actualizat pe {date}",
     shortAnswer: "Pe scurt",
     inThisArticle: "În acest articol",

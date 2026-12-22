@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Clock } from "lucide-react";
+import { ArrowRight, CalendarDays, Clock, Eye } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -9,7 +9,7 @@ import { BlogYouTube } from "@/components/blog-blocks/blog-youtube";
 import { BlogCover } from "@/components/blog-cover";
 import { ARTICLE_TABLE_CLASSES } from "@/lib/articles/table-styles";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
-import { BLOG_CHROME, blogDate, fill } from "@/lib/blog/locale";
+import { BLOG_CHROME, blogDate, blogViewsLabel, fill } from "@/lib/blog/locale";
 import { blogSiteHosts } from "@/lib/blog/site-hosts";
 import { authorPagePath } from "@/lib/blog/authors";
 import { isTeamAuthor, tableOfContents, withHeadingIds, type BlogPost } from "@/lib/blog/shared";
@@ -38,8 +38,11 @@ export function BlogArticle({
   post,
   sponsorship,
   ads,
+  views = 0,
 }: {
   post: BlogPost;
+  /** The post's views so far (lib/blog/views.ts), on the public page only; none shown while 0. */
+  views?: number;
   /** The "Get Featured in This Article" button, on the public page only (not the admin preview). */
   sponsorship?: ReactNode;
   /** AdSense units (components/ads/article-ads.tsx), on the public page only: after the introduction and after the body. */
@@ -100,6 +103,13 @@ export function BlogArticle({
             <Clock className="size-3.5" aria-hidden="true" />
             {fill(t.minRead, { n: post.readingMinutes })}
           </span>
+          {/* Its views, beside the reading time (client, 22 Dec 2026); hidden until it has some. */}
+          {blogViewsLabel(views, locale) ? (
+            <span className="flex items-center gap-1.5" data-views={views}>
+              <Eye className="size-3.5" aria-hidden="true" />
+              {blogViewsLabel(views, locale)}
+            </span>
+          ) : null}
           {post.updatedAt ? (
             <span>{fill(t.updated, { date: blogDate(post.updatedAt, locale) })}</span>
           ) : null}

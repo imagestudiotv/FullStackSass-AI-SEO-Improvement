@@ -1,6 +1,8 @@
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
 import { findLinks, HASHTAG, textPieces } from "./linkify";
+import { mentionRanges } from "./mention-rules";
+import { videoStill } from "./post-video";
 
 export { HASHTAG };
 
@@ -21,7 +23,8 @@ export const POLL_TEXT_MAX = 300;
 
 /**
  * A post's photos (Daniel, 12 Dec 2026: "more than one photo"): up to 10,
- * photos OR one video, never both.
+ * photos OR one video, never both - until 22 Dec 2026, when the list took
+ * videos too (NETWORK_POST_MAX_VIDEOS below).
  */
 export const NETWORK_POST_MAX_IMAGES = 10;
 /**
@@ -39,8 +42,33 @@ export const POST_IMAGE_MIDDLE_EDGE = 1080;
 export const POST_IMAGE_THUMB_EDGE = 640;
 export const POST_IMAGE_ALT_MAX = 300;
 
-/** One stored photo of a post (club_post_images). */
-export type PostImage = { url: string; thumbUrl: string | null; width: number | null; height: number | null; alt: string | null };
+/**
+ * Photos and videos in the same post (Daniel, 22 Dec 2026): the list holds
+ * up to NETWORK_POST_MAX_IMAGES items in the order chosen, at most
+ * NETWORK_POST_MAX_VIDEOS of them videos. Both are numbers Daniel may change.
+ */
+export const NETWORK_POST_MAX_VIDEOS = 2;
+
+/**
+ * One stored item of a post's list (club_post_images): a photo, or (22 Dec
+ * 2026, `kind` "video") a video, whose `thumbUrl` and size are its still's,
+ * read from the video's own address (post-video.ts videoStill). No `kind`
+ * is a photo, as every item before 22 Dec 2026.
+ */
+export type PostImage = { url: string; thumbUrl: string | null; width: number | null; height: number | null; alt: string | null; kind?: "photo" | "video" };
+
+/** Whether an item of a post's list is a video. */
+export function isVideoItem(image: Pick<PostImage, "kind"> | null | undefined): boolean {
+  return image?.kind === "video";
+}
+
+/** The first photo of a list (club_posts.image_url keeps it; a video's address never goes there). */
+export function firstPhoto<T extends Pick<PostImage, "kind">>(images: readonly T[] | null | undefined): T | null {
+  return (images ?? []).find((image) => !isVideoItem(image)) ?? null;
+}
+
+/** A video file of ours ends in one of the accepted types (lib/video/storage.ts names them). */
+const VIDEO_FILE = /\.(?:mp4|mov|webm)(?:[?#].*)?$/i;
 
 /** The longest side of a photo after shrinking to `edge` (never enlarged): the browser's and the server's resize. */
 export function fitWithin(width: number, height: number, edge: number): { width: number; height: number } {
@@ -66,6 +94,9 @@ export function frameAround(width: number, height: number, shape: number, edge: 
  * The photos of a post, cleaned: addresses kept as given (the caller checks
  * they are ours), at most `max` (NETWORK_POST_MAX_IMAGES), sizes positive
  * whole numbers or null, alt text one line of up to 300 characters.
+ * A video item (22 Dec 2026) must be a video file; its still and size are
+ * read from its address, never taken from the browser; at most
+ * NETWORK_POST_MAX_VIDEOS of them.
  */
 export function cleanPostImages(value: unknown, max: number = NETWORK_POST_MAX_IMAGES): PostImage[] | null {
   if (value === null || value === undefined) return [];
@@ -76,11 +107,19 @@ export function cleanPostImages(value: unknown, max: number = NETWORK_POST_MAX_I
     const item = (raw ?? {}) as Record<string, unknown>;
     const url = String(item.url ?? "").trim();
     if (!/^https?:\/\//i.test(url)) return null;
+    const alt = String(item.alt ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, POST_IMAGE_ALT_MAX);
+    if (item.kind === "video") {
+      if (!VIDEO_FILE.test(url)) return null;
+      const still = videoStill(url);
+      out.push({ url, thumbUrl: still?.url ?? null, width: still?.width ?? null, height: still?.height ?? null, alt: alt || null, kind: "video" });
+      continue;
+    }
+    if (item.kind !== undefined && item.kind !== null && item.kind !== "photo") return null;
     const thumb = String(item.thumbUrl ?? "").trim();
     const size = (n: unknown) => (Number.isFinite(Number(n)) && Number(n) > 0 && Number(n) < 100000 ? Math.round(Number(n)) : null);
-    const alt = String(item.alt ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, POST_IMAGE_ALT_MAX);
     out.push({ url, thumbUrl: /^https?:\/\//i.test(thumb) ? thumb : null, width: size(item.width), height: size(item.height), alt: alt || null });
   }
+  if (out.filter(isVideoItem).length > NETWORK_POST_MAX_VIDEOS) return null;
   return out;
 }
 
@@ -216,7 +255,8 @@ export type ContentError = "empty" | "too_long" | "background" | "media";
  * A post's content, checked and normalised: text up to 3,000 characters, or
  * empty when a photo or video carries the post; a background post is text
  * only (up to 500) - choosing a background clears any media, as in the
- * design; photos (up to NETWORK_POST_MAX_IMAGES) OR one video.
+ * design; a list of photos and videos (up to NETWORK_POST_MAX_IMAGES, at most
+ * NETWORK_POST_MAX_VIDEOS videos, 22 Dec 2026) OR the Video format's one video.
  */
 export function checkPostContent(input: PostContentInput): { ok: true; content: PostContent } | { ok: false; error: ContentError } {
   const body = String(input.body ?? "").replace(/\r\n/g, "\n").trim();
@@ -227,17 +267,19 @@ export function checkPostContent(input: PostContentInput): { ok: true; content: 
   if (listed.length > NETWORK_POST_MAX_IMAGES) return { ok: false, error: "media" };
   const given = cleanPostImages(listed, NETWORK_POST_MAX_IMAGES);
   if (!given) return { ok: false, error: "media" };
-  const imageUrl = given.length ? String(given[0].url).trim() : String(input.imageUrl ?? "").trim() || null;
+  // The first photo of the list (a list of videos only has none).
+  const imageUrl = given.length ? (firstPhoto(given)?.url ?? null) : String(input.imageUrl ?? "").trim() || null;
   // A post from before the photo list (one imageUrl) reads as one photo of unknown size.
   const images: PostImage[] = given.length ? given : imageUrl ? [{ url: imageUrl, thumbUrl: null, width: null, height: null, alt: null }] : [];
   const videoUrl = String(input.videoUrl ?? "").trim() || null;
-  if (imageUrl && videoUrl) return { ok: false, error: "media" };
-  if (background && (imageUrl || videoUrl)) return { ok: false, error: "media" };
+  // Photos and videos mix inside the list (22 Dec 2026); the Video format's one video (with its cover) still stands alone.
+  if (videoUrl && images.length) return { ok: false, error: "media" };
+  if (background && (images.length || videoUrl)) return { ok: false, error: "media" };
   if (background) {
     if (!body) return { ok: false, error: "empty" };
     if (body.length > BACKGROUND_TEXT_MAX) return { ok: false, error: "too_long" };
   }
-  if (!body && !imageUrl && !videoUrl) return { ok: false, error: "empty" };
+  if (!body && !images.length && !videoUrl) return { ok: false, error: "empty" };
   if (body.length > POST_TEXT_MAX) return { ok: false, error: "too_long" };
   const videoName = videoUrl ? String(input.videoName ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, VIDEO_NAME_MAX) || null : null;
   const videoCoverUrl = videoUrl ? String(input.videoCoverUrl ?? "").trim() || null : null;
@@ -278,7 +320,7 @@ export function previewCut(text: string): number | null {
   if (end >= text.length) return null;
   const space = text.lastIndexOf(" ", end);
   if (space > Math.max(30, end - 35)) end = space;
-  const inside = findLinks(text).find((link) => link.start < end && end < link.end);
+  const inside = [...findLinks(text), ...mentionRanges(text)].find((link) => link.start < end && end < link.end);
   if (inside) end = inside.start > 30 ? inside.start : inside.end;
   if (end >= text.length) return null;
   while (end > 0 && /[\uD800-\uDBFF]/.test(text[end - 1])) end--;

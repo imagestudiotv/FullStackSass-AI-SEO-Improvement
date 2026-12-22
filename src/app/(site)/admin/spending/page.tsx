@@ -1,3 +1,4 @@
+import { getReuseBannersControl, getReuseBannersCounts } from "@/lib/admin/banner-reuse";
 import { getBatchArticlesControl } from "@/lib/admin/batch-articles";
 import { getLowerCostControl } from "@/lib/admin/lower-cost";
 import { getSpending, type ArticleAverage } from "@/lib/admin/spending-data";
@@ -8,6 +9,7 @@ import { formatNumber } from "@/lib/i18n/format";
 import { PRICING } from "@/lib/usage";
 
 import { AdminPage, AdminPageHeader, AdminSection, AdminStat } from "../_ui/page";
+import { BannerReuseControl } from "./banner-reuse-control";
 import { BatchArticlesControl } from "./batch-articles-control";
 import { LowerCostControl } from "./lower-cost-control";
 import { ServiceCard } from "./service-card";
@@ -19,12 +21,18 @@ const n = (value: number) => formatNumber(value, "en");
 
 /**
  * What RepGet pays its outside services and what it was for, the most each
- * may cost (lib/spending/limits.ts), "Lower-cost articles" and "Half-price
- * daily articles". Every figure
+ * may cost (lib/spending/limits.ts), "Lower-cost articles", "Half-price
+ * daily articles" and "Reuse article banners". Every figure
  * is a recorded cost; this page asks no service anything.
  */
 export default async function AdminSpendingPage() {
-  const [spending, lowerCost, batchArticles] = await Promise.all([getSpending(), getLowerCostControl(), getBatchArticlesControl()]);
+  const [spending, lowerCost, batchArticles, reuseBanners, reuseCounts] = await Promise.all([
+    getSpending(),
+    getLowerCostControl(),
+    getBatchArticlesControl(),
+    getReuseBannersControl(),
+    getReuseBannersCounts(),
+  ]);
   const { services, total, average, limitsReady } = spending;
   const estimate = lowerCostEstimate({ prices: PRICING.llm, model: QUALITY_WRITER_MODEL });
   const unknown = services.reduce((sum, one) => sum + one.unknownCalls, 0);
@@ -88,6 +96,14 @@ export default async function AdminSpendingPage() {
         description="Scheduled articles after a website's first are sent to Claude at half price and can take a few hours. The first article and anything a person starts stay fast. Choose which websites use it."
       >
         <BatchArticlesControl initial={batchArticles} estimate={estimate} />
+      </AdminSection>
+
+      <AdminSection
+        id="reuse-article-banners"
+        title="Reuse article banners"
+        description="Banner words that passed every check are saved and used again for the same website's next articles, instead of a new call each time. Choose which websites use it."
+      >
+        <BannerReuseControl initial={reuseBanners} counts={reuseCounts} />
       </AdminSection>
     </AdminPage>
   );

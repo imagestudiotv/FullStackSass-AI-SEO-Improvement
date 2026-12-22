@@ -8,6 +8,7 @@ import { DISCUSSION_COMMENTS } from "@/lib/club/engage-config";
 import { loadEngageSummary, postExtras } from "@/lib/club/engage-data";
 import { getPost, type FeedPost } from "@/lib/club/feed";
 import { feedPath } from "@/lib/club/links";
+import { mentionsToPlain } from "@/lib/club/mention-rules";
 import { postPath } from "@/lib/club/post-rules";
 import { isMissingClubSchema } from "@/lib/club/profiles";
 import { timeAgo } from "@/lib/club/time";
@@ -51,7 +52,7 @@ export async function postPageMetadata(locale: Locale, id: string): Promise<Meta
   const post = await findPost(id);
   if (!post) return { title: { absolute: copy.metaTitle }, robots: { index: false, follow: true } };
   // An introduction, an opportunity, a launch and a growth story have a headline.
-  const excerpt = `${post.title ? `${post.title}. ` : ""}${post.body}`.replace(/\s+/g, " ").trim().slice(0, 155);
+  const excerpt = `${post.title ? `${post.title}. ` : ""}${mentionsToPlain(post.body)}`.replace(/\s+/g, " ").trim().slice(0, 155);
   return {
     title: { absolute: copy.metaTitle },
     description: excerpt ? `${post.author.businessName}: ${excerpt}` : copy.metaDescription,
@@ -101,6 +102,7 @@ export async function PostPage({ locale, id }: { locale: Locale; id: string }) {
             following={marks.following.has(post.author.id)}
             own={marks.own.has(post.author.id)}
         manage={marks.manage.has(post.author.id)}
+        accountProfiles={marks.manage}
             signIn={viewer.signedIn ? null : signInHref(here)}
             engage={postEngageProps(post, extras, locale, now, postEngageCopy(locale), true)}
           />

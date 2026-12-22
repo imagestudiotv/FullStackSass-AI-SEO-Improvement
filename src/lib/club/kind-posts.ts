@@ -7,6 +7,8 @@ import { clubOpportunities, clubPosts } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
 import { dailyLimitReached, publishProblem, savePostImages } from "./feed";
+import { canEditPost } from "./edit-window";
+import { cleanMentions, notifyMentions } from "./mentions";
 import { canActAs } from "./ownership";
 import { checkKindPost, readIntroDetails, type KindContent, type KindError, type KindInput } from "./post-kinds";
 import { cleanPostImages, type PostImage } from "./post-rules";
@@ -45,7 +47,7 @@ export async function createKindPost(
 ): Promise<{ ok: true; id: string } | { ok: false; error: KindPostError }> {
   const problem = await publishProblem(input.userId, input.profileId, executor);
   if (problem) return { ok: false, error: problem };
-  const checked = checkKindPost(input.post);
+  const checked = checkKindPost({ ...input.post, body: await cleanMentions(String(input.post.body ?? ""), executor) });
   if (!checked.ok) return checked;
   const images = pictureOf(input.post.kind, input.images);
   if (!images) return { ok: false, error: "media" };
@@ -62,30 +64,34 @@ export async function createKindPost(
     await keepOpenTo(input.profileId, content, tx);
     return post.id;
   });
+  await notifyMentions({ text: content.body, userId: input.userId, authorProfileId: input.profileId, postId: id, now }, executor);
   return { ok: true, id };
 }
 
-/** The author edits one. A closed opportunity stays closed. */
+/** The author edits one, within NETWORK_POST_EDIT_MINUTES of publishing it (edit-window.ts). A closed opportunity stays closed. */
 export async function updateKindPost(
   input: { userId: string; postId: string; post: KindInput; images?: PostImage[] | null; now?: Date },
   executor: Executor = db,
-): Promise<{ ok: true } | { ok: false; error: "not_found" | KindPostError }> {
+): Promise<{ ok: true } | { ok: false; error: "not_found" | "edit_closed" | KindPostError }> {
   const [post] = await executor
-    .select({ id: clubPosts.id, profileId: clubPosts.profileId, kind: clubPosts.kind })
+    .select({ id: clubPosts.id, profileId: clubPosts.profileId, kind: clubPosts.kind, createdAt: clubPosts.createdAt })
     .from(clubPosts)
     .where(and(eq(clubPosts.id, input.postId), isNull(clubPosts.removedAt), isNull(clubPosts.deletedAt)))
     .limit(1);
   if (!post || post.kind !== input.post.kind || !(await canActAs(input.userId, post.profileId, executor))) return { ok: false, error: "not_found" };
-  const checked = checkKindPost(input.post);
+  const now = input.now ?? new Date();
+  if (!canEditPost(post.createdAt, now)) return { ok: false, error: "edit_closed" };
+  const checked = checkKindPost({ ...input.post, body: await cleanMentions(String(input.post.body ?? ""), executor) });
   if (!checked.ok) return checked;
   const images = pictureOf(input.post.kind, input.images);
   if (!images) return { ok: false, error: "media" };
   const { content } = checked;
   await executor.transaction(async (tx) => {
-    await tx.update(clubPosts).set({ ...row(content, images), editedAt: input.now ?? new Date() }).where(eq(clubPosts.id, post.id));
+    await tx.update(clubPosts).set({ ...row(content, images), editedAt: now }).where(eq(clubPosts.id, post.id));
     if (content.opportunity) await tx.update(clubOpportunities).set(content.opportunity).where(eq(clubOpportunities.postId, post.id));
     await savePostImages(post.id, images, tx);
     await keepOpenTo(post.profileId, content, tx);
   });
+  await notifyMentions({ text: content.body, userId: input.userId, authorProfileId: post.profileId, postId: post.id, now }, executor);
   return { ok: true };
 }

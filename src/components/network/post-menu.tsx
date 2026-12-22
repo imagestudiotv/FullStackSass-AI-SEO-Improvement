@@ -7,13 +7,15 @@ import { toast } from "sonner";
 import { announcePoints } from "@/components/points/announce";
 import { deletePostAction } from "@/lib/club/actions";
 import { toggleSaveAction } from "@/lib/club/engage-actions";
-import { hidePostAction, reportPostReasonAction } from "@/lib/club/feed-actions";
+import { hidePostAction, removeTagAction, reportPostReasonAction } from "@/lib/club/feed-actions";
 import type { ComposeStart } from "@/lib/club/compose-fields";
+import { editMinutesLeft } from "@/lib/club/edit-window";
 import { feedPath } from "@/lib/club/links";
 import { isPostPage, REPORT_CONTEXT_MAX, REPORT_REASONS, type ReportReason } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC18_NETWORK_COPY } from "@/lib/i18n/dec18-network";
-import { format } from "@/lib/i18n/format";
+import { DEC22_NETWORK_COPY } from "@/lib/i18n/dec22-network";
+import { format, plural } from "@/lib/i18n/format";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 import { countPostShare } from "@/lib/impact/share-beacon";
 
@@ -25,13 +27,17 @@ import { copyWithToast } from "./share-menu";
 import { markGone, setSaved, useGone, useSaved } from "./post-store";
 import { askToJoin } from "./shell-events";
 
+import "./network-dec22.css";
+
 /**
  * A post's "..." menu (design post-menu): Copy post link and Save post /
  * Remove from saved for everyone; Edit post and Delete post (with its
  * confirmation) on one's own; Hide from feed and Report post (a reason and
  * optional context) on other people's. A post of another of the member's
  * profiles (`manage`, 18 Dec 2026) keeps Edit and Delete, naming the author,
- * and Hide; there is nothing to report in it. A visitor's actions lead to sign-in.
+ * and Hide; there is nothing to report in it. Edit is offered only in the
+ * first 30 minutes after publishing, with the minutes left under it
+ * (lib/club/edit-window.ts, 22 Dec 2026); the server refuses later edits. A visitor's actions lead to sign-in.
  * Also the footer's bookmark (PostSaveButton) and the card's frame that
  * leaves the page once the post is hidden or deleted (PostFrame).
  */
@@ -84,7 +90,7 @@ export function PostSaveButton({ postId, initialOn, locale, signIn }: { postId: 
   );
 }
 
-export type PostEditData = Omit<ComposeStart, "id"> & { votes: number };
+export type PostEditData = Omit<ComposeStart, "id"> & { votes: number; /** When the post was published (ISO): the edit window starts there. */ createdAt: string };
 
 export function PostMenu({
   postId,
@@ -96,6 +102,7 @@ export function PostMenu({
   saved,
   edit,
   author,
+  tagHolder = null,
 }: {
   postId: string;
   /** Written as the profile the viewer acts as. */
@@ -111,11 +118,15 @@ export function PostMenu({
   edit: PostEditData | null;
   /** The profile the edit shows as. */
   author: ComposeAuthor | null;
+  /** One of the viewer's profiles tagged on the post: "Remove my tag" (22 Dec 2026). */
+  tagHolder?: string | null;
 }) {
   const copy = FEED_COPY[locale];
   const router = useRouter();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  // When the menu was opened: "Edit post" and its minutes are worked out for that moment.
+  const [openedAt, setOpenedAt] = useState(0);
   const [modal, setModal] = useState<"report" | "delete" | "edit" | null>(null);
   const [reason, setReason] = useState<ReportReason>(REPORT_REASONS[0]);
   const [context, setContext] = useState("");
@@ -125,6 +136,7 @@ export function PostMenu({
   // Another of the member's profiles wrote it: the author is named.
   const sibling = manage && !own ? author?.name : undefined;
   const words = DEC18_NETWORK_COPY[locale].post;
+  const editLeft = edit && openedAt ? editMinutesLeft(edit.createdAt, new Date(openedAt)) : 0;
 
   const item = (icon: IconName, label: string, onClick: () => void) => (
     <button type="button" role="menuitem" disabled={pending} onClick={onClick}>
@@ -135,7 +147,10 @@ export function PostMenu({
 
   return (
     <>
-      <button ref={button} type="button" className="iconbtn" title={copy.menu.options} aria-label={copy.menu.options} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+      <button ref={button} type="button" className="iconbtn" title={copy.menu.options} aria-label={copy.menu.options} aria-haspopup="menu" aria-expanded={open} onClick={() => {
+          setOpenedAt(Date.now());
+          setOpen((value) => !value);
+        }}>
         <Icon name="more" />
       </button>
       {open ? (
@@ -151,22 +166,45 @@ export function PostMenu({
           })}
           {manage ? (
             <>
-              {edit
-                ? item("edit", sibling ? format(words.edit, { name: sibling }) : copy.menu.editPost, () => {
+              {edit && editLeft > 0 ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={pending}
+                  onClick={() => {
                     close();
                     if (edit.format === "poll" && edit.votes > 0) {
                       toast.error(copy.composer.pollLocked);
                       return;
                     }
                     setModal("edit");
-                  })
-                : null}
+                  }}
+                >
+                  <Icon name="edit" />
+                  <span className="n22-menu-two">
+                    {sibling ? format(words.edit, { name: sibling }) : copy.menu.editPost}
+                    <small>{plural(DEC22_NETWORK_COPY[locale].edit.left, editLeft, { n: editLeft })}</small>
+                  </span>
+                </button>
+              ) : null}
               {item("close", sibling ? format(words.delete, { name: sibling }) : copy.menu.deletePost, () => {
                 close();
                 setModal("delete");
               })}
             </>
           ) : null}
+          {tagHolder
+            ? item("close", DEC22_NETWORK_COPY[locale].tag.removeMine, () => {
+                close();
+                start(async () => {
+                  const result = await removeTagAction(postId, tagHolder);
+                  if (result.ok) {
+                    toast.success(DEC22_NETWORK_COPY[locale].tag.removed);
+                    router.refresh();
+                  } else toast.error(copy.menu.generic);
+                });
+              })
+            : null}
           {own ? null : (
             <>
               {item("hide", copy.menu.hide, () => {

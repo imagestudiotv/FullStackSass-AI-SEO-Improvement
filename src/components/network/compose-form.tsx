@@ -3,18 +3,20 @@
 import { useRef, type ChangeEvent, type ReactNode } from "react";
 
 import { composeTextLimit, FIRST_BACKGROUNDS, type ComposeField, type ComposeFields, type ComposeFormat } from "@/lib/club/compose-fields";
-import { GROWTH_PERIOD_MAX, GROWTH_SOURCE_MAX, KIND_TITLE_MAX, LOCATION_MAX, METRIC_NAME_MAX, METRIC_VALUE_MAX, OPEN_TO_KEYS, OPPORTUNITY_CATEGORIES, POLL_DURATIONS, type OpportunityCategory } from "@/lib/club/post-kinds";
-import { BACKGROUND_SWATCHES, backgroundCss, type BackgroundKey } from "@/lib/club/post-rules";
+import { GROWTH_PERIOD_MAX, GROWTH_SOURCE_MAX, KIND_TITLE_MAX, LOCATION_MAX, METRIC_NAME_MAX, METRIC_VALUE_MAX, OPEN_TO_KEYS, OPPORTUNITY_CATEGORIES, type OpportunityCategory } from "@/lib/club/post-kinds";
+import { BACKGROUND_SWATCHES, backgroundCss, NETWORK_POST_MAX_VIDEOS, POST_VIDEO_TYPES, type BackgroundKey } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_FEED_COPY, LINK_EXAMPLE } from "@/lib/i18n/dec17-network-feed";
 import { DEC19_NETWORK_COPY } from "@/lib/i18n/dec19-network";
+import { DEC22_NETWORK_COPY } from "@/lib/i18n/dec22-network";
 import { DEC17_OPPORTUNITIES_COPY } from "@/lib/i18n/dec17-network-opportunities";
 import { format as fill, plural } from "@/lib/i18n/format";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
 import { PhotoTray, type usePhotoDraft } from "./compose-photos";
 import { ComposerIcon } from "./composer-icon";
+import { MentionBox } from "./mention-box";
 import { VideoCover, type Cover } from "./video-cover";
 
 /**
@@ -26,7 +28,6 @@ import { VideoCover, type Cover } from "./video-cover";
 type Problem = { field: ComposeField; text: string } | null;
 
 const PALETTE: readonly BackgroundKey[] = [...FIRST_BACKGROUNDS, ...BACKGROUND_SWATCHES.filter((key): key is BackgroundKey => key !== "" && !FIRST_BACKGROUNDS.includes(key))];
-const DURATION_NAMES = { 24: "h24", 72: "h72", 168: "h168" } as const;
 const MAX_OPTIONS = 6;
 
 /** The options shown as needed; the others say "(optional)". */
@@ -39,7 +40,6 @@ export function ComposeForm({
   fields,
   set,
   problem,
-  editing,
   photos,
   picture,
   maxPhotos,
@@ -61,7 +61,6 @@ export function ComposeForm({
   fields: ComposeFields;
   set: (change: Partial<ComposeFields>) => void;
   problem: Problem;
-  editing: boolean;
   photos: ReturnType<typeof usePhotoDraft>;
   picture: ReturnType<typeof usePhotoDraft>;
   maxPhotos: number;
@@ -114,9 +113,24 @@ export function ComposeForm({
   const area = (label: string, placeholder: string, required = true) => (
     <div className="n17-field">
       <label htmlFor={`${id}-text`}>{label}</label>
-      <textarea id={`${id}-text`} value={fields.text} placeholder={placeholder} maxLength={text} aria-required={required || undefined} onChange={change("text")} {...marks("text")} />
-      <div className="n17-field-count">
-        {fields.text.length}/{text}
+      {/* @mentions (22 Dec 2026): "@" and a name suggests businesses. */}
+      <MentionBox
+        id={`${id}-text`}
+        value={fields.text}
+        onValue={(value) => set({ text: value })}
+        mentions={fields.mentions}
+        onMentions={(mentions) => set({ mentions })}
+        locale={locale}
+        placeholder={placeholder}
+        maxLength={text}
+        aria-required={required || undefined}
+        {...marks("text")}
+      />
+      <div className="n17-field-count n22-field-foot">
+        <span>{DEC22_NETWORK_COPY[locale].mention.hint}</span>
+        <span>
+          {fields.text.length}/{text}
+        </span>
       </div>
       {error("text")}
     </div>
@@ -142,8 +156,8 @@ export function ComposeForm({
           {area(copy.caption, copy.captionHint, false)}
           <FilePicker
             id={`${id}-media`}
-            label={addLimit > 1 ? several.label : copy.photos}
-            button={plural(copy.photosButton, addLimit)}
+            label={addLimit > 1 ? DEC22_NETWORK_COPY[locale].media.label : copy.photos}
+            button={addLimit > 1 ? DEC22_NETWORK_COPY[locale].media.button : plural(copy.photosButton, addLimit)}
             hint={
               <>
                 {addLimit > 1 ? (
@@ -151,17 +165,17 @@ export function ComposeForm({
                     <b>{several.several}</b> <span className="rgn-several-keys">{several.severalKeys}</span>
                   </span>
                 ) : null}
-                {plural(copy.photosHint, addLimit, { max: addLimit })}
+                {addLimit > 1 ? fill(DEC22_NETWORK_COPY[locale].media.hint, { max: addLimit, videos: NETWORK_POST_MAX_VIDEOS }) : plural(copy.photosHint, addLimit, { max: addLimit })}
               </>
             }
             icon="photo"
-            accept="image/*"
+            accept={addLimit > 1 ? `image/*,${POST_VIDEO_TYPES.join(",")}` : "image/*"}
             multiple={addLimit > 1}
             onFiles={onPhotos}
             marks={marks("media")}
           />
           {error("media")}
-          <PhotoTray draft={photos} max={maxPhotos} copy={photoCopy} />
+          <PhotoTray draft={photos} max={maxPhotos} copy={photoCopy} videoCopy={addLimit > 1 || photos.tiles.some((tile) => tile.video) ? DEC22_NETWORK_COPY[locale].media : undefined} />
         </>
       );
     case "video":
@@ -315,8 +329,6 @@ export function ComposeForm({
               <ComposerIcon name="more" /> {feed.pollAdd}
             </button>
           ) : null}
-          {/* A published poll keeps the end it got. */}
-          {editing ? null : choice("hours", copy.duration, fields.hours, POLL_DURATIONS.map((hours) => ({ value: hours as number, label: copy.durations[DURATION_NAMES[hours]] })), (hours) => set({ hours }))}
           <p className="n17-hint">{feed.pollNote}</p>
         </>
       );

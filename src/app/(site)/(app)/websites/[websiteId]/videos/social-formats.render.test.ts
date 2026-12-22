@@ -94,7 +94,10 @@ describe("how slides go to each platform", () => {
     expect(slidesNote("threads", 7, copy)).toBe(copy.slides.threads);
     expect(slidesNote("linkedin", 7, copy)).toBe(copy.slides.linkedin);
     expect(slidesNote("youtube", 7, copy)).toBe(copy.slides.youtube);
-    expect(slidesNote("pinterest", 7, copy)).toBeNull();
+    // Pinterest (22 Dec 2026): a carousel Pin of 5; the rest by hand.
+    expect(slidesNote("pinterest", 7, copy)).toBe(format(copy.slides.pinterest, { count: "7" }));
+    expect(slidesNote("pinterest", 5, copy)).toBeNull();
+    expect(slidesNote("tiktok", 7, copy)).toBeNull();
   });
 });
 

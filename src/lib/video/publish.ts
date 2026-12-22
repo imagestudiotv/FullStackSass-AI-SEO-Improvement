@@ -205,12 +205,13 @@ export async function platformData(platform: VideoPlatform, input: PlatformDataI
   const cover = format === "reel" && input.cover?.url ? input.cover : null;
   switch (platform) {
     case "pinterest":
-      // A video Pin (never a carousel or Story: VIDEO_PLATFORM_SPECS). bundle.social takes the board by its name.
+      // A video Pin, or (slides, social_formats_v2, 22 Dec 2026) a carousel Pin of the first 5 slides - one slide is an image Pin.
+      // Never a Story (VIDEO_PLATFORM_SPECS). bundle.social takes the board by its name.
       return {
         boardName: input.board,
         text: input.title.slice(0, VIDEO_PLATFORM_SPECS.pinterest.titleMax ?? 100),
         description: caption.slice(0, VIDEO_PLATFORM_SPECS.pinterest.captionMax),
-        uploadIds,
+        uploadIds: carousel ? splitSlides("pinterest", uploadIds).first : uploadIds,
         ...(input.link ? { link: input.link } : {}),
         ...(input.altText ? { altText: [...input.altText].slice(0, CAPABILITIES.pinterest.altText.max).join("") } : {}),
         ...(cover ? { thumbnail: cover.url } : {}),

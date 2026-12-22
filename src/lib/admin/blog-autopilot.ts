@@ -7,7 +7,7 @@ import { recordAdminAction } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/guard";
 import { isAiConfigured } from "@/lib/ai/client";
 import { cleanComparison, comparisonKey, comparisonTitleMismatch, readComparison, type ArticleType, type ComparisonBrief } from "@/lib/blog/autopilot/comparison-brief";
-import { REWRITE_BATCH_TRIGGER, REWRITE_TRIGGER, startAutopilotRun } from "@/lib/blog/autopilot/run";
+import { REWRITE_BATCH_TRIGGER, REWRITE_TRIGGER, startAutopilotRun, TRANSLATION_TRIGGER } from "@/lib/blog/autopilot/run";
 import { AUTOPILOT_AUTHORS, type AutopilotAuthor } from "@/lib/blog/authors";
 import { SuggestError, suggestTopics } from "@/lib/blog/autopilot/suggest";
 import {
@@ -242,8 +242,8 @@ export async function getBlogAutopilotAdmin(): Promise<AdminAutopilot> {
     .select({ run: blogAutopilotRuns, topic: blogAutopilotTopics.topic })
     .from(blogAutopilotRuns)
     .leftJoin(blogAutopilotTopics, eq(blogAutopilotTopics.id, blogAutopilotRuns.topicId))
-    // The rewrite tool keeps its batches and rewrites in the same table (lib/blog/rewrite/store.ts): not the autopilot's runs.
-    .where(not(inArray(blogAutopilotRuns.trigger, [REWRITE_BATCH_TRIGGER, REWRITE_TRIGGER])))
+    // The rewrite tool keeps its batches and rewrites in the same table (lib/blog/rewrite/store.ts), and the translations panel its AI drafts (lib/blog/translation-jobs.ts): not the autopilot's runs.
+    .where(not(inArray(blogAutopilotRuns.trigger, [REWRITE_BATCH_TRIGGER, REWRITE_TRIGGER, TRANSLATION_TRIGGER])))
     .orderBy(desc(blogAutopilotRuns.startedAt))
     .limit(14);
   return {

@@ -30,6 +30,7 @@ import { communityOf } from "@/lib/social/mention";
 import { isSocialPlatform, PLATFORMS } from "@/lib/social/platforms";
 
 import { discussionUrl, latest, pasteText, platformName, postedLink, stageOf, whereOf, type AccountView, type SuggestionView } from "./opportunities";
+import { NetworkShareCard } from "../videos/network-share-card";
 import { BoardReminder, PinAltField, PinBoardField, PinBoardPicker } from "../videos/social-formats";
 import { Ago, atTime, CopyTextButton, PlatformTile, postLabel, useOneClickPost, useSocialAction, type T } from "./social-shared";
 
@@ -367,6 +368,9 @@ function Review({
             />
           </div>
         ) : null}
+
+        {/* RepGet Network as a place to publish (client, 22 Dec 2026): an own post, never a reply in someone's discussion. */}
+        {suggestion.kind === "post" ? <NetworkShareCard websiteId={websiteId} source="social" sourceId={suggestion.id} body={body} canEdit={canEdit} locale={locale} /> : null}
 
         {stage === "scheduled" && suggestion.scheduledFor ? (
           <div className="space-y-3 rounded-lg border bg-muted/40 p-3">

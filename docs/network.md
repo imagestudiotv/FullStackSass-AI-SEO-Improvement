@@ -210,6 +210,9 @@ backfill only runs when an administrator presses its button.
   like" (`businesses-carousel.tsx`, `lib/club/businesses.ts`) once after the 5th post of the
   unfiltered feed, and the ad that would sit there moves one post down. A post's discussion page
   carries the unit under the thread. Comments in the feed open in place (`thread-actions.ts`).
+  The carousel shows at least 4 cards (`carouselBusinesses`, 22 Dec 2026): while there are fewer
+  Business profiles than that, the empty places go to other listed members, ones the viewer does
+  not follow first; never the profile acted as.
 - **Team upvotes** go to every visible profile created in the last 7 days (backfilled ones
   included), one team profile a day, the active blog profiles in their order (at most 3 -
   RepGet, Dumitru Culiuc, Image Studio; `TEAM_UPVOTERS`).
@@ -602,3 +605,130 @@ the cards include them. Reputation, streaks, achievements, the order of "Recomme
 
 **Phones**: the fixed bottom bar's room is under the site's footer (`shell.css`), not between the page and the
 footer; "Recommended / Latest" stands beside "Community feed".
+
+## Daniel's ticket of 22 Dec 2026
+
+### Polls never close
+
+"Pool votes should not having expiring vote time. Make sure also old pool can be voted for unlimited time." A poll
+takes votes for as long as its post is live (`polls.ts` `votePoll` has no time check). The post window has no
+"Voting duration" any more and no card says "Voting closes". Migration `0136_network_polls_open` clears the end of
+the polls published between 16 and 22 Dec 2026 (`club_polls.ends_at` stays in the table, always null; safe to run
+twice). A poll can still be edited only until its first vote.
+
+### Editing only in the first 30 minutes
+
+"Posts can be edited within 30 minutes, after this period clients can't edit posts anymore." `config.ts`
+`NETWORK_POST_EDIT_MINUTES` (30), rule in `edit-window.ts` (pure): open while `now < created_at + 30 min`; an edit
+does not move the window. The server refuses later edits of every kind (`feed.ts` `updatePost`, `kind-posts.ts`
+`updateKindPost`: error `edit_closed`, after the ownership check, before a poll's "nobody voted yet" check), and the
+post window says so (`DEC22_NETWORK_COPY.edit.closed`, 6 languages). The post's "..." menu offers "Edit post" only
+inside the window, with "You can edit it for N more minutes." under it (worked out when the menu opens). An
+administrator's remove/restore is not limited.
+
+### The new "Find us on RepGet Network" badge
+
+"For future mentions we need to update our graphic, this current already shared don't remove - we need to make the
+'R' our favicon." `badge-markup.ts`: `badgeMarkup` (offered on /network/link from now on) draws RepGet's mark
+(traced from the logo, `BRAND_MARK_PATHS`, the brand orange gradient) as an inline SVG in place of the orange letter
+R; the words, the sizes, the link (`/@handle`, `rel="nofollow"`) and the arrow stay. It loads nothing (no image, no
+script), so it works on any website. `classicBadgeMarkup` is the former snippet, byte for byte (tested): the copies
+already on websites are theirs and keep working, and the weekly badge check finds both (`badge-rules.ts`: any link
+to repget.com). The in-app tiles (`pay/badge-tiles.tsx`) show the same mark.
+
+### @mentions
+
+"Mention other businesses by typing @business name, it searches once you start writing, same as Facebook."
+
+- **Typing** (`components/network/mention-box.tsx`, in the post window's main text of every format and in the comment and
+  reply boxes): "@" and a letter (at the start or after a space, up to 3 words) asks `GET /api/network/mention?q=`
+  (signed-in only, search limit per visitor) after 220 ms; up to 8 visible, listed businesses whose name or a word of it,
+  or whose handle, starts with what was typed. Up/Down, Enter or Tab, Escape (closes the list only), click or tap. The box
+  shows "@Business name"; the chosen ones are kept beside the text (`ComposeFields.mentions`) and sent as tokens.
+- **Stored** in the text as `@[Business name](<profile id>)` (`mention-rules.ts`). Before saving, the server rewrites
+  every token (`mentions.ts` `cleanMentions`, in `createPost`, `updatePost`, `createKindPost`, `updateKindPost`,
+  `addComment`): the name becomes the profile's real one; a hidden, removed, unlisted or unknown profile, or one past
+  `MENTIONS_MAX` (10 different businesses), becomes plain "@name". A token typed by hand cannot put one name on another
+  business's link.
+- **Shown** as a link (`post-text.tsx`, class `post-mention`) to `/network/m/<id>?l=<locale>`, which redirects (307,
+  noindex) to the business's current `/@handle`, or to Explore when it cannot be shown: renames and new handles never break
+  it. Search rows, the post page's description and Admin's top posts show "@name" (`mentionsToPlain`). "See more" never
+  cuts a token.
+- **Told**: a notification of kind `mention` ("{name} mentioned you", in a post / in a comment) to each mentioned
+  business, once per post or comment (dedupe key `mention:post:<id>` / `mention:comment:<id>`; an edit within the 30
+  minutes tells only new ones), never to profiles of the writer's own account. The Network has no blocking between
+  businesses; hidden and removed profiles are left out.
+
+### Tagging businesses on a post
+
+"To be possible to tag persons in the network. So it shows for example imagestudio & dumitruculiuc like on other
+socials." Migration `0137_network_post_tags` (table `club_post_tags`, `src/lib/db/club-dec22-tables.ts`).
+
+- **The post window** (`compose-tags.tsx`, every format, members only): "Tag businesses", a search with the @mention
+  suggestions, chips with x, up to `TAGS_MAX` (10). Sent as `tagIds`; `feed-actions.ts` saves them after the post
+  (`post-tags.ts` `setPostTags`: only visible, listed businesses, never the author, in the chosen order; an edit
+  replaces the list).
+- **The post's head** (`post-tags.tsx` `TaggedNames`, also in the preview): "Image Studio & Dumitru Culiuc",
+  "A, B & C", "A, B, C & D"; more than 3: "A, B, C & 2 more", which opens the whole list. Each name links to the
+  profile. Read with every post (`feed.ts` `tagsJson`): visible profiles whose tag is on.
+- **Told**: a notification `tag` ("{name} tagged you in a post") to each newly tagged business, once per post, never to
+  the author's own profiles.
+- **Taking a tag off**: a tagged business (any profile of its account) has "Remove my tag" in the post's menu
+  (`removeTagAction`). The row keeps `removed_at`, so the author's next edit does not put it back.
+
+### Photos and videos in the same post
+
+"To be possible adding in the same post photos and videos." Migration `0138_network_mixed_media` adds
+`club_post_images.kind` (`photo` by default, so every older row stays a photo; `video`).
+
+- **The rule** (`post-rules.ts`): a post's list holds up to `NETWORK_POST_MAX_IMAGES` (10) items in the order chosen, at
+  most `NETWORK_POST_MAX_VIDEOS` (2) of them videos; both are constants Daniel may change. A video item must be a video
+  file of the member's own upload folder (`feed-actions.ts` `mediaIsTheirs`); its still and size are read from its own
+  address (`post-video.ts` `videoStill`), never taken from the browser. `club_posts.image_url` keeps the first photo
+  (`firstPhoto`); a list of videos only has none. The Video format is unchanged: one video with its chosen cover, alone.
+- **Admin's switch** `network_multi_photo` works as before: off, a post has one item and the Photo format takes photos
+  only; on, the Photo format says "Choose photos or videos" and also takes MP4, MOV or WebM videos of up to 50 MB
+  (chosen, dropped or pasted), uploaded like the Video format's video (`post-video-upload.ts`, with its automatic
+  still).
+- **The post window** (`compose-photos.tsx`): a video's tile shows its still or first picture, a "Video" mark and
+  "Uploading the video..." while it uploads (no percentage: the upload does not report one); it moves, gets alt text and
+  is removed like a photo. The live preview draws the same gallery.
+- **The feed** (`post-gallery.tsx`): the same layouts as photos; a video's tile shows its still (or the first picture
+  the browser draws) with a play mark; nothing plays by itself. The lightbox plays it with its controls; there a swipe
+  or an arrow key on the video works the video, not the lightbox.
+- **Deleting a post** (`post-files.ts`): the videos of its list go with their stills, as the Video format's video.
+- **Not built**: a chosen cover for a video inside a mixed post (it uses the automatic still, or the first picture).
+
+### Automatic comments from the team profiles
+
+"To add auto comments from our 3 profiles on each repget network post, but just do it randomly time, 1 in about
+15-28min, a second one in about 1.5-4, and third one 4.4-7 hours so they all look natural." Migration
+`0139_network_team_comments` (table `club_team_comments`, `src/lib/db/club-dec22-tables.ts`).
+
+- **Admin switch** `network_team_comments` (Admin -> Growth Club, "Automatic comments from the team profiles", next to
+  the multi-photo switch): OFF by default (a missing row is off). Off, nothing is queued; every step of a run asks
+  again, so turning it off stops the runs under way.
+- **When**: every post published through the post window (`feed-actions.ts` `publishFeedPostAction`, `actions.ts`
+  `publishPostAction`) calls `scheduleTeamComments` (`team-comments.ts`), which queues `club/post.team-comments` (event
+  id per post). Posts written by other code (for example RepGet's own social publishing) get comments only if that code
+  calls `scheduleTeamComments` too.
+- **The job** (`src/inngest/functions/club-team-comments.ts`): `plan` -> `write` -> for each comment `sleepUntil` its
+  time -> `comment-N`. The plan picks up to three different team profiles (the active blog profiles' visible Network
+  profiles, at most `TEAM_UPVOTERS`) in a random order and a uniform random time in each window
+  (`team-comment-rules.ts` `TEAM_COMMENT_WINDOWS`: 15-28 min, 90-240 min, 264-420 min after the post's `created_at`),
+  stored in `club_team_comments`, so a replay reads them back.
+- **Skipped**: a post of a team profile; a post of a business of the same account as a team profile (that profile is
+  left out, and with none left the post is skipped); polls (our choice: a comment that does not answer the question
+  reads oddly, and answering means voting, which the team does not do by itself); a post with almost nothing to read
+  (fewer than 3 words in its title, text and pictures' alt text: a comment could only guess); a post removed, deleted
+  or whose business is hidden (checked at the plan and again before each comment).
+- **Writing**: one AI call per post (`askClaude`, `MODELS.GENERATION` = Claude Opus 5.5, effort low) writes the
+  comments, one per planned profile, in the post's language: 1-2 short sentences about something specific in the post,
+  different from each other, no hashtags, links or @mentions, no sales talk, never a made-up experience. Each answer
+  is checked (`checkedTeamComment`: 20-280 characters, no address, @ or hashtag, no sales words); one that fails is
+  not posted (its row is skipped "no_text"). Its cost is recorded in Admin -> Spending as `network_team_comments`.
+  Without `ANTHROPIC_API_KEY` nothing is written and nothing posted.
+- **Posting** (`postTeamComment`): with the row locked, once: the comment goes through `addComment` (mentions,
+  the "comment" notification to the post's business) but not the members' daily limit (`team: true`); the row keeps
+  `comment_id`, or `skipped` with the reason (off, gone, no_text, profile). A retried or replayed step finds the row
+  done and posts nothing.

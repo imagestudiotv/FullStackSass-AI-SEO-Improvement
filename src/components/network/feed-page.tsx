@@ -101,6 +101,7 @@ async function SponsoredSlot({ locale, viewer, here, entry }: { locale: Locale; 
         following={marks.following.has(post.author.id)}
         own={marks.own.has(post.author.id)}
         manage={marks.manage.has(post.author.id)}
+        accountProfiles={marks.manage}
         signIn={viewer.signedIn ? null : signInHref(here)}
         badge={<SponsoredChip label={entry.label} locale={locale} />}
         sponsored

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { requestClubBackfill, setClubPostRemoved, setClubProfileRemoved, setForceNofollow, setMultiPhoto } from "@/lib/admin/growth-club";
+import { requestClubBackfill, setClubPostRemoved, setClubProfileRemoved, setForceNofollow, setMultiPhoto, setTeamComments } from "@/lib/admin/growth-club";
 
 /** The one switch: every Network link nofollow (Daniel, 2026-12-04). */
 export function NofollowSwitch({ enabled, changed }: { enabled: boolean; changed: string }) {
@@ -65,13 +65,51 @@ export function MultiPhotoSwitch({ enabled, changed }: { enabled: boolean; chang
           </h2>
           <p className="text-sm text-muted-foreground">
             On: members pick or drop up to 10 photos per post (compressed in the browser, stored as WebP with a thumbnail) and the feed shows them as a gallery with a
-            lightbox. Off: one photo per post, as before. Posts already made keep their photos either way. Needs migration 0117.
+            lightbox; since 22 Dec 2026 up to 2 of the 10 may be videos (MP4, MOV or WebM, up to 50 MB; needs migration 0138). Off: one photo per post, as before.
+            Posts already made keep their photos and videos either way. Needs migration 0117.
           </p>
           <p className="text-xs text-muted-foreground">{changed}</p>
         </div>
         <label className="flex items-center gap-3 text-sm font-medium">
           <Switch checked={enabled} onCheckedChange={toggle} disabled={pending} aria-describedby={`${id}-heading`} />
           {enabled ? "On (up to 10)" : "Off (one photo)"}
+        </label>
+      </div>
+    </section>
+  );
+}
+
+/** The team profiles' automatic comments on new posts (Daniel, 22 Dec 2026): off by default. */
+export function TeamCommentsSwitch({ enabled, changed }: { enabled: boolean; changed: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const id = useId();
+  const toggle = (on: boolean) =>
+    start(async () => {
+      const result = await setTeamComments(on).catch(() => null);
+      if (!result) return void toast.error("The server did not finish this. Try again.");
+      if (!result.ok) toast.error(result.error);
+      else toast.success(result.data.enabled ? "The team profiles now comment on new posts" : "The team profiles no longer comment by themselves");
+      router.refresh();
+    });
+  return (
+    <section aria-labelledby={`${id}-heading`} className="rounded-xl border bg-card">
+      <div className="flex flex-wrap items-start justify-between gap-4 px-4 py-4 sm:px-5">
+        <div className="min-w-0 space-y-1">
+          <h2 id={`${id}-heading`} className="font-medium">
+            Automatic comments from the team profiles
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            On: on every new post (not a poll, not a team profile&apos;s own post, not a business of the same account as a team profile), three different team profiles
+            each post one short comment written by AI: the first 15-28 minutes after publishing, the second after 1.5-4 hours, the third after 4.4-7 hours. One AI
+            call per post (Claude Opus 5.5, low effort; estimated at a few US cents, not yet measured), shown in Spending as network_team_comments. A post removed or deleted meanwhile gets nothing more;
+            turning this off stops the runs under way. Needs migration 0139. Off: nothing is queued.
+          </p>
+          <p className="text-xs text-muted-foreground">{changed}</p>
+        </div>
+        <label className="flex items-center gap-3 text-sm font-medium">
+          <Switch checked={enabled} onCheckedChange={toggle} disabled={pending} aria-describedby={`${id}-heading`} />
+          {enabled ? "On" : "Off"}
         </label>
       </div>
     </section>

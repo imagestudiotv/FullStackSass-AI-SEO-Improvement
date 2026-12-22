@@ -42,8 +42,9 @@ export async function deletePostFiles(postId: string, executor: Executor = db): 
       return Boolean(path && !path.includes("..") && path.startsWith(`network/posts/${post.profileId}/`));
     };
     const images = [...new Set([post.imageUrl, post.videoCoverUrl, ...photos.flatMap((photo) => [photo.url, photo.thumbUrl])])].filter((url): url is string => Boolean(url && ours(url)));
-    const video = post.videoUrl && videoFilePath(post.videoUrl, videoFolder(post.profileId)) ? post.videoUrl : null;
-    const files = [...images, ...(video ? [video] : [])];
+    // The Video format's video and (22 Dec 2026) the videos of a mixed list; a video item's still goes with it.
+    const videos = [...new Set([post.videoUrl, ...photos.map((photo) => photo.url)])].filter((url): url is string => Boolean(url && videoFilePath(url, videoFolder(post.profileId))));
+    const files = [...images, ...videos];
     if (files.length === 0) return 0;
     const others = await executor
       .select({ imageUrl: clubPosts.imageUrl, videoUrl: clubPosts.videoUrl, videoCoverUrl: clubPosts.videoCoverUrl, url: clubPostImages.url, thumbUrl: clubPostImages.thumbUrl })
@@ -61,9 +62,11 @@ export async function deletePostFiles(postId: string, executor: Executor = db): 
     const free = images.filter((url) => !used.has(url));
     // deleteArticleImage takes a photo's smaller copy with it.
     for (const url of free) await deleteArticleImage(url);
-    if (!video || used.has(video)) return free.length;
-    const still = videoStill(video);
-    const gone = [video, ...(still ? [still.url] : [])];
+    const gone = videos.filter((video) => !used.has(video)).flatMap((video) => {
+      const still = videoStill(video);
+      return [video, ...(still ? [still.url] : [])];
+    });
+    if (gone.length === 0) return free.length;
     await deleteVideoFiles(videoFolder(post.profileId), gone);
     return free.length + gone.length;
   } catch (error) {

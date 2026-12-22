@@ -30,6 +30,7 @@ import type { VideoSettings } from "@/lib/video/settings";
 import { cleanTags, parseTags, suggestedTags, tagsLength, YOUTUBE_TAGS_MAX } from "@/lib/video/youtube-tags";
 
 import { downloadUrl, manualPlatforms, openPlatformUrl, platformText, postedOn } from "./logic";
+import { NetworkShareCard } from "./network-share-card";
 import { reelFrames } from "./preview";
 import { BoardReminder, formatsErrorText, PinAltField, PinBoardField, PinBoardPicker, SlideshowDownload, slidesNote } from "./social-formats";
 import { errorText, isPostingNote, noteText, opportunitiesHref, platformName, startWith, type IdeaView, type Run, type T, type VideoAccountView, xWords } from "./shared";
@@ -312,6 +313,7 @@ export function PublishPopup(props: {
                 </Button>
               </div>
             )}
+            {mode !== "save" && files && !making ? <NetworkShareCard websiteId={websiteId} source="video" sourceId={idea.id} carousel={idea.format === "carousel"} canEdit={canEdit} locale={props.locale} /> : null}
           </section>
         </div>
 

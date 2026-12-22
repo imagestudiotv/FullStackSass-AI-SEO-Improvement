@@ -70,7 +70,7 @@ describe("the public Impact report", () => {
       "228,050 17 of 20 posts reporting",
       "16,124 3,554 from external posts",
       "6.81% 13 eligible social posts",
-      "6 6 external articles",
+      "6 External engagement: 6",
       "0 of 20 social posts linked · 0 with supporting evidence · 6 article links",
       "20 posts · 20 profiles",
       "11.9%",
@@ -82,6 +82,22 @@ describe("the public Impact report", () => {
       "Report snapshot · 2026-12-18 · RGI-HORA-2026",
     ])
       expect(page, part).toContain(part);
+  });
+
+  it.each(LOCALES)("%s: shows the social figures first and the counts row just above By publisher (client, 22 Dec 2026)", (locale) => {
+    const html = render(sample, "overview", locale);
+    const copy = IMPACT_COPY[locale];
+    const at = (needle: string) => {
+      const index = html.indexOf(needle);
+      expect(index, needle).toBeGreaterThan(-1);
+      return index;
+    };
+    const cards = at(`>${copy.cards.views}`);
+    const strip = at('class="strip"');
+    const publisher = at(`>${copy.publisher.title}<`);
+    expect(cards).toBeLessThan(strip);
+    expect(strip).toBeLessThan(publisher);
+    expect(html.slice(strip, publisher)).toContain(copy.strip.publications);
   });
 
   it("says in every section that the sample is made up, in every language", () => {

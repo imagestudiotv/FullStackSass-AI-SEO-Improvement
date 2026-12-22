@@ -10,6 +10,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_FEED_COPY } from "@/lib/i18n/dec17-network-feed";
 import { DEC17_OPPORTUNITIES_COPY } from "@/lib/i18n/dec17-network-opportunities";
+import { DEC22_NETWORK_COPY } from "@/lib/i18n/dec22-network";
 import { format as fill } from "@/lib/i18n/format";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
@@ -19,6 +20,7 @@ import type { PhotoTile } from "./compose-photos";
 import { Icon } from "./icon";
 import { GrowthFeature, IntroFeature, LaunchFeature, OpportunityFeature } from "./post-feature";
 import { PostGallery } from "./post-gallery";
+import { TaggedNames } from "./post-tags";
 
 /**
  * The post window's live preview (16 Dec 2026 design richPost): the post as
@@ -33,7 +35,6 @@ export function ComposePreview({
   photos,
   picture,
   video,
-  editing,
 }: {
   locale: Locale;
   format: ComposeFormat;
@@ -44,7 +45,6 @@ export function ComposePreview({
   picture: PhotoTile[];
   /** `cover`: the chosen cover's picture; null: the automatic one. */
   video: { preview: string | null; name: string | null; cover: string | null } | null;
-  editing: boolean;
 }) {
   const feed = FEED_COPY[locale];
   const name = author?.name ?? feed.composer.yourProfile;
@@ -60,7 +60,10 @@ export function ComposePreview({
             </span>
           )}
           <div className="grow">
-            <div className="post-author">{name}</div>
+            <div className="post-author">
+              {name}
+              <TaggedNames tags={(fields.tags ?? []).map((tag) => ({ id: tag.id, handle: "", businessName: tag.name }))} locale={locale} link={false} />
+            </div>
             <div className="post-meta">
               {author ? <span className="post-meta-handle">@{author.handle}</span> : null}
               <span>
@@ -71,7 +74,7 @@ export function ComposePreview({
           </div>
           <span className="chip neutral">{feed.card.you}</span>
         </div>
-        <PreviewBody locale={locale} format={format} fields={fields} name={name} photos={photos} picture={picture} video={video} editing={editing} />
+        <PreviewBody locale={locale} format={format} fields={fields} name={name} photos={photos} picture={picture} video={video} />
       </div>
       <div className="post-footer" aria-hidden="true">
         <span className="post-action">
@@ -95,9 +98,13 @@ export function ComposePreview({
   );
 }
 
-const tileImage = (tile: PhotoTile): PostImage => ({ url: tile.preview, thumbUrl: null, width: tile.image?.width ?? null, height: tile.image?.height ?? null, alt: tile.alt || null });
+/** A tile as the gallery draws it; a video (22 Dec 2026) with its still once stored, else from the file itself. */
+const tileImage = (tile: PhotoTile): PostImage =>
+  tile.video
+    ? { url: tile.image?.url ?? tile.preview, thumbUrl: tile.image?.thumbUrl ?? null, width: tile.image?.width ?? null, height: tile.image?.height ?? null, alt: tile.alt || null, kind: "video" }
+    : { url: tile.preview, thumbUrl: null, width: tile.image?.width ?? null, height: tile.image?.height ?? null, alt: tile.alt || null };
 
-function PreviewBody({ locale, format, fields, name, photos, picture, video, editing }: { locale: Locale; format: ComposeFormat; fields: ComposeFields; name: string; photos: PhotoTile[]; picture: PhotoTile[]; video: { preview: string | null; name: string | null; cover: string | null } | null; editing: boolean }) {
+function PreviewBody({ locale, format, fields, name, photos, picture, video }: { locale: Locale; format: ComposeFormat; fields: ComposeFields; name: string; photos: PhotoTile[]; picture: PhotoTile[]; video: { preview: string | null; name: string | null; cover: string | null } | null }) {
   const copy = DEC17_FEED_COPY[locale];
   const words = copy.preview;
   const body = fields.text.trim();
@@ -118,7 +125,7 @@ function PreviewBody({ locale, format, fields, name, photos, picture, video, edi
           {text(words.caption)}
           {photos.length ? (
             <div inert>
-              <PostGallery images={photos.map(tileImage)} copy={DEC12_NETWORK_COPY[locale].gallery} fallbackAlt={FEED_COPY[locale].composer.selectedPhoto} />
+              <PostGallery images={photos.map(tileImage)} copy={DEC12_NETWORK_COPY[locale].gallery} fallbackAlt={FEED_COPY[locale].composer.selectedPhoto} media={DEC22_NETWORK_COPY[locale].media} />
             </div>
           ) : (
             <div className="n17-feature">
@@ -192,11 +199,6 @@ function PreviewBody({ locale, format, fields, name, photos, picture, video, edi
               </span>
             ))}
           </div>
-          {editing ? null : (
-            <p className="n17-feature-note">
-              {copy.fields.duration}: {copy.fields.durations[fields.hours === 72 ? "h72" : fields.hours === 168 ? "h168" : "h24"]}
-            </p>
-          )}
         </div>
       );
     }

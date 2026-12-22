@@ -93,3 +93,10 @@ The category `made-with-repget` (migration 0129) shows articles RepGet wrote for
 - Posting is one function, `postOwnArticle` (`src/lib/blog/made-with/post.ts`), separate from the button. It writes a normal post and publishes the source article with the post's address in one transaction, once (`blog_own_articles`). Later edits of the post are kept.
 - Only this category may link to other websites (`outsideLinksAllowed` in `src/lib/blog/made-with/category.ts`). The blog's automatic writer and rewriter leave it alone.
 - The same page has the switch **repget.com in the Partner Network**, off by default. While it is on, "posted to this category" counts as this one website's publishing connection (`src/lib/blog/made-with/network-connection.ts`); every other rule of the network applies as usual.
+
+## Views (client, 22 Dec 2026)
+
+- **On the post**: "N views" beside "7 min read" (`components/blog-article.tsx`), compact ("1.2K views") and in the post's language (`lib/blog/locale.ts` `blogViewsLabel`). Hidden while a post has 0. Each language is its own post and its own count. Admin -> Blog lists them in a **Views** column.
+- **What counts** (`src/lib/blog/views.ts`): the page open in a browser. The post page is the same for everyone; once open, `components/blog-view-counter.tsx` calls `countBlogView` (`lib/blog/view-actions.ts`). Crawlers that run no script, link prefetches and link previews are never counted; a request whose browser string is a robot's, or empty, is refused, and so is a draft.
+- **Once per visitor per post a day (UTC)**: a keyed hash of the day, the post, the visitor's address (as `lib/visitor-key.ts` sees it) and the browser string, in `blog_post_view_keys` (shared with the /discover profiles, kept two days). No address, no cookie: nothing needs consent.
+- **Storage**: `blog_post_reads` (post, day, views), migration `0140_blog_post_reads` - apart from `blog_post_views`, which counts the /discover profile pages, so neither number includes the other. Counting starts when the release is live: earlier visits are not known.

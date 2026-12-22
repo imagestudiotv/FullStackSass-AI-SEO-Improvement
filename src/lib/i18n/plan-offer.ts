@@ -55,6 +55,8 @@ export type PlanOfferCopy = {
   /** Short, for the dialog's title: "Starter · €49/mo". */
   perMonthShort: string;
   choose: string;
+  /** A trial plan's card button (client, 22 Dec 2026): "Start 3-day free trial". {days}: TRIAL_DAYS. */
+  trialCta: string;
   statArticles: string;
   statPosts: string;
   /** "Included in Starter" / "Everything in Grow, plus" / "Everything in Grow". */
@@ -90,6 +92,7 @@ const en: PlanOfferCopy = {
   perMonth: "/ month",
   perMonthShort: "/mo",
   choose: "Choose {plan}",
+  trialCta: "Start {days}-day free trial",
   statArticles: "SEO articles / mo",
   statPosts: "Social posts / mo",
   includedIn: "Included in {plan}",
@@ -197,6 +200,7 @@ const es: PlanOfferCopy = {
   perMonth: "/ mes",
   perMonthShort: "/mes",
   choose: "Elegir {plan}",
+  trialCta: "Empezar prueba gratis de {days} días",
   statArticles: "Artículos SEO / mes",
   statPosts: "Publicaciones en redes / mes",
   includedIn: "Incluido en {plan}",
@@ -304,6 +308,7 @@ const fr: PlanOfferCopy = {
   perMonth: "/ mois",
   perMonthShort: "/mois",
   choose: "Choisir {plan}",
+  trialCta: "Essai gratuit de {days} jours",
   statArticles: "Articles SEO / mois",
   statPosts: "Publications sociales / mois",
   includedIn: "Inclus dans {plan}",
@@ -411,6 +416,7 @@ const it: PlanOfferCopy = {
   perMonth: "/ mese",
   perMonthShort: "/mese",
   choose: "Scelga {plan}",
+  trialCta: "Prova gratis per {days} giorni",
   statArticles: "Articoli SEO / mese",
   statPosts: "Post social / mese",
   includedIn: "Incluso in {plan}",
@@ -518,6 +524,7 @@ const de: PlanOfferCopy = {
   perMonth: "/ Monat",
   perMonthShort: "/Monat",
   choose: "{plan} wählen",
+  trialCta: "{days} Tage kostenlos testen",
   statArticles: "SEO-Artikel / Monat",
   statPosts: "Social-Beiträge / Monat",
   includedIn: "In {plan} enthalten",
@@ -625,6 +632,7 @@ const ro: PlanOfferCopy = {
   perMonth: "/ lună",
   perMonthShort: "/lună",
   choose: "Alegeți {plan}",
+  trialCta: "Testați gratuit {days} zile",
   statArticles: "Articole SEO / lună",
   statPosts: "Postări sociale / lună",
   includedIn: "Inclus în {plan}",

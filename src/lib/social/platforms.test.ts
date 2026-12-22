@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { checkDraft, isOwnLink, isRepeat, isSimilar, linksIn, looksCorrupt, mayLink, namesBrand, postingTime, replyText } from "./rules";
-import { cleanUsername, composeUrl, replyUrl, threadFromUrl } from "./platforms";
+import { cleanUsername, composeUrl, PLATFORMS, replyUrl, threadFromUrl } from "./platforms";
 
 describe("threadFromUrl", () => {
   it.each([
@@ -126,6 +126,18 @@ describe("the anti-ban rules", () => {
   it("hold every platform to its length", () => {
     expect(checkDraft({ platform: "x", body: "a".repeat(281) }, { ...site, warmup: false })).toEqual({ ok: false, reason: "too long" });
     expect(checkDraft({ platform: "bluesky", body: "a".repeat(300) }, { ...site, warmup: false })).toEqual({ ok: true });
+  });
+
+  it("keep Quora replies short (client, 22 Dec 2026: long ones risk a ban)", () => {
+    expect(PLATFORMS.quora.maxLength).toBe(900);
+    const words = (count: number) => Array.from({ length: count }, (_, i) => (i % 2 ? "light" : "soft")).join(" ");
+    // 120 words with a disclosure sentence still fit; the old 80-250-word answers do not.
+    const reply = replyText(words(120), "Disclosure: I run Image Studio, so I am biased.", site)!;
+    expect(checkDraft({ platform: "quora", body: reply }, { ...site, warmup: false })).toEqual({ ok: true });
+    expect(checkDraft({ platform: "quora", body: words(200) }, { ...site, warmup: false })).toEqual({ ok: false, reason: "too long" });
+    expect(checkDraft({ platform: "quora", body: "a".repeat(901) }, { ...site, warmup: false })).toEqual({ ok: false, reason: "too long" });
+    // Other platforms keep their limits.
+    expect(PLATFORMS.reddit.maxLength).toBe(4000);
   });
 
   it("name the business in a reply only where it says it is the writer's own", () => {

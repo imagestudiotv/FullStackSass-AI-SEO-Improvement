@@ -80,7 +80,7 @@ vi.mock("@/lib/club/promotions", () => ({
     return [];
   },
 }));
-vi.mock("@/lib/club/businesses", () => ({ businessesYouMightLike: async () => [] }));
+vi.mock("@/lib/club/businesses", () => ({ businessesYouMightLike: async () => [], carouselBusinesses: async () => [] }));
 vi.mock("@/lib/club/rail-data", () => ({ safeMemberRail: async () => null }));
 vi.mock("@/lib/club/rankings", () => ({ NO_SIDE_BOXES: { discover: [], top: [] }, loadSideBoxes: async () => ({ discover: [], top: [] }) }));
 vi.mock("@/lib/club/profiles", () => ({
@@ -300,19 +300,19 @@ describe("the cards of the new kinds", () => {
     expect(html).not.toContain('class="linkpreview"');
   });
 
-  it("a poll says when it closes, and shows the results to everyone afterwards", async () => {
-    const poll = { options: ["One", "Two"], counts: [1, 3], total: 4, mine: null, author: false, endsAt: "2026-12-17T10:00:00.000Z", closed: false };
+  it("a poll never says it closes: choices until one votes, then the results (22 Dec 2026)", async () => {
+    const poll = { options: ["One", "Two"], counts: [1, 3], total: 4, mine: null, author: false };
     data.posts = [post(1, { kind: "poll", body: "Which one?" })];
     data.polls = new Map([[post(1).id, poll]]);
     const open = await render(FeedPage({ locale: "en", search: { filter: "poll" } }));
     expect(count(open, "Which one?")).toBe(1);
     expect(count(open, 'class="poll-choice"')).toBe(2);
-    expect(open).toContain("17 Dec");
-    data.polls = new Map([[post(1).id, { ...poll, closed: true }]]);
-    const closed = await render(FeedPage({ locale: "en", search: { filter: "poll" } }));
-    expect(closed).not.toContain('class="poll-choice"');
-    expect(closed).toContain("<b>75%</b>");
-    expect(closed).toContain(DEC17_FEED_COPY.en.cards.pollClosed);
+    expect(open).not.toContain("Voting clos");
+    expect(open).not.toContain(" UTC");
+    data.polls = new Map([[post(1).id, { ...poll, mine: 1 }]]);
+    const voted = await render(FeedPage({ locale: "en", search: { filter: "poll" } }));
+    expect(voted).not.toContain('class="poll-choice"');
+    expect(voted).toContain("<b>75%</b>");
   });
 });
 
@@ -336,7 +336,7 @@ describe("the post window", () => {
       opportunity: ["-category", "-title", "-text", "-location"],
       launch: ["-title", "-text", "-link"],
       growth: ["-title", "-text", "-period", "-metric1", "-value1", "-metric2", "-value2", "-trend", "-source", "-link"],
-      poll: ["-text", "-option0", "-option1", "-option2", "-option3", "-hours"],
+      poll: ["-text", "-option0", "-option1", "-option2", "-option3"],
     };
     for (const [format, names] of Object.entries(fields)) {
       const window = open(newStart(format as "photo"));
@@ -361,7 +361,8 @@ describe("the post window", () => {
     expect(edited).toContain("Save changes");
     expect(edited).toContain('value="https://shop.example"');
     expect(edited).not.toContain('class="n17-format"');
-    // A published poll keeps its end.
+    // No poll has a voting time any more (22 Dec 2026).
+    expect(open(newStart("poll"))).not.toMatch(/id="[^"]*-hours"/);
     expect(open({ id: "p1", ...editStart({ body: "Which?", kind: "poll" }, [], { options: ["One", "Two"] }) })).not.toMatch(/id="[^"]*-hours"/);
   });
 

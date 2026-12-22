@@ -61,7 +61,7 @@ import {
   setProfileVisibility,
   updateClubProfile,
 } from "./profiles";
-import { businessesYouMightLike } from "./businesses";
+import { businessesYouMightLike, carouselBusinesses } from "./businesses";
 import { getContacts } from "./showcase";
 import { teamUpvoteRound, toggleFollow, toggleProfileUpvote, upvotesReceivedSince } from "./upvotes";
 
@@ -537,5 +537,30 @@ describe("businesses you might like (the feed's carousel)", () => {
     for (const id of [mineId, followedId, freeId, hiddenId]) expect(picked).not.toContain(id);
     // A visitor (no profile) is offered the followed one too.
     expect((await businessesYouMightLike({ actingId: null }, { limit: 500 })).map((item) => item.id)).toContain(followedId);
+  });
+
+  it("the carousel fills its empty places with other listed members: not followed first, never the viewer's own, hidden ones or a card twice", async () => {
+    const mine = await workspace();
+    const business = await workspace();
+    const plain = await workspace();
+    const followedPlain = await workspace();
+    const hidden = await workspace();
+    const ids = [];
+    for (const site of [mine, business, plain, followedPlain, hidden]) ids.push((await ensureClubProfileForWebsite(site.websiteId, "sync"))!.id);
+    const [mineId, businessId, plainId, followedPlainId, hiddenId] = ids;
+    await proMembership(businessId);
+    await hideOrganizationProfiles(hidden.orgId);
+    await toggleFollow(mine.ownerId, mineId, followedPlainId);
+    const businesses = (await businessesYouMightLike({ actingId: mineId })).map((item) => item.id);
+    // Enough Business profiles: nothing is added.
+    expect((await carouselBusinesses({ actingId: mineId }, { min: 1 })).map((item) => item.id)).toEqual(businesses);
+    // Too few: the Business ones lead, then the others, the followed ones last.
+    const cards = (await carouselBusinesses({ actingId: mineId }, { min: 500 })).map((item) => item.id);
+    expect(cards.slice(0, businesses.length)).toEqual(businesses);
+    expect(cards).toContain(businessId);
+    expect(cards).toContain(plainId);
+    expect(cards.indexOf(plainId)).toBeLessThan(cards.indexOf(followedPlainId));
+    for (const id of [mineId, hiddenId]) expect(cards).not.toContain(id);
+    expect(new Set(cards).size).toBe(cards.length);
   });
 });

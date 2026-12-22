@@ -18,12 +18,14 @@ import {
   type ComposeStart,
 } from "@/lib/club/compose-fields";
 import { announcePoints } from "@/components/points/announce";
+import { NETWORK_POST_EDIT_MINUTES } from "@/lib/club/config";
 import { postImageLimitAction, publishFeedPostAction, updateFeedPostAction } from "@/lib/club/feed-actions";
 import { mediaProblem } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_FEED_COPY } from "@/lib/i18n/dec17-network-feed";
 import { DEC19_NETWORK_COPY } from "@/lib/i18n/dec19-network";
+import { DEC22_NETWORK_COPY } from "@/lib/i18n/dec22-network";
 import { plural } from "@/lib/i18n/format";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 import { smallest } from "@/lib/images/small-copy";
@@ -31,6 +33,7 @@ import { smallest } from "@/lib/images/small-copy";
 import { ComposeForm } from "./compose-form";
 import { droppedPhotos, tooManyPhotos, usePhotoDraft, type PhotoProblem } from "./compose-photos";
 import { ComposePreview } from "./compose-preview";
+import { ComposeTags } from "./compose-tags";
 import { ComposerIcon } from "./composer-icon";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
@@ -142,6 +145,7 @@ export function ComposeModal({
   const words = DEC17_FEED_COPY[locale];
   const photoCopy = DEC12_NETWORK_COPY[locale].photos;
   const several = DEC19_NETWORK_COPY[locale].photos;
+  const mediaCopy = DEC22_NETWORK_COPY[locale].media;
   const id = useId();
   const editing = Boolean(initial.id);
   const opportunityOnly = !editing && initial.formats.length === 1 && initial.formats[0] === "opportunity";
@@ -174,6 +178,10 @@ export function ComposeModal({
       toast.error(
         kind === "tooMany"
           ? `${plural(several.leftOut, left ?? 1, { n: left ?? 1 })} ${tooManyPhotos(photoCopy.tooMany, max ?? 1)}`
+          : kind === "tooManyVideos"
+            ? `${plural(several.leftOut, left ?? 1, { n: left ?? 1 })} ${plural(mediaCopy.tooManyVideos, max ?? 2, { max: max ?? 2 })}`
+          : kind === "videoInvalid"
+            ? mediaCopy.videoInvalid
           : kind === "invalid"
             ? photoCopy.invalid
             : kind === "unreadable"
@@ -182,10 +190,11 @@ export function ComposeModal({
                 ? copy.uploadUnavailable
                 : copy.uploadFailed,
       ),
-    [photoCopy, several, copy],
+    [photoCopy, several, copy, mediaCopy],
   );
   const uploadAs = visitor || !author ? null : author.id;
-  const photos = usePhotoDraft({ initial: initial.photos, max: maxPhotos, uploadAs, onProblem: onPhotoProblem });
+  // Photos and videos in the same post (22 Dec 2026): videos join while several items are allowed.
+  const photos = usePhotoDraft({ initial: initial.photos, max: maxPhotos, videos: true, uploadAs, onProblem: onPhotoProblem });
   const picture = usePhotoDraft({ initial: initial.picture, max: 1, uploadAs, onProblem: onPhotoProblem });
 
   // How many photos a post may have now (Admin's switch); asked again when the answer did not arrive.
@@ -403,6 +412,10 @@ export function ComposeModal({
           setJoining(true);
           return;
         }
+        if (result.error === "edit_closed") {
+          toast.error(plural(DEC22_NETWORK_COPY[locale].edit.closed, NETWORK_POST_EDIT_MINUTES, { minutes: NETWORK_POST_EDIT_MINUTES }));
+          return;
+        }
         toast.error(copy.errors[result.error] ?? (words.errors as Record<string, string>)[result.error] ?? copy.errors.generic);
         return;
       }
@@ -459,12 +472,12 @@ export function ComposeModal({
           setDropping(false);
           if (!event.dataTransfer.types.includes("Files")) return;
           event.preventDefault();
-          const files = droppedPhotos(event.dataTransfer);
+          const files = droppedPhotos(event.dataTransfer, addLimit > 1);
           if (takesPhotos && files.length) takePhotos(files);
         }}
         onPaste={(event) => {
           const { types } = event.clipboardData;
-          const files = droppedPhotos(event.clipboardData);
+          const files = droppedPhotos(event.clipboardData, addLimit > 1);
           // Text copied from a document (plain and styled) can carry a picture of itself: the text is what was meant.
           if (!takesPhotos || files.length === 0 || (types.includes("text/plain") && types.includes("text/html"))) return;
           event.preventDefault();
@@ -523,7 +536,6 @@ export function ComposeModal({
                 fields={fields}
                 set={set}
                 problem={shown}
-                editing={editing}
                 photos={photos}
                 picture={picture}
                 maxPhotos={maxPhotos}
@@ -538,6 +550,8 @@ export function ComposeModal({
                 onCoverPicture={(file, shape) => void addCover(file, shape)}
                 onCoverReset={dropCover}
               />
+              {/* Tagging businesses (22 Dec 2026): members only, the search needs an account. */}
+              {visitor ? null : <ComposeTags id={id} locale={locale} tags={fields.tags ?? []} onTags={(tags) => set({ tags })} authorId={author?.id ?? null} />}
               <div className="n17-compose-jump">
                 <button type="button" className="btn" onClick={() => showPart(preview.current)}>
                   {opportunityOnly ? words.window.opportunityToPreview : words.window.toPreview} <Icon name="chevron" className="sm" />
@@ -560,7 +574,6 @@ export function ComposeModal({
                 photos={photos.tiles}
                 picture={picture.tiles}
                 video={video ? { ...video, cover: cover?.preview ?? null } : null}
-                editing={editing}
               />
               {editing ? null : <p className="n17-hint">{opportunityOnly ? words.window.opportunityNote : words.window.note}</p>}
               <div className="n17-compose-jump">

@@ -65,6 +65,8 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "opportunity.marked_fixed": { label: "Website improvement marked fixed", icon: Globe },
   "opportunity.settings_saved": { label: "Website improvement settings changed", icon: Gauge },
   "opportunity.scans_started": { label: "Website improvement scans started", icon: Globe },
+  "monthly_banner.run_now": { label: "Monthly banners made now", icon: Globe },
+  "monthly_banner.test_sent": { label: "Monthly banner test sent", icon: Globe },
 
   "organization.limits_changed": { label: "Workspace limits changed", icon: Building2 },
   "organization.deactivated": { label: "Workspace deactivated", icon: Building2 },
@@ -118,6 +120,7 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "blog.placement_reopened": { label: "Featured placement back to review", icon: Newspaper },
   "blog.image_deleted": { label: "Blog picture deleted", icon: Newspaper },
   "blog.translation_created": { label: "Blog translation started", icon: Newspaper },
+  "blog.translations_queued": { label: "Blog translations queued", icon: Newspaper },
   "blog.own_article_posted": { label: "RepGet's own article posted to the blog", icon: Newspaper },
   "blog.own_article_skipped": { label: "RepGet's own article skipped", icon: Newspaper },
   "blog.own_article_restored": { label: "RepGet's own article back in the list", icon: Newspaper },

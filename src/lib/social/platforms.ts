@@ -73,9 +73,19 @@ export type PlatformSpec = {
   maxAgeMonths?: number;
 };
 
+/**
+ * The longest Quora reply RepGet suggests or lets be posted (client, 22 Dec
+ * 2026: "Quora comments ... all are very long, we need short, or mixed and
+ * natural commenting. This are risks of ban"). The style asks for 20-80
+ * words, now and then up to 120; 120 words is about 750 characters, and a
+ * disclosure sentence (lib/social/rules.ts DISCLOSURE_MAX) must fit too.
+ */
+export const QUORA_MAX_LENGTH = 900;
+
 export const PLATFORMS: Record<SocialPlatform, PlatformSpec> = {
   reddit: { name: "Reddit", bundleType: "REDDIT", replies: true, ownPosts: true, maxLength: 4000, titleMax: 300, search: "site:reddit.com", maxAgeMonths: 5 },
-  quora: { name: "Quora", bundleType: null, replies: true, ownPosts: false, maxLength: 4000, search: "site:quora.com" },
+  // Short answers only (client, 22 Dec 2026: long ones risk a ban): about 120 words at most, with room for a disclosure sentence.
+  quora: { name: "Quora", bundleType: null, replies: true, ownPosts: false, maxLength: QUORA_MAX_LENGTH, search: "site:quora.com" },
   x: { name: "X", bundleType: "TWITTER", replies: true, ownPosts: true, maxLength: 280, search: "site:x.com" },
   threads: { name: "Threads", bundleType: "THREADS", replies: true, ownPosts: true, maxLength: 500, search: "site:threads.com OR site:threads.net" },
   pinterest: { name: "Pinterest", bundleType: "PINTEREST", replies: false, ownPosts: true, maxLength: 800, titleMax: 100 },

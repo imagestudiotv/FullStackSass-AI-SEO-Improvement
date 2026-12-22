@@ -39,13 +39,16 @@ import type { SectionProps } from "./_home/types";
  * repget-step-34-graphite-backlink.html): the hero with its docking channel
  * tiles, pinned together with the platform ribbon (a real count of what
  * RepGet has made); the businesses on the Network (2026-12-19, a real count
- * and the logos picked in Admin -> Trusted logos); "Meet RepGet." and the five tools' "Top features"; AI
- * Visibility; Why choose RepGet?; the growth engines; Network and Backlink
- * Exchange; the walkthrough video; the three steps to start (pinned on a
- * desktop); three published articles (2026-12-19); the Growth Copilot band with the real guest Copilot; how RepGet
- * compares (today's Grow price); the integrations; two success stories;
- * the founder; what customers say (only when there are published reviews);
- * pricing with the Grow + Visibility offer; questions, and the closing call.
+ * and the logos picked in Admin -> Trusted logos); "Meet RepGet." and the
+ * five tools' "Top features"; then (client, 22 Dec 2026: moved up to grab
+ * attention in seconds) the walkthrough video; the three steps to start
+ * (pinned on a desktop); the integrations; pricing with the Grow + Visibility
+ * offer; three published articles (2026-12-19); then, in their earlier order,
+ * AI Visibility; Why choose RepGet?; the growth engines; Network and Backlink
+ * Exchange; the Growth Copilot band with the real guest Copilot; how RepGet
+ * compares (today's Grow price); two success stories; the founder; what
+ * customers say (only when there are published reviews); questions, and the
+ * closing call.
  *
  * The header, the footer and the live chat come from the marketing layout,
  * as on every public page.
@@ -94,23 +97,24 @@ export function HomePageSections({
       {trusted ? <Trusted locale={locale} trusted={trusted} /> : null}
       <Meet {...props} />
       <Features {...props} />
+      {/* Client, 22 Dec 2026: the video, the three steps, the integrations, the plans and the published articles come right after the features. */}
+      <VideoSection {...props} />
+      <Steps {...props} />
+      <IntegrationsWall {...props} />
+      <Pricing {...props} plans={plans} offer={offer} />
+      {/* Real published articles (2026-12-19). */}
+      <ArticleShowcase locale={locale} />
       <AiVisibility {...props} />
       <WhyChoose {...props} />
       <Engines {...props} />
       <NetworkShowcase {...props} />
-      <VideoSection {...props} />
-      <Steps {...props} />
-      {/* Real published articles (2026-12-19), right after "Be ready before your next coffee." */}
-      <ArticleShowcase locale={locale} />
       {/* The Growth Copilot band (2026-12-08) with the real guest Copilot, where the Copilot section was: its anchor stays. */}
       <CopilotBand {...props} />
       <Compare {...props} plans={plans} offer={offer} />
-      <IntegrationsWall {...props} />
       {/* Two success stories (2026-12-08): Image Studio, its figures from Admin, and Dumitru. */}
       {imageStudio ? <SuccessStories {...props} imageStudio={imageStudio} stories={customerStories?.stories ?? []} /> : null}
       <Founder {...props} />
       <Reviews {...props} testimonials={testimonials} />
-      <Pricing {...props} plans={plans} offer={offer} />
       <Faq {...props} />
       <FinalCta {...props} />
     </div>

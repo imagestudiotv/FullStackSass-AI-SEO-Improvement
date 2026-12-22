@@ -22,6 +22,14 @@ export const FORCE_NOFOLLOW_CONTROL_KEY = "network_force_nofollow";
 /** platform_controls key: ON lets a post carry up to 10 photos (Daniel, 12 Dec 2026; Admin -> Growth Club). A missing row is OFF: one photo. */
 export const MULTI_PHOTO_CONTROL_KEY = "network_multi_photo";
 
+/**
+ * An author may edit a post (every kind, a poll too while nobody has voted)
+ * only this long after publishing it (Daniel, 22 Dec 2026: "posts can be
+ * edited within 30 minutes, after this period clients can't edit posts
+ * anymore"). lib/club/edit-window.ts.
+ */
+export const NETWORK_POST_EDIT_MINUTES = 30;
+
 /** Team upvotes: each of at most this many active blog profiles upvotes a new profile once, one per day. */
 export const TEAM_UPVOTERS = 3;
 

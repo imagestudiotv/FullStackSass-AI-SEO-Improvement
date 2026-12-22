@@ -4,6 +4,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { costBreakdown, SETUP_PURPOSES, type RecordedCost, type StageCost } from "@/lib/articles/article-budget";
 import { articleCost, type ArticleCost } from "@/lib/articles/article-cost";
+import { bannerWordsReused } from "@/lib/articles/blocks/banner-reuse-store";
 import { db } from "@/lib/db";
 import { usageEvents } from "@/lib/db/schema";
 
@@ -16,7 +17,7 @@ export type CostedArticle = { id: string; status: string; hasText: boolean };
  * after requireAdmin (the pages' own reads do that). An article without an
  * entry has nothing recorded.
  */
-export async function articleCosts(articles: CostedArticle[]): Promise<Map<string, ArticleCost>> {
+export async function articleCosts(articles: CostedArticle[], reused: ReadonlySet<string> = new Set()): Promise<Map<string, ArticleCost>> {
   if (articles.length === 0) return new Map();
   const articleId = sql<string>`${usageEvents.metadata}->>'articleId'`;
   const rows = await db
@@ -42,25 +43,29 @@ export async function articleCosts(articles: CostedArticle[]): Promise<Map<strin
   const costs = new Map<string, ArticleCost>();
   for (const article of articles) {
     const current = article.hasText || article.status === "generating" || article.status === "queued";
-    const cost = articleCost(byArticle.get(article.id) ?? [], { id: article.id, current });
+    const cost = articleCost(byArticle.get(article.id) ?? [], { id: article.id, current, bannerWordsReused: reused.has(article.id) });
     if (cost) costs.set(article.id, cost);
   }
   return costs;
 }
 
 /** For a page that must open even when the costs cannot be read: null says so. */
-export async function articleCostsOrNull(articles: CostedArticle[]): Promise<Map<string, ArticleCost> | null> {
+export async function articleCostsOrNull(articles: CostedArticle[], reused?: ReadonlySet<string>): Promise<Map<string, ArticleCost> | null> {
   try {
-    return await articleCosts(articles);
+    return await articleCosts(articles, reused);
   } catch (error) {
     console.error("[admin] the articles' costs could not be read", error instanceof Error ? error.message : error);
     return null;
   }
 }
 
-/** What one article cost, for its own page. Undefined: it could not be read; null: nothing is recorded. */
+/**
+ * What one article cost, for its own page. Undefined: it could not be read; null: nothing is recorded.
+ * With whether its banners use saved words ("Reuse article banners"), which no recorded call can tell.
+ */
 export async function oneArticleCost(article: CostedArticle): Promise<ArticleCost | null | undefined> {
-  const costs = await articleCostsOrNull([article]);
+  const reused = (await bannerWordsReused(article.id)) ? new Set([article.id]) : new Set<string>();
+  const costs = await articleCostsOrNull([article], reused);
   return costs ? (costs.get(article.id) ?? null) : undefined;
 }
 
