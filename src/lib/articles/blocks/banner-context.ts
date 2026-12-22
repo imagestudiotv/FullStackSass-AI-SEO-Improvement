@@ -18,7 +18,9 @@ import { businessFactsFor } from "@/lib/quality/facts";
 import { bannerExtras } from "./banner-extras";
 import { bannerOffer, groundedBannerWords, type BannerGuard } from "./banner-guard";
 import { bannerContents, bannerHtml, bannerVariant, bannerWordsNeeded, readBannerCustom, type BannerLogo, type BannerSettings, type BannerWords } from "./banner-html";
-import { checkedBannerText, groundingFor, writeBannerWords, type BannerTextInput } from "./banner-text";
+import { bannerLanguage, bannerOfferKey, bannerTarget, savableBannerWords, type BannerWordsKey } from "./banner-reuse";
+import { reuseBannersOn, saveBannerWords, takeSavedBannerWords } from "./banner-reuse-store";
+import { bannerWordsPass, checkedBannerText, groundingFor, writeBannerWords, type BannerTextInput } from "./banner-text";
 import { graphicLogoUrl } from "./context";
 import { normalHex } from "./look";
 import { claimsNothing, namesOtherSeller, ownWordsProblem } from "./own-words";
@@ -46,6 +48,12 @@ import { claimsNothing, namesOtherSeller, ownWordsProblem } from "./own-words";
  * way. A copy fitted to the banner is stored with the article's pictures,
  * so the banner does not depend on the site's file staying where it is.
  * Anything else: the clean name badge.
+ *
+ * SAVED WORDS ("Reuse article banners", Admin > Spending, off by default;
+ * banner-reuse.ts): while the switch covers the website, words that passed
+ * every check are kept, and a later article of the same website, language,
+ * button address and offer uses them instead of a model call, when they pass
+ * this article's checks too. Such an article records no banner-words cost.
  *
  * GUARDED (lib/articles/article-guard.ts): the words are about the customer's
  * own verified offer, each one checked in code (banner-guard.ts), and the
@@ -87,6 +95,8 @@ export type ArticleBannersDeps = {
   look?: (site: LookSite) => Promise<SiteLook | null>;
   /** Reads one of the website's pages; the real reader by default. */
   fetchPage?: LookReaders["page"];
+  /** "Reuse article banners" covers the website (banner-reuse-store.ts reuseBannersOn by default). */
+  reuseOn?: (websiteId: string) => Promise<boolean>;
   /** Stores the fitted logo; without it the verified address itself is used. */
   store?: (data: Buffer, contentType: string, name: string) => Promise<string>;
 };
@@ -130,6 +140,19 @@ export async function verifiedLogo(
     return null;
   }
 }
+
+/** Which saved words an article may share (banner-reuse.ts): the address its button opens, as bannerContents picks it. */
+function bannerKey(input: ArticleBannersInput, buttonUrl: string, guard: BannerGuard | null): BannerWordsKey {
+  return { websiteId: input.websiteId, language: bannerLanguage(input.language), target: bannerTarget(buttonUrl), offerKey: bannerOfferKey(guard) };
+}
+
+/** A saved-words failure is logged and the article goes on as before: new words, nothing saved. */
+const logged =
+  <T,>(what: string, value: T) =>
+  (error: unknown): T => {
+    console.error(`[banner-reuse] could not ${what} the saved banner words; the article goes on as before`, error instanceof Error ? error.message : error);
+    return value;
+  };
 
 /** The banner settings on a website row. */
 export function bannerSettingsOf(row: { articleBanners: boolean; articleBannerHeader: boolean; articleBannerFooter: boolean; articleBanner: unknown }): BannerSettings {
@@ -194,13 +217,27 @@ export async function articleBanners(input: ArticleBannersInput, deps: ArticleBa
     const write = deps.write ?? writeBannerWords;
     // Guarded, with neither an offer nor a statement of its own: nothing to promote, so nothing is asked.
     if (!guard || guard.offer || textInput.points.length > 0) {
-      try {
-        words = await (deps.paid ? deps.paid(() => write(textInput, deps.measure)) : write(textInput, deps.measure));
-      } catch {
-        words = null;
+      const key = (await (deps.reuseOn ?? reuseBannersOn)(input.websiteId).catch(() => false))
+        ? bannerKey(input, settings.custom.buttonUrl ?? offerUrl ?? site.url, guard)
+        : null;
+      const saved = key ? await takeSavedBannerWords(key, input.articleId, (one) => bannerWordsPass(one, textInput)).catch(logged("read", null)) : null;
+      let written: BannerWords | null = null;
+      if (saved) {
+        words = saved.words;
+      } else {
+        try {
+          written = await (deps.paid ? deps.paid(() => write(textInput, deps.measure)) : write(textInput, deps.measure));
+        } catch {
+          written = null;
+        }
+        words = written;
       }
+      if (guard) words = groundedBannerWords(words, guard, input.language);
+      const keep = key && !saved ? savableBannerWords(written, words) : null;
+      if (key && keep) await saveBannerWords(key, input.articleId, keep).catch(logged("save", undefined));
+    } else if (guard) {
+      words = groundedBannerWords(words, guard, input.language);
     }
-    if (guard) words = groundedBannerWords(words, guard, input.language);
   }
 
   const look = await (deps.look ?? siteLookFor)({ id: input.websiteId, url: site.url, domain: site.domain, brandName: site.brandName }).catch(() => null);

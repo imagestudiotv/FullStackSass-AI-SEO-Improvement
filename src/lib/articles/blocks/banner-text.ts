@@ -208,6 +208,17 @@ export function parseBannerWords(text: string, input: BannerTextInput): BannerWo
   return Object.values(words).some(Boolean) ? words : null;
 }
 
+/**
+ * Whether saved words (banner-reuse.ts) pass, unchanged, the very checks a new
+ * answer for this article would: each text, against what the business says
+ * now and this article's title and keyword (own-words.ts in a guarded one).
+ */
+export function bannerWordsPass(words: BannerWords, input: BannerTextInput): boolean {
+  const checked = parseBannerWords(JSON.stringify(words), input);
+  if (!checked) return false;
+  return (["headerLine", "footerHeadline", "footerLine", "buttonText", "label", "tagline"] as const).every((field) => (checked[field] ?? null) === (words[field] ?? null));
+}
+
 export async function writeBannerWords(input: BannerTextInput, measure?: MeasureAi): Promise<BannerWords | null> {
   if (!isAiConfigured()) return null;
   const { guard } = input;
