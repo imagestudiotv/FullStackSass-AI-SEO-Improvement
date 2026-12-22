@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import type { ArticleAds } from "@/components/ads/article-ads";
 import { BlogArticle } from "@/components/blog-article";
+import { BlogViewCounter } from "@/components/blog-view-counter";
 import { BlogSignupStrip } from "@/components/blog-blocks/blog-signup-strip";
 import { PublishPostVersions } from "@/components/post-languages";
 import { authorJsonLd } from "@/lib/blog/authors";
@@ -114,8 +115,11 @@ export function BlogPostView({
   sponsorship,
   engagement,
   ads,
+  views = 0,
 }: {
   post: BlogPost;
+  /** Its views so far (lib/blog/views.ts), shown beside the reading time. */
+  views?: number;
   versions: PostVersion[];
   related: BlogPost[];
   /** "Get Featured in This Article", in the post's language (components/blog-sponsorship.tsx). */
@@ -252,7 +256,9 @@ export function BlogPostView({
           </p>
         ) : null}
 
-        <BlogArticle post={post} sponsorship={sponsorship} ads={ads} />
+        <BlogArticle post={post} sponsorship={sponsorship} ads={ads} views={views} />
+        {/* Counts this view once the page is open in a browser (lib/blog/views.ts). */}
+        {post.id ? <BlogViewCounter postId={post.id} /> : null}
 
         {engagement}
 

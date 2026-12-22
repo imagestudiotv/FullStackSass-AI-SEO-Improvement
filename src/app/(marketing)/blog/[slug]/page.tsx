@@ -5,6 +5,7 @@ import { blogEngagementFor } from "@/components/blog-engagement/blog-engagement-
 import { BlogSponsorship } from "@/components/blog-sponsorship";
 import { getPost, postVersions, relatedPosts } from "@/lib/blog/posts";
 import { sponsorshipConfigured } from "@/lib/blog/sponsorship";
+import { blogViewTotal } from "@/lib/blog/views";
 import { SPONSORSHIP_COPY } from "@/lib/blog/sponsorship-copy";
 
 import { articleAds } from "@/components/ads/article-ads";
@@ -44,7 +45,7 @@ export default async function BlogPostPage({
   if (!post) notFound();
 
   // AdSense on articles only (ticket 2026-11-19), null while it is off.
-  const [related, versions, engagement, ads] = await Promise.all([relatedPosts(post), postVersions(slug, "en"), blogEngagementFor(post), articleAds("en")]);
+  const [related, versions, engagement, ads, views] = await Promise.all([relatedPosts(post), postVersions(slug, "en"), blogEngagementFor(post), articleAds("en"), blogViewTotal(post.id)]);
 
   return (
     <BlogPostView
@@ -53,6 +54,7 @@ export default async function BlogPostPage({
       related={related}
       engagement={engagement}
       ads={ads}
+      views={views}
       sponsorship={
         <BlogSponsorship
           slug={post.slug}

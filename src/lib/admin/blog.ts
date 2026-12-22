@@ -21,6 +21,7 @@ import type { BusinessProfile } from "@/lib/discover/profile-fields";
 import { customerStoriesCategory, keepDiscussionOnDelete } from "@/lib/blog/engagement";
 import { scheduleTeamEngagement } from "@/lib/blog/team-engagement";
 import { draftBlogTranslation, profileSlugTaken } from "@/lib/blog/translation-draft";
+import { blogViewTotals } from "@/lib/blog/views";
 import { queueBlogTranslations as queueBlogTranslations0, TranslationQueueError, translationJobs, type QueueResult, type TranslationJob } from "@/lib/blog/translation-jobs";
 import { db } from "@/lib/db";
 import { blogCategories, blogPosts } from "@/lib/db/schema";
@@ -220,6 +221,17 @@ async function refreshCustomerStories(liveIn: string[]) {
     revalidatePath(localePath(locale, "/"));
     // /success-stories lists them too, after Image Studio (lib/success-stories/stories.ts).
     revalidatePath(localePath(locale, "/success-stories"));
+  }
+}
+
+/** Each listed post's views so far (lib/blog/views.ts), for the list's Views column; a post never read is left out. */
+export async function blogViewsAdmin(postIds: string[]): Promise<Record<string, number>> {
+  await requireAdmin();
+  try {
+    return Object.fromEntries(await blogViewTotals(Array.isArray(postIds) ? postIds.map(String).slice(0, 2000) : []));
+  } catch (error) {
+    console.error("[admin/blog] reading the views failed", error);
+    return {};
   }
 }
 

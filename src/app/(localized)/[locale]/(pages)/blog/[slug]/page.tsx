@@ -5,6 +5,7 @@ import { blogEngagementFor } from "@/components/blog-engagement/blog-engagement-
 import { articleAds } from "@/components/ads/article-ads";
 import { BlogSponsorship } from "@/components/blog-sponsorship";
 import { getPost, postVersions, relatedPosts } from "@/lib/blog/posts";
+import { blogViewTotal } from "@/lib/blog/views";
 import { sponsorshipConfigured } from "@/lib/blog/sponsorship";
 import { SPONSORSHIP_COPY } from "@/lib/blog/sponsorship-copy";
 import { isLocale, localePath } from "@/lib/i18n/config";
@@ -42,12 +43,13 @@ export default async function LocaleBlogPostPage({ params, searchParams }: Props
   if (!found) notFound();
   // Back from Stripe without paying (lib/blog/sponsorship-actions.ts): the panel says nothing was charged.
   const cancelled = (await searchParams).featured === "cancelled";
-  const [related, versions, engagement, ads] = await Promise.all([
+  const [related, versions, engagement, ads, views] = await Promise.all([
     relatedPosts(found.post),
     postVersions(found.post.slug, found.locale),
     blogEngagementFor(found.post),
     // AdSense on articles only (ticket 2026-11-19), null while it is off.
     articleAds(found.locale),
+    blogViewTotal(found.post.id),
   ]);
   return (
     <BlogPostView
@@ -56,6 +58,7 @@ export default async function LocaleBlogPostPage({ params, searchParams }: Props
       related={related}
       engagement={engagement}
       ads={ads}
+      views={views}
       sponsorship={
         <BlogSponsorship
           slug={found.post.slug}

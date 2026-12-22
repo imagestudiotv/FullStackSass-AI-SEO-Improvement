@@ -3729,6 +3729,25 @@ export const blogPostViews = pgTable(
 );
 
 /**
+ * Views of a blog post's own page (/blog/<slug>, /<locale>/blog/<slug>; client,
+ * 22 Dec 2026), by UTC day: one visitor counts once per post a day, robots
+ * never (lib/blog/views.ts). Each language is its own post. Apart from
+ * blog_post_views, which counts the /discover profile pages.
+ */
+export const blogPostReads = pgTable(
+  "blog_post_reads",
+  {
+    id: pk(),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => blogPosts.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    views: integer("views").default(0).notNull(),
+  },
+  (table) => [uniqueIndex("blog_post_reads_post_day_uidx").on(table.postId, table.day)],
+);
+
+/**
  * Who has been counted today: a keyed hash of the day, the post and the
  * visitor (no address or browser string is stored), so one visitor counts
  * once per profile per day. Rows older than yesterday are deleted as new
