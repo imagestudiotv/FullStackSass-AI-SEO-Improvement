@@ -34,7 +34,7 @@ export type SocialFormatsCopy = {
     failed: string;
   };
   /** How slides go to a platform, shown in its tab and under Auto publish. */
-  slides: { x: string; bluesky: string; threads: string; linkedin: string; youtube: string };
+  slides: { x: string; bluesky: string; pinterest: string; threads: string; linkedin: string; youtube: string };
   failed: string;
   /**
    * The codes only these parts answer (lib/video/publish-actions.ts
@@ -78,6 +78,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     slides: {
       x: "X takes 4 pictures a post. Automatic publishing posts slides 1–4 and the rest as replies in a thread. By hand: post the first 4, then reply with the next ones.",
       bluesky: "Bluesky takes 4 pictures a post. Slides 1–4 go in the post; add slides 5–{count} yourself in a reply.",
+      pinterest: "Pinterest takes 5 pictures in one carousel Pin. Slides 1–5 go in the Pin; post slides 6–{count} yourself as another Pin if you want them there.",
       threads: "Threads takes up to 10 pictures in one post.",
       linkedin: "LinkedIn shows the slides as one post with several pictures (up to 10).",
       youtube: "YouTube takes no picture posts from apps, so it gets the slides as a short slideshow video.",
@@ -122,6 +123,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     slides: {
       x: "X admite 4 imágenes por publicación. La publicación automática sube las diapositivas 1–4 y el resto como respuestas en un hilo. A mano: publica las 4 primeras y responde con las siguientes.",
       bluesky: "Bluesky admite 4 imágenes por publicación. Las diapositivas 1–4 van en la publicación; añade tú las diapositivas 5–{count} en una respuesta.",
+      pinterest: "Pinterest admite 5 imágenes en un Pin carrusel. Las diapositivas 1–5 van en el Pin; si quieres, publica tú las diapositivas 6–{count} en otro Pin.",
       threads: "Threads admite hasta 10 imágenes en una publicación.",
       linkedin: "LinkedIn muestra las diapositivas como una publicación con varias imágenes (hasta 10).",
       youtube: "YouTube no admite publicaciones de imágenes desde aplicaciones, así que recibe las diapositivas como un vídeo corto.",
@@ -166,6 +168,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     slides: {
       x: "X accepte 4 images par publication. La publication automatique poste les diapositives 1 à 4 et les suivantes en réponses dans un fil. À la main : publiez les 4 premières, puis répondez avec les suivantes.",
       bluesky: "Bluesky accepte 4 images par publication. Les diapositives 1 à 4 vont dans la publication ; ajoutez vous-même les diapositives 5 à {count} dans une réponse.",
+      pinterest: "Pinterest accepte 5 images dans une épingle carrousel. Les diapositives 1 à 5 vont dans l'épingle ; si vous le souhaitez, publiez vous-même les diapositives 6 à {count} dans une autre épingle.",
       threads: "Threads accepte jusqu'à 10 images dans une publication.",
       linkedin: "LinkedIn affiche les diapositives comme une publication avec plusieurs images (10 au maximum).",
       youtube: "YouTube n'accepte pas les publications d'images depuis des applications : il reçoit les diapositives sous forme de courte vidéo.",
@@ -210,6 +213,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     slides: {
       x: "X accetta 4 immagini per post. La pubblicazione automatica pubblica le slide 1–4 e le altre come risposte in un thread. A mano: pubblica le prime 4, poi rispondi con le successive.",
       bluesky: "Bluesky accetta 4 immagini per post. Le slide 1–4 vanno nel post; aggiungi tu le slide 5–{count} in una risposta.",
+      pinterest: "Pinterest accetta 5 immagini in un Pin carosello. Le slide 1–5 vanno nel Pin; se vuoi, pubblica tu le slide 6–{count} in un altro Pin.",
       threads: "Threads accetta fino a 10 immagini in un post.",
       linkedin: "LinkedIn mostra le slide come un unico post con più immagini (fino a 10).",
       youtube: "YouTube non accetta post di immagini dalle app, quindi riceve le slide come un breve video.",
@@ -254,6 +258,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     slides: {
       x: "X nimmt 4 Bilder pro Beitrag. Die automatische Veröffentlichung postet die Folien 1–4 und den Rest als Antworten in einem Thread. Von Hand: Poste die ersten 4 und antworte dann mit den nächsten.",
       bluesky: "Bluesky nimmt 4 Bilder pro Beitrag. Die Folien 1–4 kommen in den Beitrag; die Folien 5–{count} fügst du selbst in einer Antwort hinzu.",
+      pinterest: "Pinterest nimmt 5 Bilder in einem Karussell-Pin. Die Folien 1–5 kommen in den Pin; die Folien 6–{count} kannst du selbst als weiteren Pin posten.",
       threads: "Threads nimmt bis zu 10 Bilder in einem Beitrag.",
       linkedin: "LinkedIn zeigt die Folien als einen Beitrag mit mehreren Bildern (bis zu 10).",
       youtube: "YouTube nimmt von Apps keine Bildbeiträge an und erhält die Folien daher als kurzes Diashow-Video.",
@@ -298,6 +303,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     slides: {
       x: "X acceptă 4 imagini pe postare. Publicarea automată postează slide-urile 1–4, iar restul ca răspunsuri într-un fir. Manual: postează primele 4, apoi răspunde cu următoarele.",
       bluesky: "Bluesky acceptă 4 imagini pe postare. Slide-urile 1–4 intră în postare; adaugă tu slide-urile 5–{count} într-un răspuns.",
+      pinterest: "Pinterest acceptă 5 imagini într-un Pin carusel. Slide-urile 1–5 intră în Pin; dacă vrei, postează tu slide-urile 6–{count} într-un alt Pin.",
       threads: "Threads acceptă până la 10 imagini într-o postare.",
       linkedin: "LinkedIn afișează slide-urile ca o singură postare cu mai multe imagini (până la 10).",
       youtube: "YouTube nu acceptă postări cu imagini din aplicații, așa că primește slide-urile ca un videoclip scurt.",

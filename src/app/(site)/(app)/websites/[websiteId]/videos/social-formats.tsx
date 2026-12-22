@@ -290,6 +290,8 @@ export function slidesNote(platform: string, count: number, copy: SocialFormatsC
       return count > spec.perPost ? copy.slides.x : null;
     case "bluesky":
       return count > spec.perPost ? format(copy.slides.bluesky, { count: String(count) }) : null;
+    case "pinterest":
+      return count > spec.perPost ? format(copy.slides.pinterest, { count: String(count) }) : null;
     case "threads":
       return copy.slides.threads;
     case "linkedin":

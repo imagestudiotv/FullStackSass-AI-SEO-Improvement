@@ -61,7 +61,7 @@ export function isCapabilityPlatform(value: string): value is CapabilityPlatform
  *  - carousel: one swipeable post (Instagram, Facebook, TikTok photo mode);
  *  - multi_image: one post with several pictures (LinkedIn, Threads);
  *  - thread: the first `perPost` pictures in the post, the rest as replies in a thread (X);
- *  - first_only: the first `perPost` pictures in the post; the rest are added by hand (Bluesky);
+ *  - first_only: the first `perPost` pictures in the post; the rest are added by hand (Bluesky, Pinterest);
  *  - slideshow: the slides made into a short video (YouTube).
  */
 export type SlideMode = "carousel" | "multi_image" | "thread" | "first_only" | "slideshow";
@@ -177,8 +177,9 @@ export const CAPABILITIES: Record<CapabilityPlatform, PlatformCapability> = {
     bundleType: "PINTEREST",
     text: false,
     image: true,
-    // Carousel Pins take 2-5 images of one ratio (pinterest): RepGet's slides are 5-7, so none go there.
-    slides: null,
+    // A carousel Pin takes 2-5 images of one ratio, no video (pinterest, limits; checked 2026-12-22). RepGet's
+    // slides are one size: the first 5 go in the Pin, the rest are added by hand (client, 22 Dec 2026: Pinterest for slides).
+    slides: { mode: "first_only", perPost: 5, max: 5 },
     // 4 s - 15 min, 2 GB (pinterest).
     video: { maxSeconds: 900, minSeconds: 4, maxMb: 2000 },
     // altText, at most 500 characters (pinterest). Sent with a video Pin too: the field is the Pin's.
@@ -188,7 +189,7 @@ export const CAPABILITIES: Record<CapabilityPlatform, PlatformCapability> = {
     titleMax: 100,
     hashtags: { field: null, max: null },
     link: "field",
-    auto: { text: false, image: true, slides: false, video: true },
+    auto: { text: false, image: true, slides: true, video: true },
     sources: ["pinterest", "params", "openapi", "pinBuilder"],
   },
   linkedin: {
@@ -308,7 +309,7 @@ export const CAPABILITIES: Record<CapabilityPlatform, PlatformCapability> = {
 /**
  * The Admin switches (platform_controls; a missing row is OFF), on Admin ->
  * Social posting. Off, everything is sent exactly as before 2026-12-12.
- *  - social_formats_v2: slides go to Instagram, Facebook, LinkedIn, Threads, X,
+ *  - social_formats_v2: slides go to Instagram, Facebook, Pinterest (since 22 Dec 2026), LinkedIn, Threads, X,
  *    Bluesky and YouTube (a slideshow Short) - no longer TikTok - and videos to
  *    Bluesky and Threads too;
  *  - pinterest_alt_text: the Pin's alt text (written by the AI with the post) and the
@@ -326,8 +327,13 @@ export const SWITCHES_OFF: SocialFormatSwitches = { formatsV2: false, pinterestA
 
 /** Slides before 2026-12-12: the three carousel platforms. */
 const LEGACY_SLIDE_PLATFORMS = ["instagram", "tiktok", "facebook"] as const;
-/** Slides from 2026-12-12 (Daniel: "remove TikTok"), in the order the window shows them. */
-const SLIDE_PLATFORMS_V2 = ["instagram", "facebook", "linkedin", "threads", "x", "bluesky", "youtube"] as const;
+/**
+ * Slides from 2026-12-12 (Daniel: "remove TikTok"), in the order the window
+ * shows them - the client's own list of 22 Dec 2026: Instagram, Facebook,
+ * Pinterest (a carousel Pin of the first 5), YouTube (a slideshow Short), X,
+ * Bluesky, LinkedIn, Threads.
+ */
+const SLIDE_PLATFORMS_V2 = ["instagram", "facebook", "pinterest", "youtube", "x", "bluesky", "linkedin", "threads"] as const;
 
 /**
  * The networks that take slides only since the switch (2026-12-16): offered
@@ -335,7 +341,7 @@ const SLIDE_PLATFORMS_V2 = ["instagram", "facebook", "linkedin", "threads", "x",
  * ticks them for slides - never because they were ticked for videos
  * (lib/video/setting-marks.ts chosenFor).
  */
-export const TICKED_SLIDE_PLATFORMS = ["linkedin", "threads", "x", "bluesky", "youtube"] as const;
+export const TICKED_SLIDE_PLATFORMS = ["pinterest", "youtube", "x", "bluesky", "linkedin", "threads"] as const;
 
 /** The platforms a set of slides is offered for. */
 export function slidePlatforms(formatsV2: boolean): readonly CapabilityPlatform[] {

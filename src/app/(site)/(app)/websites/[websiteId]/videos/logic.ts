@@ -212,7 +212,7 @@ export function downloadUrl(url: string, title: string, index?: number): string 
  * The platforms a video can be posted to by hand: all of them, a carousel only
  * where carousels go. With the Admin switch social_formats_v2 (2026-12-12):
  * Bluesky and Threads too, and slides go where capabilities.ts sends them -
- * Instagram, Facebook, LinkedIn, Threads, X, Bluesky and YouTube, no TikTok.
+ * Instagram, Facebook, Pinterest, YouTube, X, Bluesky, LinkedIn and Threads, no TikTok.
  */
 export function manualPlatforms(format: string, formatsV2 = false): VideoPlatform[] {
   if (format === "carousel" && formatsV2) return slidePlatforms(true).filter(isVideoPlatform);

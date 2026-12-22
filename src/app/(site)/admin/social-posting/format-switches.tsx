@@ -13,7 +13,7 @@ export const FORMAT_SWITCH_TEXT: Record<SocialFormatControlKey, { title: string;
   [SOCIAL_FORMATS_CONTROL_KEY]: {
     title: "New slide and video platforms",
     body:
-      "When on, slides (carousels) go to Instagram, Facebook, LinkedIn (up to 10 pictures), Threads (up to 10), X (4 a post, the rest as a reply thread, each post paid as X posts are), Bluesky (the first 4) and YouTube (a slideshow Short, 3 seconds a slide, with the post's music, made on the render machine) - and no longer to TikTok. Videos can also go to Threads and Bluesky. Off, everything is sent as before.",
+      "When on, slides (carousels) go to Instagram, Facebook, Pinterest (one carousel Pin of the first 5, to the board), LinkedIn (up to 10 pictures), Threads (up to 10), X (4 a post, the rest as a reply thread, each post paid as X posts are), Bluesky (the first 4) and YouTube (a slideshow Short, 3 seconds a slide, with the post's music, made on the render machine) - and no longer to TikTok. Videos can also go to Threads and Bluesky. Off, everything is sent as before.",
   },
   [PINTEREST_ALT_CONTROL_KEY]: {
     title: "Pinterest alt text and boards in Review & publish",

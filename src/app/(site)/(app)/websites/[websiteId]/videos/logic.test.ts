@@ -104,7 +104,7 @@ describe("the publishing window", () => {
 
   it("with the Admin switch social_formats_v2 (2026-12-12): Threads and Bluesky, and slides without TikTok", () => {
     expect(manualPlatforms("reel", true)).toEqual(["instagram", "tiktok", "youtube", "facebook", "pinterest", "linkedin", "x", "threads", "bluesky"]);
-    expect(manualPlatforms("carousel", true)).toEqual(["instagram", "facebook", "linkedin", "threads", "x", "bluesky", "youtube"]);
+    expect(manualPlatforms("carousel", true)).toEqual(["instagram", "facebook", "pinterest", "youtube", "x", "bluesky", "linkedin", "threads"]);
   });
 
   it("opens Pinterest's pin builder with the Pin filled in (switch pinterest_alt_text), the others on their posting page", () => {

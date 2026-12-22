@@ -59,8 +59,8 @@ describe("where slides go", () => {
     expect(takesSlides("linkedin", false)).toBe(false);
   });
 
-  it("drops TikTok and adds LinkedIn, Threads, X, Bluesky and YouTube with it on", () => {
-    expect(slidePlatforms(true)).toEqual(["instagram", "facebook", "linkedin", "threads", "x", "bluesky", "youtube"]);
+  it("drops TikTok and adds Pinterest, YouTube, X, Bluesky, LinkedIn and Threads with it on, in the client's order (22 Dec 2026)", () => {
+    expect(slidePlatforms(true)).toEqual(["instagram", "facebook", "pinterest", "youtube", "x", "bluesky", "linkedin", "threads"]);
     expect(takesSlides("tiktok", true)).toBe(false);
     expect(takesSlides("youtube", true)).toBe(true);
   });
@@ -99,7 +99,14 @@ describe("splitting slides", () => {
   });
 
   it("gives a platform without slides nothing to send", () => {
-    expect(splitSlides("pinterest", slides(3))).toEqual({ first: [], replies: [], manual: ["s1", "s2", "s3"] });
+    expect(splitSlides("quora", slides(3))).toEqual({ first: [], replies: [], manual: ["s1", "s2", "s3"] });
+  });
+
+  it("puts the first 5 slides in one carousel Pin and leaves the rest for the customer (bundle.social: 2-5 images a carousel Pin)", () => {
+    expect(splitSlides("pinterest", slides(7))).toEqual({ first: ["s1", "s2", "s3", "s4", "s5"], replies: [], manual: ["s6", "s7"] });
+    expect(splitSlides("pinterest", slides(3))).toEqual({ first: ["s1", "s2", "s3"], replies: [], manual: [] });
+    expect(takesSlides("pinterest", true)).toBe(true);
+    expect(takesSlides("pinterest", false)).toBe(false);
   });
 });
 
