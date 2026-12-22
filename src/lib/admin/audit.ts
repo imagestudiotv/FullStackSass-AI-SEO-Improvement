@@ -70,6 +70,7 @@ export type AdminAction =
   | "blog.placement_reopened"
   | "blog.image_deleted"
   | "blog.translation_created"
+  | "blog.translations_queued"
   /* Readers' comments on the blog (lib/admin/blog-comments.ts). */
   | "blog.comment_removed"
   | "blog.comment_restored"

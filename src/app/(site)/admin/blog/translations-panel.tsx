@@ -60,7 +60,7 @@ export function TranslationsPanel({
   const open = others.filter((locale) => !translationOf(locale) && !active(locale));
   const working = others.some(active);
   const disabled = busy || unsaved || queueing;
-  const chosen = selected.filter((locale) => open.includes(locale));
+  const chosen = open.filter((locale) => selected.includes(locale));
   const allChosen = open.length > 0 && chosen.length === open.length;
 
   // While anything is queued or being written, ask again every few seconds.

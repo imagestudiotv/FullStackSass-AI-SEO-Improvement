@@ -118,6 +118,7 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "blog.placement_reopened": { label: "Featured placement back to review", icon: Newspaper },
   "blog.image_deleted": { label: "Blog picture deleted", icon: Newspaper },
   "blog.translation_created": { label: "Blog translation started", icon: Newspaper },
+  "blog.translations_queued": { label: "Blog translations queued", icon: Newspaper },
   "blog.own_article_posted": { label: "RepGet's own article posted to the blog", icon: Newspaper },
   "blog.own_article_skipped": { label: "RepGet's own article skipped", icon: Newspaper },
   "blog.own_article_restored": { label: "RepGet's own article back in the list", icon: Newspaper },
