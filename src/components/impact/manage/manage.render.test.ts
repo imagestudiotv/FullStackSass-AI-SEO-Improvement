@@ -18,7 +18,7 @@ import { ImpactReport } from "../report";
 
 import { briefText, csvTable, handoutHtml, publicHtml } from "./exports";
 import { TABS, type Tab } from "./tabs";
-import type { ConnectedLinks } from "./shared";
+import { connectedSaid, type ConnectedLinks } from "./shared";
 import { ImpactWorkspace } from "./workspace";
 
 const row = (more: Partial<ManageRow>): ManageRow => ({
@@ -151,5 +151,23 @@ describe("the dashboard's files", () => {
     expect(plain).toContain("https://example.com/rye");
     expect(plain).toContain("https://example.com/p/1");
     expect(plain).not.toContain("gone");
+  });
+});
+
+describe("what the connected platforms say after links are added", () => {
+  it("is a whole sentence in every language, with the platform named", () => {
+    for (const locale of LOCALES) {
+      const said = connectedSaid(words(locale), [
+        { channel: "tiktok", news: "unreadable", count: 2 },
+        { channel: "linkedin", news: "importing", count: 0 },
+        { channel: "reddit", news: "updated", count: 1 },
+        { channel: "bluesky", news: "refused", count: 0 },
+        { channel: "pinterest", news: "none", count: 0 },
+      ]);
+      expect(said, locale).toHaveLength(4);
+      for (const sentence of said) expect(sentence, locale).not.toMatch(/\{|undefined/);
+      expect(said[0], locale).toContain("TikTok");
+      expect(said[1], locale).toContain("LinkedIn");
+    }
   });
 });

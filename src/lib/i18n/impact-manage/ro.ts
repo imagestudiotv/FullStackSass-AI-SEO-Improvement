@@ -150,6 +150,11 @@ export const ro: ManageCopy = {
     none: "În acest proiect nu există încă linkuri către postări de {platform}.",
     updated: "Cifrele vin de la contul dvs. de {platform} conectat.",
     not_connected: "În acest spațiu de lucru nu este conectat niciun cont de {platform}, așa că cifrele se introduc manual.",
+    unreadable: "{count} link de {platform} nu este adresa completă a unei postări, deci nu poate fi potrivit: deschideți postarea și copiați adresa din browser.|{count} linkuri de {platform} nu sunt adresa completă a unei postări, deci nu pot fi potrivite: deschideți fiecare postare și copiați adresa din browser.|{count} de linkuri de {platform} nu sunt adresa completă a unei postări, deci nu pot fi potrivite: deschideți fiecare postare și copiați adresa din browser.",
+    hints: {
+      linkedin: "Se citesc doar postările unei pagini de companie LinkedIn, nu cele ale unui profil personal.",
+      bluesky: "Bluesky nu oferă vizualizări: introduceți-le dvs. dacă le cunoașteți.",
+    },
   },
   table: { publication: "Publicare / profil", type: "Tip", isPublic: "Public", manage: "Gestionați", edit: "Editați", remove: "Eliminați", empty: "Încă niciun rând.", shared: "Dovadă publică", kept: "Dovadă privată", publicLabel: "În raportul public: {title}" },
   external: {

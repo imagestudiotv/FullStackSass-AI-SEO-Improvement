@@ -149,6 +149,11 @@ export const it: ManageCopy = {
     none: "In questo progetto non ci sono ancora link a post di {platform}.",
     updated: "I numeri arrivano dal Suo account {platform} collegato.",
     not_connected: "In questo spazio di lavoro non è collegato nessun account {platform}, quindi i numeri si inseriscono a mano.",
+    unreadable: "{count} link di {platform} non è l'indirizzo completo di un post, quindi non può essere abbinato: apra il post e copi l'indirizzo dal browser.|{count} link di {platform} non sono l'indirizzo completo di un post, quindi non possono essere abbinati: apra ogni post e copi l'indirizzo dal browser.",
+    hints: {
+      linkedin: "Si leggono solo i post di una pagina aziendale LinkedIn, non quelli di un profilo personale.",
+      bluesky: "Bluesky non fornisce visualizzazioni: le inserisca Lei se le conosce.",
+    },
   },
   table: { publication: "Pubblicazione / profilo", type: "Tipo", isPublic: "Pubblico", manage: "Gestisci", edit: "Modifica", remove: "Rimuovi", empty: "Ancora nessuna riga.", shared: "Prova condivisa", kept: "Prova privata", publicLabel: "Nel report pubblico: {title}" },
   external: {

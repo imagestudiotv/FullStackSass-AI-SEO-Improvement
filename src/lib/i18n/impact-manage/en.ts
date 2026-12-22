@@ -153,6 +153,11 @@ export const en = {
     none: "There are no {platform} post links in this project yet.",
     updated: "The numbers came from your connected {platform} account.",
     not_connected: "No {platform} account is connected in this workspace, so the numbers are entered by hand.",
+    unreadable: "{count} {platform} link is not a post's full address, so it cannot be matched: open the post and copy the address from the browser.|{count} {platform} links are not a post's full address, so they cannot be matched: open each post and copy the address from the browser.",
+    hints: {
+      linkedin: "Only the posts of a LinkedIn company Page are read, not those of a personal profile.",
+      bluesky: "Bluesky gives no views: type them yourself if you know them.",
+    },
   },
   table: { publication: "Publication / profile", type: "Type", isPublic: "Public", manage: "Manage", edit: "Edit", remove: "Remove", empty: "No rows yet.", shared: "Evidence shared", kept: "Evidence private", publicLabel: "In the public report: {title}" },
   external: {

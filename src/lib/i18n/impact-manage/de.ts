@@ -149,6 +149,11 @@ export const de: ManageCopy = {
     none: "In diesem Projekt gibt es noch keine Links zu {platform}-Beiträgen.",
     updated: "Die Zahlen kommen von Ihrem verbundenen {platform}-Konto.",
     not_connected: "In diesem Arbeitsbereich ist kein {platform}-Konto verbunden, daher werden die Zahlen von Hand eingetragen.",
+    unreadable: "{count} {platform}-Link ist nicht die vollständige Adresse eines Beitrags und kann daher nicht zugeordnet werden: Öffnen Sie den Beitrag und kopieren Sie die Adresse aus dem Browser.|{count} {platform}-Links sind nicht die vollständige Adresse eines Beitrags und können daher nicht zugeordnet werden: Öffnen Sie jeden Beitrag und kopieren Sie die Adresse aus dem Browser.",
+    hints: {
+      linkedin: "Gelesen werden nur die Beiträge einer LinkedIn-Unternehmensseite, nicht die eines persönlichen Profils.",
+      bluesky: "Bluesky liefert keine Aufrufe: Tragen Sie sie selbst ein, wenn Sie sie kennen.",
+    },
   },
   table: { publication: "Veröffentlichung / Profil", type: "Art", isPublic: "Öffentlich", manage: "Verwalten", edit: "Bearbeiten", remove: "Entfernen", empty: "Noch keine Zeilen.", shared: "Nachweis geteilt", kept: "Nachweis privat", publicLabel: "Im öffentlichen Bericht: {title}" },
   external: {

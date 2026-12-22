@@ -149,6 +149,11 @@ export const es: ManageCopy = {
     none: "Todavía no hay enlaces de publicaciones de {platform} en este proyecto.",
     updated: "Las cifras vienen de su cuenta de {platform} conectada.",
     not_connected: "No hay ninguna cuenta de {platform} conectada en este espacio de trabajo, así que las cifras se introducen a mano.",
+    unreadable: "{count} enlace de {platform} no es la dirección completa de una publicación, así que no se puede emparejar: abra la publicación y copie la dirección del navegador.|{count} enlaces de {platform} no son la dirección completa de una publicación, así que no se pueden emparejar: abra cada publicación y copie la dirección del navegador.",
+    hints: {
+      linkedin: "Solo se leen las publicaciones de una página de empresa de LinkedIn, no las de un perfil personal.",
+      bluesky: "Bluesky no da visualizaciones: escríbalas usted si las conoce.",
+    },
   },
   table: { publication: "Publicación / perfil", type: "Tipo", isPublic: "Público", manage: "Gestionar", edit: "Editar", remove: "Quitar", empty: "Todavía no hay filas.", shared: "Prueba compartida", kept: "Prueba privada", publicLabel: "En el informe público: {title}" },
   external: {

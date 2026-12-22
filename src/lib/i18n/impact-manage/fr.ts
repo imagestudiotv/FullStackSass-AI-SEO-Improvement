@@ -149,6 +149,11 @@ export const fr: ManageCopy = {
     none: "Ce projet ne contient pas encore de lien vers une publication {platform}.",
     updated: "Les chiffres viennent de votre compte {platform} connecté.",
     not_connected: "Aucun compte {platform} n'est connecté dans cet espace de travail : les chiffres se saisissent à la main.",
+    unreadable: "{count} lien {platform} n'est pas l'adresse complète d'une publication, il ne peut donc pas être reconnu : ouvrez la publication et copiez l'adresse depuis le navigateur.|{count} liens {platform} ne sont pas l'adresse complète d'une publication, ils ne peuvent donc pas être reconnus : ouvrez chaque publication et copiez l'adresse depuis le navigateur.",
+    hints: {
+      linkedin: "Seules les publications d'une page entreprise LinkedIn sont lues, pas celles d'un profil personnel.",
+      bluesky: "Bluesky ne donne pas de vues : saisissez-les vous-même si vous les connaissez.",
+    },
   },
   table: { publication: "Publication / profil", type: "Type", isPublic: "Public", manage: "Gérer", edit: "Modifier", remove: "Retirer", empty: "Aucune ligne pour l'instant.", shared: "Justificatif partagé", kept: "Justificatif privé", publicLabel: "Dans le rapport public : {title}" },
   external: {

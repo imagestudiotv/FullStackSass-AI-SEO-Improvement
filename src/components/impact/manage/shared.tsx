@@ -59,7 +59,7 @@ export type Desk = Words & {
 export type ConnectedLinks = { on: boolean; channels: Record<ConnectedChannel, { connected: boolean; connectHref: string | null }> };
 
 /** What the connected platforms said after links were added or a row saved. */
-export function connectedSaid(desk: Pick<Desk, "own" | "locale">, news: readonly ConnectedNews[]): string[] {
+export function connectedSaid(desk: Pick<Desk, "own" | "copy" | "locale">, news: readonly ConnectedNews[]): string[] {
   const words = desk.own.connected;
   return news
     .map(({ channel, news: said, count }) => {
