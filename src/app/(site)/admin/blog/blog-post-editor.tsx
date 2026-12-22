@@ -318,7 +318,7 @@ export function BlogPostEditor({
             ? "That translation already exists - opening it"
             : mode === "ai"
               ? "Draft written - read it, then have a native speaker correct it before publishing"
-              : "Copy made - translate it, then publish",
+              : "Draft made from the English text - translate it by hand, then publish",
         );
         router.push(`/admin/blog/${result.data.id}`);
       } catch (error) {
@@ -738,7 +738,7 @@ export function BlogPostEditor({
                       Needs review before publishing
                     </p>
                     <p className="text-muted-foreground">
-                      This translation was drafted by AI or copied from the English post. Have a native speaker read and correct it -
+                      This translation was drafted by AI, or drafted manually from the English post. Have a native speaker read and correct it -
                       the title, headings and keywords especially - then tick the box and publish.
                     </p>
                     <label className="flex items-start gap-2">
@@ -779,8 +779,10 @@ export function BlogPostEditor({
                                   {translating === option ? <Spinner /> : <Languages aria-hidden="true" />}
                                   Draft with AI
                                 </Button>
+                                {/* Client, 22 Dec 2026: "Draft manually" - the English text as a starting point, to translate and edit by hand. */}
                                 <Button type="button" size="sm" variant="ghost" disabled={pending || unsaved} onClick={() => translate(option, "copy")}>
-                                  Copy
+                                  <Pencil aria-hidden="true" />
+                                  Draft manually
                                 </Button>
                               </span>
                             )}
@@ -791,7 +793,7 @@ export function BlogPostEditor({
                     <p className="text-xs text-muted-foreground">
                       {unsaved
                         ? "Save your changes first: a translation is made from the saved post."
-                        : "“Draft with AI” translates and adapts the saved post (a minute or two for a long one). “Copy” copies the English text for you to translate by hand. Either way it starts as a draft that needs a native speaker's review."}
+                        : "“Draft with AI” translates and adapts the saved post (a minute or two for a long one). “Draft manually” makes the draft from the English text and opens it, for you to translate and edit by hand. Either way it starts as a draft that needs a native speaker's review."}
                     </p>
                   </div>
                 ) : null}
