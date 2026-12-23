@@ -32,7 +32,13 @@ export type ManageRow = ReportRow & {
   /** When YouTube was last asked (ISO). */
   checkedAt: string | null;
   createdAt: string;
+  /** A reader suggested it on the public report (ISO), and the address they left, if any (lib/impact/suggest.ts). */
+  suggestedAt?: string | null;
+  suggesterEmail?: string | null;
 };
+
+/** A reader's suggestion nobody decided about yet: in no number and not in the report. */
+export const isSuggestion = (row: Pick<ManageRow, "approval" | "suggestedAt">): boolean => row.approval === "pending" && Boolean(row.suggestedAt);
 
 /** In the public report: approved, and marked for it. */
 export const isPublicRow = (row: Pick<ManageRow, "approval" | "inReport">): boolean => row.approval === "approved" && row.inReport;

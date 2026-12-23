@@ -6,7 +6,9 @@ import { notFound } from "next/navigation";
 import { postPath } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
+import { FEEDBACK_COPY } from "@/lib/feedback/copy";
 import { IMPACT_COPY } from "@/lib/i18n/impact";
+import { SUGGEST_COPY } from "@/lib/i18n/impact-suggest";
 import { IMPACT_PAGES_COPY } from "@/lib/i18n/impact-pages";
 import { REPORT_SECTIONS, type ReportSection } from "@/lib/impact/config";
 import { impactPath } from "@/lib/impact/links";
@@ -84,7 +86,7 @@ export async function ImpactReportPage({ locale, slug, search }: { locale: Local
       )}
       <ImpactBar locale={locale} here="report" report={await barOf(report, locale)} />
       {/* A fresh start when the address changes to another section or project. */}
-      <ImpactReport key={`${report.slug}:${start}`} report={inLanguage(report, locale)} copy={IMPACT_COPY[locale]} words={{ bar, print, pdfNote }} locale={locale} start={start} preview={preview} />
+      <ImpactReport key={`${report.slug}:${start}`} report={inLanguage(report, locale)} copy={IMPACT_COPY[locale]} words={{ bar, print, pdfNote }} locale={locale} start={start} preview={preview} asks={{ words: SUGGEST_COPY[locale].report, feedback: FEEDBACK_COPY[locale] }} />
     </>
   );
 }

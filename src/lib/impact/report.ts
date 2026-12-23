@@ -80,6 +80,8 @@ export async function projectRows(project: RowScope, executor: Executor = db, no
         reportClicks: row.reportClicks,
         checkedAt: row.checkedAt?.toISOString() ?? null,
         createdAt: row.createdAt.toISOString(),
+        suggestedAt: row.suggestedAt?.toISOString() ?? null,
+        suggesterEmail: row.suggesterEmail,
       };
     });
   const network = posts.toReversed().map(

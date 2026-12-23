@@ -17,6 +17,7 @@ import {
   SCREENSHOT_TYPES,
   type FeedbackKind,
   type FeedbackResult,
+  type FeedbackSource,
 } from "./shared";
 
 /**
@@ -60,7 +61,7 @@ export type FeedbackInput = {
 };
 
 export type FeedbackSender = {
-  source: "dashboard" | "website";
+  source: FeedbackSource;
   /** The hashed visitor key (lib/visitor-key.ts). */
   visitor: string;
   userId: string | null;

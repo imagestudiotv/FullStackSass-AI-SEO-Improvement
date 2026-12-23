@@ -65,6 +65,8 @@ export const impactProjects = pgTable(
     /** An administrator took the public report down; only an administrator puts it back. */
     removedAt: timestamp("removed_at"),
     removedBy: text("removed_by"),
+    /** When the owner was last emailed about readers' suggestions (0144): at most one email a day. */
+    suggestionsMailedAt: timestamp("suggestions_mailed_at"),
     ...timestamps,
   },
   (table) => [
@@ -146,6 +148,10 @@ export const impactPublications = pgTable(
     workspaceClicks: integer("workspace_clicks").default(0).notNull(),
     reportClicks: integer("report_clicks").default(0).notNull(),
     addedBy: text("added_by").references(() => user.id, { onDelete: "set null" }),
+    /** A reader suggested it on the public report (0144; lib/impact/suggest.ts): it waits (approval "pending") until the project's people add or dismiss it. */
+    suggestedAt: timestamp("suggested_at"),
+    /** The address the reader left for a reply, if any. Never shown in the report. */
+    suggesterEmail: text("suggester_email"),
     ...timestamps,
   },
   (table) => [
@@ -155,6 +161,7 @@ export const impactPublications = pgTable(
     index("impact_publications_post_idx").on(table.networkPostId).where(sql`${table.networkPostId} is not null`),
     index("impact_publications_youtube_idx").on(table.checkedAt).where(sql`${table.channel} = 'youtube' and ${table.url} is not null`),
     index("impact_publications_original_idx").on(table.originalId).where(sql`${table.originalId} is not null`),
+    index("impact_publications_suggested_idx").on(table.projectId, table.suggestedAt).where(sql`${table.suggestedAt} is not null and ${table.approval} = 'pending'`),
     check(
       "impact_publications_channel_check",
       sql`${table.channel} in ('instagram', 'youtube', 'facebook', 'tiktok', 'network', 'linkedin', 'pinterest', 'x', 'threads', 'reddit', 'quora', 'bluesky', 'google_business', 'article', 'other')`,

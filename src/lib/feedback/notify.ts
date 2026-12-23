@@ -5,7 +5,7 @@ import { emailButton, emailLayout, emailText, escapeHtml } from "@/lib/email/lay
 import { sendEmail } from "@/lib/email/send";
 import { siteUrl } from "@/lib/site-url";
 
-import type { FeedbackKind } from "./shared";
+import type { FeedbackKind, FeedbackSource } from "./shared";
 
 const KIND_LABEL: Record<FeedbackKind, string> = { idea: "Idea", problem: "Problem", other: "Other" };
 
@@ -20,7 +20,7 @@ export async function emailNewFeedback(entry: {
   message: string;
   email: string;
   name: string | null;
-  source: "dashboard" | "website";
+  source: FeedbackSource;
   pageUrl: string | null;
   /** How many pictures came with it. */
   screenshots: number;
@@ -31,7 +31,7 @@ export async function emailNewFeedback(entry: {
     const link = `${siteUrl()}/admin/feedback/${entry.id}`;
     const kind = KIND_LABEL[entry.kind];
     const who = entry.name ? `${entry.name} <${entry.email}>` : entry.email;
-    const from = entry.source === "dashboard" ? "a customer, from the dashboard" : "a visitor, from the website";
+    const from = entry.source === "dashboard" ? "a customer, from the dashboard" : entry.source === "impact" ? "a reader, from an Impact report" : "a visitor, from the website";
     const preview = entry.message.replace(/\s+/g, " ").trim();
     const subject = `New feedback (${kind}): ${preview.length > 60 ? `${preview.slice(0, 59)}…` : preview}`;
     const pictures =
