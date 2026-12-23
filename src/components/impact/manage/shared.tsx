@@ -54,6 +54,8 @@ export type Desk = Words & {
   youtube: boolean;
   /** Whether the platforms' numbers can come from the workspace's connected accounts, which are connected, and where to connect them (lib/impact/connected.ts connectedLinks). */
   connected: ConnectedLinks;
+  /** Opened from /admin/impact: an administrator, who also sees what the platforms sent (connected-tools.tsx). The server checks it again. */
+  admin?: boolean;
 };
 
 export type ConnectedLinks = { on: boolean; channels: Record<ConnectedChannel, { connected: boolean; connectHref: string | null }> };

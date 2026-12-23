@@ -376,7 +376,8 @@ export async function instagramAudio(teamId: string, query: string): Promise<Ins
  */
 export type ImportType = "INSTAGRAM" | "FACEBOOK" | "TIKTOK" | "LINKEDIN" | "THREADS" | "PINTEREST" | "REDDIT" | "BLUESKY";
 
-export type PostImport = { id: string; status: string; createdAt: string | null; error: string | null };
+/** `requestedCount`, `onlyLatest`: what the import asked for (a deeper look for older posts asks for more than the first import, from the newest). */
+export type PostImport = { id: string; status: string; createdAt: string | null; error: string | null; requestedCount?: number | null; onlyLatest?: boolean | null };
 
 export async function startPostImport(input: { teamId: string; type: ImportType; count: number; onlyLatest: boolean }): Promise<PostImport> {
   const started = await call<{ id: string; status?: string; createdAt?: string | null; error?: string | null }>("POST", "/post-history-import/", {
@@ -393,9 +394,19 @@ export async function startPostImport(input: { teamId: string; type: ImportType;
 /** A team's imports for one platform, newest first. */
 export async function postImports(teamId: string, type: ImportType): Promise<PostImport[]> {
   const params = new URLSearchParams({ teamId, socialAccountType: type });
-  const result = await call<{ imports?: { id: string; status?: string; createdAt?: string | null; error?: string | null }[] | null }>("GET", `/post-history-import/?${params.toString()}`);
+  const result = await call<{ imports?: { id: string; status?: string; createdAt?: string | null; error?: string | null; requestedCount?: number | null; onlyLatest?: boolean | null }[] | null }>(
+    "GET",
+    `/post-history-import/?${params.toString()}`,
+  );
   return (result.imports ?? [])
-    .map((item) => ({ id: item.id, status: item.status ?? "PENDING", createdAt: item.createdAt ?? null, error: item.error ?? null }))
+    .map((item) => ({
+      id: item.id,
+      status: item.status ?? "PENDING",
+      createdAt: item.createdAt ?? null,
+      error: item.error ?? null,
+      requestedCount: typeof item.requestedCount === "number" ? item.requestedCount : null,
+      onlyLatest: typeof item.onlyLatest === "boolean" ? item.onlyLatest : null,
+    }))
     .sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")));
 }
 
@@ -429,6 +440,36 @@ export async function importedPosts(teamId: string, type: ImportType, offset: nu
     return { id: post.id, permalink: post.permalink ?? null, externalId: post.externalId ?? null, numbers: latest ? numbersOf(latest) : null, publishedAt: post.publishedAt ?? null };
   });
   return { posts, total: typeof result.total === "number" ? result.total : posts.length };
+}
+
+/** An imported post as an administrator checks it (Impact, "What {platform} sent"): its kind and a short, safe look at bundle.social's extra data. */
+export type ImportedPostDetail = ImportedPost & { kind: string | null; extra: Record<string, string> };
+
+/** Values of extra data shown to an administrator: short plain values only, never anything named like a secret. */
+export function safeExtra(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (Object.keys(out).length >= 12) break;
+    if (/token|secret|key|auth|password|cookie|session|signature/i.test(key)) continue;
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") out[key] = String(value).slice(0, 160);
+  }
+  return out;
+}
+
+/** One page of imported posts with what an administrator needs to see why a link does not match, and the account's remaining import room. */
+export async function importedPostsDetail(teamId: string, type: ImportType, offset: number, limit: number): Promise<{ posts: ImportedPostDetail[]; total: number; remaining: number | null }> {
+  const params = new URLSearchParams({ teamId, socialAccountType: type, offset: String(offset), limit: String(limit) });
+  const result = await call<{
+    posts?: { id: string; permalink?: string | null; externalId?: string | null; publishedAt?: string | null; type?: string | null; extraData?: unknown; analytics?: RawNumbers[] | null }[] | null;
+    total?: number | null;
+    remainingCapacity?: number | null;
+  }>("GET", `/post-history-import/posts?${params.toString()}`);
+  const posts = (result.posts ?? []).map((post) => {
+    const latest = [...(post.analytics ?? [])].sort((a, b) => String(b.updatedAt ?? b.createdAt ?? "").localeCompare(String(a.updatedAt ?? a.createdAt ?? "")))[0];
+    return { id: post.id, permalink: post.permalink ?? null, externalId: post.externalId ?? null, numbers: latest ? numbersOf(latest) : null, publishedAt: post.publishedAt ?? null, kind: post.type ?? null, extra: safeExtra(post.extraData) };
+  });
+  return { posts, total: typeof result.total === "number" ? result.total : posts.length, remaining: typeof result.remainingCapacity === "number" ? result.remainingCapacity : null };
 }
 
 /**

@@ -158,6 +158,7 @@ export function ImpactWorkspace({ project, projects, base, address, youtube, con
     address,
     youtube,
     connected,
+    admin: base.startsWith("/admin"),
   };
   const list = { query, onQuery: setQuery };
   const views: Record<Tab, () => ReactNode> = {

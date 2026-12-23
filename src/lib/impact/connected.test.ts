@@ -18,7 +18,7 @@ import { createTestDb, type TestDb } from "@/test/db";
 const state = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/lib/db", () => ({ db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }), isDatabaseConfigured: () => true }));
 
-import { connectedLinks, FIRST_IMPORT, NEXT_IMPORT, refreshConnectedBatch, refreshProjectConnected, type ConnectedApi } from "./connected";
+import { connectedLinks, connectedSent, FIRST_IMPORT, importOlderPosts, NEXT_IMPORT, OLDER_STEP, refreshConnectedBatch, refreshProjectConnected, type ConnectedApi } from "./connected";
 import { urlKey } from "./links";
 import { readManageProject, saveRow, type Actor, type RowFields } from "./manage";
 
@@ -420,5 +420,85 @@ describe("Google Business Profile, no longer a channel", () => {
     const saved = await saveRow(who.actor, mine.id, { recordId: old.id }, { ...fields("https://maps.app.goo.gl/old123", ["6"], "google_business"), publisher: "", title: "" }, undefined, tick());
     expect(saved.ok).toBe(true);
     expect((await rowsOf(who, mine.id)).get(old.id)).toMatchObject({ channel: "google_business", title: "Our shop", counts: [6, null, null, null, null] });
+  });
+});
+
+describe("older posts and what the platform sent", () => {
+  const fbPost = (id: string, publishedAt: string, values: ImportedNumbers | null = numbers(40)): ImportedPost => ({ id: `imp_${id}`, permalink: `https://www.facebook.com/reel/${id}`, externalId: null, numbers: values, publishedAt });
+  /** bundle.social with these imported Facebook posts, this import history and this much import room left. */
+  function facebook(posts: ImportedPost[], imports: PostImport[] = [], remaining: number | null = 80) {
+    const api = bundle(posts, imports);
+    return {
+      ...api,
+      importedPostsDetail: vi.fn(async (_team: string, _type: string, offset: number, limit: number) => ({
+        posts: posts.slice(offset, offset + limit).map((post) => ({ ...post, kind: "REEL", extra: {} })),
+        total: posts.length,
+        remaining,
+      })),
+    } satisfies ConnectedApi;
+  }
+  const twenty = Array.from({ length: 20 }, (_, i) => fbPost(String(500000000000 + i), `2026-12-${String(i + 1).padStart(2, "0")}T10:00:00.000Z`));
+
+  it("asks for more posts than are already imported when a link is still not found", async () => {
+    const who = await workspace(["facebook"]);
+    const mine = await project(who);
+    await link(who, mine.id, "https://www.facebook.com/reel/400000000001", undefined, "facebook");
+    const api = facebook(twenty, [{ id: "i1", status: "COMPLETED", createdAt: hours(-3).toISOString(), error: null, requestedCount: FIRST_IMPORT, onlyLatest: false }]);
+    expect(await importOlderPosts({ projectId: mine.id, channel: "facebook" }, undefined, NOW, api)).toEqual({ state: "started", asked: 20 + OLDER_STEP });
+    expect(api.startPostImport).toHaveBeenCalledWith({ teamId: who.teamId, type: "FACEBOOK", count: 20 + OLDER_STEP, onlyLatest: false });
+  });
+
+  it("asks for no more than the import room left, and nothing when there is none", async () => {
+    const who = await workspace(["facebook"]);
+    const mine = await project(who);
+    await link(who, mine.id, "https://www.facebook.com/reel/400000000002", undefined, "facebook");
+    const some = facebook(twenty, [], 5);
+    expect(await importOlderPosts({ projectId: mine.id, channel: "facebook" }, undefined, NOW, some)).toEqual({ state: "started", asked: 25 });
+    const none = facebook(twenty, [], 0);
+    expect(await importOlderPosts({ projectId: mine.id, channel: "facebook" }, undefined, NOW, none)).toEqual({ state: "no_room", asked: 0 });
+    expect(none.startPostImport).not.toHaveBeenCalled();
+  });
+
+  it("looks once a day, waits for a running import, and does nothing when every link is found", async () => {
+    const who = await workspace(["facebook"]);
+    const mine = await project(who);
+    await link(who, mine.id, "https://www.facebook.com/reel/400000000003", undefined, "facebook");
+    const lately = facebook(twenty, [{ id: "i2", status: "COMPLETED", createdAt: hours(-2).toISOString(), error: null, requestedCount: 50, onlyLatest: false }]);
+    expect(await importOlderPosts({ projectId: mine.id, channel: "facebook" }, undefined, NOW, lately)).toEqual({ state: "wait", asked: 0 });
+    const yesterday = facebook(twenty, [{ id: "i2", status: "COMPLETED", createdAt: hours(-25).toISOString(), error: null, requestedCount: 50, onlyLatest: false }]);
+    expect((await importOlderPosts({ projectId: mine.id, channel: "facebook" }, undefined, NOW, yesterday)).state).toBe("started");
+    const running = facebook(twenty, [{ id: "i3", status: "FETCHING_POSTS", createdAt: NOW.toISOString(), error: null }]);
+    expect(await importOlderPosts({ projectId: mine.id, channel: "facebook" }, undefined, NOW, running)).toEqual({ state: "importing", asked: 0 });
+    const there = facebook([...twenty, fbPost("400000000003", "2026-12-09T10:00:00.000Z")]);
+    expect(await importOlderPosts({ projectId: mine.id, channel: "facebook" }, undefined, NOW, there)).toEqual({ state: "found", asked: 0 });
+    expect(there.startPostImport).not.toHaveBeenCalled();
+  });
+
+  it("lists what the platform sent, newest first, and which posts a link opens", async () => {
+    const who = await workspace(["facebook"]);
+    const mine = await project(who);
+    await link(who, mine.id, "https://www.facebook.com/reel/500000000003", undefined, "facebook");
+    await link(who, mine.id, "https://www.facebook.com/reel/400000000009", undefined, "facebook");
+    const api = facebook(twenty, [{ id: "i1", status: "COMPLETED", createdAt: hours(-3).toISOString(), error: null, requestedCount: 20, onlyLatest: false }], 80);
+    const sent = await connectedSent({ projectId: mine.id, channel: "facebook" }, undefined, api);
+    expect(sent).toMatchObject({ state: "done", total: 20, remaining: 80, imports: [{ status: "COMPLETED", requestedCount: 20, onlyLatest: false }] });
+    expect(sent.posts[0].publishedAt).toBe("2026-12-20T10:00:00.000Z");
+    expect(sent.posts.filter((post) => post.matched).map((post) => post.permalink)).toEqual(["https://www.facebook.com/reel/500000000003"]);
+    expect(sent.links).toEqual(
+      expect.arrayContaining([
+        { url: "https://www.facebook.com/reel/500000000003", keys: ["500000000003"], matched: true },
+        { url: "https://www.facebook.com/reel/400000000009", keys: ["400000000009"], matched: false },
+      ]),
+    );
+    // Reads only: nothing imported.
+    expect(api.startPostImport).not.toHaveBeenCalled();
+  });
+
+  it("says when the platform is not connected", async () => {
+    const who = await workspace([]);
+    const mine = await project(who);
+    await link(who, mine.id, "https://www.facebook.com/reel/400000000010", undefined, "facebook");
+    expect((await connectedSent({ projectId: mine.id, channel: "facebook" }, undefined, facebook([]))).state).toBe("not_connected");
+    expect((await importOlderPosts({ projectId: mine.id, channel: "facebook" }, undefined, NOW, facebook([]))).state).toBe("not_connected");
   });
 });

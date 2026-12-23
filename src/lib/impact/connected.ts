@@ -6,7 +6,17 @@ import { db } from "@/lib/db";
 import { impactProjects, impactPublications, socialAccounts, socialTeams, websites } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 import { CONNECTIONS_ANCHOR } from "@/lib/social/connect-return";
-import { importedPosts, isBundleConfigured, postImports, refreshImportedPost, startPostImport, type ImportedNumbers, type ImportedPost, type ImportType } from "@/lib/social/bundle";
+import {
+  importedPosts,
+  importedPostsDetail,
+  isBundleConfigured,
+  postImports,
+  refreshImportedPost,
+  startPostImport,
+  type ImportedNumbers,
+  type ImportedPost,
+  type ImportType,
+} from "@/lib/social/bundle";
 import { isSocialPlatform } from "@/lib/social/platforms";
 
 import { CONNECTED_CHANNELS, CONNECTED_READS, isConnectedChannel, type ConnectedChannel, type Metric } from "./calc";
@@ -49,7 +59,7 @@ const TYPES: Record<ConnectedChannel, ImportType> = {
   bluesky: "BLUESKY",
 };
 
-/** The first import of a platform: the account's newest posts. Each counts against the workspace's monthly import allowance (Pro: 100, all platforms together). */
+/** The first import of a platform: the account's newest posts. Each counts against the connected account's import room (bundle.social counts it per account: GET /organization/usage/imports). */
 export const FIRST_IMPORT = 20;
 /** A later import, for links to posts made after the last one. */
 export const NEXT_IMPORT = 10;
@@ -69,8 +79,10 @@ export type ConnectedApi = {
   postImports: typeof postImports;
   startPostImport: typeof startPostImport;
   refreshImportedPost: typeof refreshImportedPost;
+  /** What an administrator checks and "Look for older posts" reads; the other jobs do without it. */
+  importedPostsDetail?: typeof importedPostsDetail;
 };
-const bundleApi: ConnectedApi = { importedPosts, postImports, startPostImport, refreshImportedPost };
+const bundleApi: ConnectedApi = { importedPosts, postImports, startPostImport, refreshImportedPost, importedPostsDetail };
 
 export const connectedConfigured = (): boolean => isBundleConfigured();
 
@@ -346,4 +358,164 @@ export async function refreshConnectedBatch(executor: Executor = db, now: Date =
       );
   }
   return { workspaces: orgs.length, updated, more: orgs.length === ORGS_PER_STEP };
+}
+
+/**
+ * "Look for older posts" (Daniel, 23 Dec 2026: a two-week-old reel of the
+ * connected Page was never imported, because a link imports only the newest
+ * posts). bundle.social's import has no offset and no date range, only a
+ * count from the newest (https://api.bundle.social/swagger-json, POST
+ * /post-history-import/), so this asks for OLDER_STEP more posts than are
+ * already imported, never more than the account's remaining import room, at
+ * most once in OLDER_EVERY_HOURS a platform. The owner presses it; nothing
+ * starts by itself.
+ */
+export const OLDER_STEP = 30;
+export const OLDER_EVERY_HOURS = 24;
+/** "What {platform} sent" lists at most this many imported posts, the newest first. */
+export const SENT_MAX = 50;
+
+type Links = { organizationId: string; urls: string[] };
+
+/** A project's post links on one platform, and its workspace. Null for a sample project or none. */
+async function projectLinks(projectId: string, channel: ConnectedChannel, executor: Executor): Promise<Links | null> {
+  const [project] = await executor.select({ organizationId: impactProjects.organizationId, sample: impactProjects.isSample }).from(impactProjects).where(eq(impactProjects.id, projectId));
+  if (!project || project.sample) return null;
+  const rows = await executor
+    .select({ url: impactPublications.url })
+    .from(impactPublications)
+    .where(and(eq(impactPublications.projectId, projectId), eq(impactPublications.channel, channel), isPostLink));
+  return { organizationId: project.organizationId, urls: rows.map((row) => row.url ?? "").filter(Boolean) };
+}
+
+export type SentPost = {
+  permalink: string | null;
+  externalId: string | null;
+  publishedAt: string | null;
+  kind: string | null;
+  extra: Record<string, string>;
+  numbers: ImportedNumbers | null;
+  /** A link of the project opens it. */
+  matched: boolean;
+};
+export type SentLink = { url: string; keys: string[]; matched: boolean };
+export type SentImport = { status: string; createdAt: string | null; requestedCount: number | null; onlyLatest: boolean | null; error: string | null };
+export type ConnectedSent = {
+  state: "done" | "off" | "not_connected" | "refused" | "none";
+  /** Every post bundle.social holds for the workspace's accounts on this platform. */
+  total: number;
+  /** The accounts' remaining import room, as bundle.social says it (null: not given). */
+  remaining: number | null;
+  imports: SentImport[];
+  posts: SentPost[];
+  links: SentLink[];
+};
+
+const sentNone = (state: ConnectedSent["state"]): ConnectedSent => ({ state, total: 0, remaining: null, imports: [], posts: [], links: [] });
+
+/**
+ * "What {platform} sent", for administrators: the posts bundle.social imported
+ * for the workspace's connected accounts on one platform, as it gives them
+ * (address, id, day, kind, numbers), whether a link of the project opens each
+ * one, and the latest imports. To see why a link is not found without asking
+ * anyone for keys. Reads only.
+ */
+export async function connectedSent(input: { projectId: string; channel: ConnectedChannel }, executor: Executor = db, api: ConnectedApi = bundleApi): Promise<ConnectedSent> {
+  if (!connectedConfigured() || !api.importedPostsDetail) return sentNone("off");
+  if (!isConnectedChannel(input.channel)) return sentNone("none");
+  const scope = await projectLinks(input.projectId, input.channel, executor);
+  if (!scope) return sentNone("none");
+  const teams = await connectedTeams(scope.organizationId, input.channel, executor);
+  if (teams.length === 0) return sentNone("not_connected");
+  const type = TYPES[input.channel];
+  try {
+    const all: { teamId: string; post: ImportedPost & { kind: string | null; extra: Record<string, string> } }[] = [];
+    let remaining: number | null = null;
+    const imports: SentImport[] = [];
+    for (const teamId of teams) {
+      for (let page = 0; page < PAGES_MAX; page += 1) {
+        const got = await api.importedPostsDetail(teamId, type, page * PAGE, PAGE);
+        if (page === 0 && got.remaining !== null) remaining = (remaining ?? 0) + got.remaining;
+        for (const post of got.posts) all.push({ teamId, post });
+        if (got.posts.length < PAGE || (page + 1) * PAGE >= got.total) break;
+      }
+      for (const item of (await api.postImports(teamId, type)).slice(0, 3)) {
+        imports.push({ status: item.status, createdAt: item.createdAt, requestedCount: item.requestedCount ?? null, onlyLatest: item.onlyLatest ?? null, error: item.error });
+      }
+    }
+    const found: Imported = { byKey: new Map(), all: [] };
+    for (const item of all) {
+      found.all.push(item);
+      for (const key of importedKeys(input.channel, item.post.permalink, item.post.externalId)) if (!found.byKey.has(key)) found.byKey.set(key, item);
+    }
+    const opened = new Set<string>();
+    const links = scope.urls.map((url) => {
+      const keys = postKeys(input.channel, url);
+      const match = keys.length ? matchOf(input.channel, keys, found) : undefined;
+      if (match) opened.add(match.post.id);
+      return { url, keys, matched: Boolean(match) };
+    });
+    const posts = all
+      .map(({ post }) => ({ permalink: post.permalink, externalId: post.externalId, publishedAt: post.publishedAt ?? null, kind: post.kind, extra: post.extra, numbers: post.numbers, matched: opened.has(post.id) }))
+      .sort((a, b) => String(b.publishedAt ?? "").localeCompare(String(a.publishedAt ?? "")))
+      .slice(0, SENT_MAX);
+    return { state: "done", total: all.length, remaining, imports, posts, links };
+  } catch (error) {
+    console.warn(`[impact] ${input.channel} imported posts were not read`, error instanceof Error ? error.message.slice(0, 200) : "error");
+    return sentNone("refused");
+  }
+}
+
+export type OlderImport = {
+  state: "started" | "importing" | "wait" | "found" | "no_room" | "off" | "not_connected" | "refused" | "none";
+  /** How many posts the started import asked for, all accounts together. */
+  asked: number;
+};
+
+/** "Look for older posts" for one project and platform: see OLDER_STEP. */
+export async function importOlderPosts(input: { projectId: string; channel: ConnectedChannel }, executor: Executor = db, now: Date = new Date(), api: ConnectedApi = bundleApi): Promise<OlderImport> {
+  const answer = (state: OlderImport["state"], asked = 0): OlderImport => ({ state, asked });
+  if (!connectedConfigured() || !api.importedPostsDetail) return answer("off");
+  if (!isConnectedChannel(input.channel)) return answer("none");
+  const scope = await projectLinks(input.projectId, input.channel, executor);
+  if (!scope) return answer("none");
+  const teams = await connectedTeams(scope.organizationId, input.channel, executor);
+  if (teams.length === 0) return answer("not_connected");
+  const readable = scope.urls.map((url) => postKeys(input.channel, url)).filter((keys) => keys.length > 0);
+  if (readable.length === 0) return answer("none");
+  const type = TYPES[input.channel];
+  try {
+    const found = await postsByKey(input.channel, teams, api);
+    if (readable.every((keys) => matchOf(input.channel, keys, found))) return answer("found");
+    let asked = 0;
+    let importing = false;
+    let waiting = false;
+    for (const teamId of teams) {
+      const imports = await api.postImports(teamId, type);
+      if (imports.some((item) => RUNNING.has(item.status))) {
+        importing = true;
+        continue;
+      }
+      const lately = imports.some((item) => {
+        const at = item.createdAt ? Date.parse(item.createdAt) : NaN;
+        return item.onlyLatest === false && (item.requestedCount ?? 0) > FIRST_IMPORT && Number.isFinite(at) && now.getTime() - at < OLDER_EVERY_HOURS * 3_600_000;
+      });
+      if (lately) {
+        waiting = true;
+        continue;
+      }
+      const { total, remaining } = await api.importedPostsDetail(teamId, type, 0, 1);
+      const room = remaining === null ? OLDER_STEP : Math.min(OLDER_STEP, remaining);
+      if (room <= 0) continue;
+      const count = Math.max(total + room, FIRST_IMPORT + 1);
+      await api.startPostImport({ teamId, type, count, onlyLatest: false });
+      asked += count;
+    }
+    if (asked > 0) return answer("started", asked);
+    if (importing) return answer("importing");
+    return answer(waiting ? "wait" : "no_room");
+  } catch (error) {
+    console.warn(`[impact] older ${input.channel} posts were not imported`, error instanceof Error ? error.message.slice(0, 200) : "error");
+    return answer("refused");
+  }
 }

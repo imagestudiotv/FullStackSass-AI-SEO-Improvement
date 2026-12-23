@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { importedPosts, refreshImportedPost } from "./bundle";
+import { importedPosts, importedPostsDetail, postImports, refreshImportedPost, safeExtra } from "./bundle";
 
 /**
  * bundle.social's post import as RepGet calls it (lib/impact/connected.ts).
@@ -60,5 +60,55 @@ describe("bundle.social's imported posts", () => {
       total: 2,
     });
     expect(sent[0].url).toBe("https://api.bundle.social/api/v1/post-history-import/posts?teamId=team_1&socialAccountType=REDDIT&offset=0&limit=100");
+  });
+});
+
+describe("what an administrator sees of the imported posts", () => {
+  it("adds each post's kind, a safe look at its extra data and the remaining import room", async () => {
+    const sent = answering({
+      posts: [
+        {
+          id: "imp_9",
+          permalink: "https://www.facebook.com/100000000000001/posts/200000000000002",
+          externalId: "100000000000001_200000000000002",
+          publishedAt: "2026-12-09T10:00:00.000Z",
+          type: "REEL",
+          extraData: { videoId: "300000000000003", accessToken: "never-shown", nested: { a: 1 }, title: "Garden veil" },
+          analytics: [{ views: 40, likes: 5, comments: 1, shares: 0, saves: 0, updatedAt: "2026-12-20T00:00:00Z" }],
+        },
+      ],
+      total: 1,
+      remainingCapacity: 70,
+    });
+    expect(await importedPostsDetail("team_1", "FACEBOOK", 0, 1)).toEqual({
+      posts: [
+        {
+          id: "imp_9",
+          permalink: "https://www.facebook.com/100000000000001/posts/200000000000002",
+          externalId: "100000000000001_200000000000002",
+          numbers: { views: 40, likes: 5, comments: 1, shares: 0, saves: 0, at: "2026-12-20T00:00:00Z" },
+          publishedAt: "2026-12-09T10:00:00.000Z",
+          kind: "REEL",
+          extra: { videoId: "300000000000003", title: "Garden veil" },
+        },
+      ],
+      total: 1,
+      remaining: 70,
+    });
+    expect(sent[0].url).toBe("https://api.bundle.social/api/v1/post-history-import/posts?teamId=team_1&socialAccountType=FACEBOOK&offset=0&limit=1");
+  });
+
+  it("never passes on anything named like a secret, and keeps values short", () => {
+    expect(safeExtra({ token: "x", apiKey: "y", Authorization: "z", sessionId: "s", count: 3, long: "a".repeat(400) })).toEqual({ count: "3", long: "a".repeat(160) });
+    expect(safeExtra(null)).toEqual({});
+    expect(safeExtra(["a"])).toEqual({});
+  });
+
+  it("reads what each import asked for", async () => {
+    answering({ imports: [{ id: "i1", status: "COMPLETED", createdAt: "2026-12-22T22:00:00Z", requestedCount: 50, onlyLatest: false }, { id: "i0", status: "COMPLETED", createdAt: "2026-12-21T22:00:00Z" }] });
+    expect(await postImports("team_1", "FACEBOOK")).toEqual([
+      { id: "i1", status: "COMPLETED", createdAt: "2026-12-22T22:00:00Z", error: null, requestedCount: 50, onlyLatest: false },
+      { id: "i0", status: "COMPLETED", createdAt: "2026-12-21T22:00:00Z", error: null, requestedCount: null, onlyLatest: null },
+    ]);
   });
 });

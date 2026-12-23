@@ -39,7 +39,7 @@ import {
   type TrackedArticle,
 } from "./manage";
 import { isConnectedChannel, type ConnectedChannel } from "./calc";
-import { refreshProjectConnected, type ConnectedRefresh } from "./connected";
+import { connectedSent, importOlderPosts, refreshProjectConnected, type ConnectedRefresh, type ConnectedSent, type OlderImport } from "./connected";
 import { dropEvidence } from "./pictures";
 import { refreshProjectVideos, type VideoRefresh } from "./youtube";
 
@@ -183,6 +183,28 @@ export async function refreshConnectedAction(projectId: string, channel: Connect
     if (!isConnectedChannel(channel) || !(await actorProject(actor, projectId))) return { ok: false, error: "not_found" };
     return { ok: true, posts: await refreshProjectConnected({ projectId, channel, which: "all" }) };
   });
+}
+
+/** "Look for older posts": one deeper import of the connected account's posts (connected.ts importOlderPosts), at most once a day per platform. */
+export async function importOlderAction(projectId: string, channel: ConnectedChannel): Promise<Answer<{ older: OlderImport }>> {
+  return change<{ older: OlderImport }>(async (actor) => {
+    if (!isConnectedChannel(channel) || !(await actorProject(actor, projectId))) return { ok: false, error: "not_found" };
+    return { ok: true, older: await importOlderPosts({ projectId, channel }) };
+  });
+}
+
+/** "What {platform} sent": administrators only, reads only (connected.ts connectedSent). */
+export async function connectedSentAction(projectId: string, channel: ConnectedChannel): Promise<Answer<{ sent: ConnectedSent }>> {
+  const actor = await currentActor();
+  if (!actor?.admin || !isConnectedChannel(channel)) return { ok: false, error: "not_found" };
+  if (!takeTurn(`change:${actor.userId}`, CHANGES_PER_MINUTE)) return { ok: false, error: "busy" };
+  try {
+    if (!(await actorProject(actor, projectId))) return { ok: false, error: "not_found" };
+    return { ok: true, sent: await connectedSent({ projectId, channel }) };
+  } catch (error) {
+    console.error("[impact] imported posts were not read", error);
+    return { ok: false, error: "generic" };
+  }
 }
 
 export const trackArticleAction = async (projectId: string, input: TrackedArticle) => change((actor) => trackArticle(actor, projectId, input));
