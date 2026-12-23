@@ -35,13 +35,14 @@ describe("bundle.social's imported posts", () => {
     expect(sent).toEqual([{ url: "https://api.bundle.social/api/v1/analytics/post/force", method: "POST", body: { importedPostId: "imp_1" } }]);
   });
 
-  it("reads each post's address, platform id and latest numbers", async () => {
+  it("reads each post's address, platform id, publishing time and latest numbers", async () => {
     const sent = answering({
       posts: [
         {
           id: "imp_2",
           permalink: "/r/baking/comments/abc123/fresh_bread/",
           externalId: "t3_abc123",
+          publishedAt: "2026-12-19T08:30:00.000Z",
           analytics: [
             { views: 10, likes: 1, comments: 0, shares: 0, saves: 0, updatedAt: "2026-12-20T00:00:00Z" },
             { views: 30, likes: 4, comments: 2, shares: 1, saves: 0, updatedAt: "2026-12-21T00:00:00Z" },
@@ -53,8 +54,8 @@ describe("bundle.social's imported posts", () => {
     });
     expect(await importedPosts("team_1", "REDDIT", 0, 100)).toEqual({
       posts: [
-        { id: "imp_2", permalink: "/r/baking/comments/abc123/fresh_bread/", externalId: "t3_abc123", numbers: { views: 30, likes: 4, comments: 2, shares: 1, saves: 0, at: "2026-12-21T00:00:00Z" } },
-        { id: "imp_3", permalink: null, externalId: null, numbers: null },
+        { id: "imp_2", permalink: "/r/baking/comments/abc123/fresh_bread/", externalId: "t3_abc123", numbers: { views: 30, likes: 4, comments: 2, shares: 1, saves: 0, at: "2026-12-21T00:00:00Z" }, publishedAt: "2026-12-19T08:30:00.000Z" },
+        { id: "imp_3", permalink: null, externalId: null, numbers: null, publishedAt: null },
       ],
       total: 2,
     });

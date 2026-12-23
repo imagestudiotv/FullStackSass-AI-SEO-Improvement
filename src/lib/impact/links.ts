@@ -291,6 +291,40 @@ export function importedKeys(channel: ImpactChannel, permalink: string | null | 
   return [...new Set(keys)];
 }
 
+/**
+ * The moment a LinkedIn post was made, from one of its numbers: an activity,
+ * share or ugcPost id carries it in its top bits (id >> 22 = ms since 1970).
+ * Null for a number that is not such an id.
+ */
+export function linkedinIdTime(id: string): number | null {
+  if (!/^\d{15,25}$/.test(id)) return null;
+  const ms = Number(BigInt(id) >> BigInt(22));
+  // 2010 to 2100: anything else is not one of these ids.
+  return ms > 1_262_304_000_000 && ms < 4_102_444_800_000 ? ms : null;
+}
+
+/** How close a link's post time must be to an imported post's. */
+export const LINKEDIN_TIME_WINDOW_MS = 5_000;
+
+/**
+ * A LinkedIn link no key matched (Daniel, 23 Dec 2026): the link people copy
+ * has the post's activity number, while the connected account can give the
+ * same post by another number (share, ugcPost). Both carry the moment the
+ * post was made, and bundle.social gives when it was published, so the post
+ * made at the same moment is the one. Only when exactly one post of the
+ * connected account is that close; otherwise none.
+ */
+export function linkedinByTime<T>(linkKeys: readonly string[], posts: readonly { item: T; permalink: string | null; externalId: string | null; publishedAt?: string | null }[], windowMs: number = LINKEDIN_TIME_WINDOW_MS): T | null {
+  const wanted = linkKeys.map(linkedinIdTime).filter((ms): ms is number => ms !== null);
+  if (wanted.length === 0) return null;
+  const near = posts.filter((post) => {
+    const published = post.publishedAt ? Date.parse(post.publishedAt) : NaN;
+    const times = [...importedKeys("linkedin", post.permalink, post.externalId).map(linkedinIdTime), Number.isFinite(published) ? published : null].filter((ms): ms is number => ms !== null);
+    return times.some((ms) => wanted.some((want) => Math.abs(ms - want) <= windowMs));
+  });
+  return near.length === 1 ? near[0].item : null;
+}
+
 /** An uploaded evidence picture's address on this site; it opens only for who may see it (app/api/impact/evidence). */
 export const EVIDENCE_PATH = /^\/api\/impact\/evidence\/([0-9a-f-]{36})\/([0-9a-z-]{8,60}\.webp)$/;
 
