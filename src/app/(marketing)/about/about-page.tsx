@@ -11,7 +11,8 @@ import styles from "./about.module.css";
 
 /** The founder, as the blog's author page and the case study name him: not translated. */
 const FOUNDER_NAME = "Dumitru Culiuc";
-const FOUNDER_PORTRAIT = "/images/home/founder-dumitru-culiuc.webp";
+// The same photograph as the homepage (Daniel, 2026-12-23).
+const FOUNDER_PORTRAIT = "/images/home/founder-dumitru-culiuc-2026-12.webp";
 const MARK = "/images/repget-mark.png";
 
 /**

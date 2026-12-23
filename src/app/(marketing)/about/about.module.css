@@ -934,8 +934,9 @@
     min-height: 380px;
     max-height: 430px;
   }
+  /* The photograph has its own dark background: it fills the box, face kept in view. */
   .page .portraitImage {
-    object-fit: contain;
+    object-position: center 20%;
   }
   .founderCopy {
     padding: 34px;
