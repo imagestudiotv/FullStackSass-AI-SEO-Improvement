@@ -69,7 +69,7 @@ describe.each(LOCALES)("/about in %s", (locale) => {
     expect(html).toContain(`href="${localePath(locale, "/network")}"`);
     expect(html).toContain(`href="${localePath(locale, "/network/explore")}"`);
     expect(html).not.toMatch(/href="https?:\/\/(www\.)?repget\.com/);
-    expect(html).toContain('src="/images/home/founder-dumitru-culiuc.webp"');
+    expect(html).toContain('src="/images/home/founder-dumitru-culiuc-2026-12.webp"');
     expect(html).toContain("Dumitru Culiuc");
   });
 });
