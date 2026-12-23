@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, count, eq, gt, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 
-import { consumeReservation, reserveAll, type QuotaRule } from "@/lib/billing/spend-quota";
+import { consumeReservation, reserveAll, type Executor as QuotaExecutor, type QuotaRule } from "@/lib/billing/spend-quota";
 import { db } from "@/lib/db";
 import { impactProjects, impactPublications, member, user } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
@@ -71,7 +71,7 @@ const isUniqueViolation = (error: unknown): boolean => {
 };
 
 /** Keeps a reader's suggestion for the project's people to decide about. */
-export async function suggestPublication(input: SuggestInput, sender: { visitor: string }, executor: Executor = db, now: Date = new Date()): Promise<SuggestResult> {
+export async function suggestPublication(input: SuggestInput, sender: { visitor: string }, executor: QuotaExecutor = db, now: Date = new Date()): Promise<SuggestResult> {
   // A bot is thanked like anyone else, so it learns nothing; nothing is kept.
   if (String(input.trap ?? "").trim() || !(Number(input.elapsedMs) >= SUGGEST_MIN_ELAPSED_MS)) return { ok: true };
   try {
@@ -140,7 +140,7 @@ const MAIL_BATCH = 50;
 async function recipientOf(project: { createdBy: string | null; organizationId: string }, executor: Executor): Promise<{ email: string; locale: Locale } | null> {
   const pick = async (where: ReturnType<typeof eq>) => {
     const [found] = await executor.select({ email: user.email, locale: user.locale }).from(user).where(where).limit(1);
-    return found ? { email: found.email, locale: isLocale(found.locale) ? found.locale : ("en" as Locale) } : null;
+    return found ? { email: found.email, locale: found.locale && isLocale(found.locale) ? found.locale : ("en" as Locale) } : null;
   };
   if (project.createdBy) {
     const maker = await pick(eq(user.id, project.createdBy));
