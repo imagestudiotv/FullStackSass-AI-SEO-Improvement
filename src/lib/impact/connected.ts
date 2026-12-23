@@ -10,7 +10,7 @@ import { importedPosts, isBundleConfigured, postImports, refreshImportedPost, st
 import { isSocialPlatform } from "@/lib/social/platforms";
 
 import { CONNECTED_CHANNELS, CONNECTED_READS, isConnectedChannel, type ConnectedChannel, type Metric } from "./calc";
-import { importedKeys, postKeys } from "./links";
+import { importedKeys, linkedinByTime, postKeys } from "./links";
 
 /**
  * The platforms' own numbers for the posts people link in Impact (Instagram
@@ -130,17 +130,31 @@ export async function connectedLinks(organizationId: string, executor: Executor 
 
 type Found = { teamId: string; post: ImportedPost };
 
-/** Every imported post of these teams on one platform, by each of its keys. */
-async function postsByKey(channel: ConnectedChannel, teams: readonly string[], api: ConnectedApi): Promise<Map<string, Found>> {
-  const found = new Map<string, Found>();
+type Imported = { byKey: Map<string, Found>; all: Found[] };
+
+/** Every imported post of these teams on one platform, by each of its keys, and all of them (for LinkedIn's match by time). */
+async function postsByKey(channel: ConnectedChannel, teams: readonly string[], api: ConnectedApi): Promise<Imported> {
+  const byKey = new Map<string, Found>();
+  const all: Found[] = [];
   for (const teamId of teams) {
     for (let page = 0; page < PAGES_MAX; page += 1) {
       const { posts, total } = await api.importedPosts(teamId, TYPES[channel], page * PAGE, PAGE);
-      for (const post of posts) for (const key of importedKeys(channel, post.permalink, post.externalId)) if (!found.has(key)) found.set(key, { teamId, post });
+      for (const post of posts) {
+        all.push({ teamId, post });
+        for (const key of importedKeys(channel, post.permalink, post.externalId)) if (!byKey.has(key)) byKey.set(key, { teamId, post });
+      }
       if (posts.length < PAGE || (page + 1) * PAGE >= total) break;
     }
   }
-  return found;
+  return { byKey, all };
+}
+
+/** The imported post a link opens: by a shared key, or on LinkedIn by the moment it was made (links.ts linkedinByTime). */
+function matchOf(channel: ConnectedChannel, keys: readonly string[], found: Imported): Found | undefined {
+  const byKey = keys.map((key) => found.byKey.get(key)).find(Boolean);
+  if (byKey || channel !== "linkedin") return byKey;
+  const posts = found.all.map((item) => ({ item, permalink: item.post.permalink, externalId: item.post.externalId, publishedAt: item.post.publishedAt }));
+  return linkedinByTime(keys, posts) ?? undefined;
 }
 
 /**
@@ -188,7 +202,7 @@ async function refreshRows(organizationId: string, channel: ConnectedChannel, ro
   const teams = await connectedTeams(organizationId, channel, executor);
   if (teams.length === 0) return { ...none("not_connected"), unreadable };
   if (readable.length === 0) return { ...none("done"), checked: links.length, unreadable };
-  let found: Map<string, Found>;
+  let found: Imported;
   try {
     found = await postsByKey(channel, teams, api);
   } catch (error) {
@@ -202,7 +216,7 @@ async function refreshRows(organizationId: string, channel: ConnectedChannel, ro
   const missingRows: Row[] = [];
   let fresh = 0;
   for (const row of readable) {
-    const match = row.keys.map((key) => found.get(key)).find(Boolean);
+    const match = matchOf(channel, row.keys, found);
     let numbers = match?.post.numbers ?? null;
     // No views yet where the platform has them: its insights were not read for it (an imported post gets them from a later refresh).
     if (match && (!numbers || (hasViews && numbers.views === 0) || hoursOld(numbers, now) > STALE_HOURS) && fresh < FRESH_MAX) {

@@ -296,6 +296,43 @@ describe("the other platforms' numbers from the connected accounts", () => {
     expect((await rowsOf(who, mine.id)).get(tiktok)).toMatchObject({ counts: [1, 40, 6, 7, 1], source: "connected" });
   });
 
+  it("matches a LinkedIn activity link to the post the account gives by another number, made at the same moment", async () => {
+    // Made-up ids: LinkedIn's numbers carry the moment the post was made in their top bits.
+    const made = Date.parse("2026-03-04T10:00:00.000Z");
+    const id = (ms: number, low: number) => ((BigInt(ms) << BigInt(22)) | BigInt(low)).toString();
+    const who = await workspace(["linkedin"]);
+    const mine = await project(who);
+    const byShare = await link(who, mine.id, `https://www.linkedin.com/feed/update/urn:li:activity:${id(made, 11)}/`, undefined, "linkedin");
+    const byDate = await link(who, mine.id, `https://www.linkedin.com/posts/bakery_fresh-bread-activity-${id(made + 3_600_000, 22)}-AbCd`, undefined, "linkedin");
+    const counts = { views: 300, likes: 20, comments: 4, shares: 2, saves: 0, at: NOW.toISOString() };
+    const posts: ImportedPost[] = [
+      // The same post, by its share number: made 1 ms later.
+      imported("l1", null, `urn:li:share:${id(made + 1, 33)}`, counts),
+      // Another post by its ugcPost number and with its publishing time, an hour later.
+      { ...imported("l2", null, "urn:li:ugcPost:1234", { ...counts, views: 900 }), publishedAt: new Date(made + 3_600_000 + 400).toISOString() },
+      // A post of another day: never matched.
+      imported("l3", null, `urn:li:share:${id(made - 86_400_000, 44)}`, { ...counts, views: 5 }),
+    ];
+    const api = { ...bundle([]), importedPosts: vi.fn(async () => ({ posts, total: posts.length })) };
+    expect(await refreshProjectConnected({ projectId: mine.id, channel: "linkedin", which: "all" }, undefined, NOW, api)).toMatchObject({ state: "done", updated: 2, missing: 0 });
+    const rows = await rowsOf(who, mine.id);
+    expect(rows.get(byShare)).toMatchObject({ counts: [300, 20, 4, 2, null], source: "connected" });
+    expect(rows.get(byDate)).toMatchObject({ counts: [900, 20, 4, 2, null], source: "connected" });
+  });
+
+  it("matches no LinkedIn post by time when two were made that close together", async () => {
+    const made = Date.parse("2026-03-05T09:00:00.000Z");
+    const id = (ms: number, low: number) => ((BigInt(ms) << BigInt(22)) | BigInt(low)).toString();
+    const who = await workspace(["linkedin"]);
+    const mine = await project(who);
+    const row = await link(who, mine.id, `https://www.linkedin.com/feed/update/urn:li:activity:${id(made, 1)}/`, ["7"], "linkedin");
+    const counts = { views: 300, likes: 20, comments: 4, shares: 2, saves: 0, at: NOW.toISOString() };
+    const posts: ImportedPost[] = [imported("a", null, `urn:li:share:${id(made + 1_000, 2)}`, counts), imported("b", null, `urn:li:share:${id(made - 2_000, 3)}`, counts)];
+    const api = { ...bundle([]), importedPosts: vi.fn(async () => ({ posts, total: posts.length })) };
+    expect(await refreshProjectConnected({ projectId: mine.id, channel: "linkedin", which: "all" }, undefined, NOW, api)).toMatchObject({ updated: 0, missing: 1 });
+    expect((await rowsOf(who, mine.id)).get(row)).toMatchObject({ counts: [7, null, null, null, null], source: "manual" });
+  });
+
   it("refuses a new short link of a platform it reads, with how to copy the full address", async () => {
     const who = await workspace(["linkedin"]);
     const mine = await project(who);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { channelOf, importedKeys, instagramCode, isShortPostLink, postKeys, titleFromUrl, urlKey } from "./links";
+import { channelOf, importedKeys, instagramCode, isShortPostLink, linkedinByTime, linkedinIdTime, postKeys, titleFromUrl, urlKey } from "./links";
 
 describe("a first title for a link", () => {
   it("reads the words of an address", () => {
@@ -98,5 +98,31 @@ describe("a connected platform's post, from the link people copy", () => {
 describe("a Google Maps link", () => {
   it("goes to Other: Google Business Profile is no longer a channel", () => {
     for (const link of ["https://maps.app.goo.gl/abc123", "https://www.google.com/maps/place/Bakery", "https://g.page/bakery", "https://maps.google.com/?cid=123"]) expect(channelOf(link), link).toBe("other");
+  });
+});
+
+describe("LinkedIn post times", () => {
+  const made = Date.parse("2026-03-04T10:00:00.000Z");
+  const id = (ms: number, low = 7) => ((BigInt(ms) << BigInt(22)) | BigInt(low)).toString();
+
+  it("reads the moment a post was made out of its number", () => {
+    expect(linkedinIdTime(id(made))).toBe(made);
+    expect(linkedinIdTime("12345")).toBeNull();
+    expect(linkedinIdTime("1234567890123456")).toBeNull();
+    expect(linkedinIdTime("abc")).toBeNull();
+  });
+
+  it("finds the one post made within a few seconds, by its number or its publishing time", () => {
+    const posts = [
+      { item: "share", permalink: null, externalId: `urn:li:share:${id(made + 2)}` },
+      { item: "dated", permalink: null, externalId: "urn:li:ugcPost:99", publishedAt: new Date(made + 7_200_000 + 900).toISOString() },
+      { item: "old", permalink: `https://www.linkedin.com/feed/update/urn:li:share:${id(made - 60_000)}/`, externalId: null },
+    ];
+    expect(linkedinByTime([id(made)], posts)).toBe("share");
+    expect(linkedinByTime([id(made + 7_200_000)], posts)).toBe("dated");
+    expect(linkedinByTime([id(made + 30_000)], posts)).toBeNull();
+    expect(linkedinByTime(["not-a-number"], posts)).toBeNull();
+    // Two posts that close: none, rather than the wrong one.
+    expect(linkedinByTime([id(made)], [...posts, { item: "twin", permalink: null, externalId: `urn:li:share:${id(made - 3_000)}` }])).toBeNull();
   });
 });
