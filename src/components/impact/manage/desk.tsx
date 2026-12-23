@@ -11,6 +11,7 @@ import { impactPath } from "@/lib/impact/links";
 import { clearReportAction, featureRowAction, publishProjectAction, refreshConnectedAction, refreshVideosAction, removeRowAction, saveRowAction, setInReportAction } from "@/lib/impact/manage-actions";
 import { isPublicRow, type ManageRow } from "@/lib/impact/manage-types";
 
+import { ConnectedTools } from "./connected-tools";
 import { CountFields } from "./dialogs";
 import { savePublicHtml } from "./exports";
 import { ChannelIcon, connectedSaid, copyText, Field, refOf, refusal, RelationshipFields, RowLink, SourceLine, text, ticked, useChange, useDesk } from "./shared";
@@ -317,6 +318,7 @@ export function LinkTables({ channel, editing, onChannel, onEditing }: { channel
       </div>
       {channel === "youtube" ? <YouTubeNote on={youtube} videos={mine.length} /> : null}
       {isConnectedChannel(channel) ? <ConnectedNote channel={channel} posts={mine.length} /> : null}
+      {isConnectedChannel(channel) ? <ConnectedTools channel={channel} rows={mine} /> : null}
       <LineForm
         key={`${channel}:${editing?.id ?? "new"}:${turn}`}
         channel={channel}
