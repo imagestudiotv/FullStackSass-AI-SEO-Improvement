@@ -26,6 +26,7 @@ Round 1 was the base: the data, the RepGet Network numbers, the daily totals and
 | The built-in sample | `src/lib/impact/sample-report.ts`, from `hora-sample.ts` |
 | Words | `src/lib/i18n/impact.ts` (report, list), `impact-pages.ts` (the other pages, the PDF) |
 | Switch | `/admin/impact`, `src/lib/impact/switch.ts`, `admin.ts` |
+| Readers' suggestions and feedback | `src/lib/impact/suggest.ts`, `suggest-actions.ts`, `src/components/impact/report-asks.tsx`, `manage/suggestions.tsx`; words in `src/lib/i18n/impact-suggest.ts`; migration `0144_impact_suggestions` |
 
 ## The switch
 
@@ -145,6 +146,17 @@ To look at the pages after a change: print `/impact/sample` with Chrome's `Page.
 - **Evidence** is a link or a screenshot in the private bucket `impact-evidence`. Readers get it only when it is shared, its row is in the report and the report is public. New numbers make it private again until somebody has looked at it.
 - **Link clicks** of articles: opened from the dashboard or from the public report. Not unique readers.
 - Limits: 1,000 publications and 100 briefs a project, 50 links a paste, 300 new publications an hour, 90 changes a minute per person.
+
+## Suggestions and feedback
+
+Daniel, 23 Dec 2026: two buttons on the right of a public report's tabs.
+
+- **Send feedback** opens RepGet's own feedback form. A reader is not signed in, so it asks for an email. The message goes to Admin > Feedback with source `impact` (plain text in `feedback.source`, no migration) and the report's address as its page.
+- **Suggest a publication** takes a link and, if the reader wants a reply, an email. It is kept as a publication with approval `pending`, `suggested_at` and `suggester_email` set and source `manual`. Like every waiting row it is in no number and not in the public report. Only full public links (the same rules as the dashboard's), no RepGet Network posts (they come in under the hashtag), no short links of connected platforms, no link the project has already (`urlKey`). Only on public reports of real projects: a sample, a private preview or a removed report has no suggest button and the action refuses.
+- **Bots**: a hidden field, and a form sent less than 2 seconds after it opened, are thanked and nothing is kept.
+- **Limits** (spend ledger, like feedback): 5 an hour and 20 a day per visitor, 50 a day per report, 200 an hour for RepGet as a whole ("busy"). 1,000 publications a project counts suggestions too.
+- **The owner** sees them in the project's dashboard, box "Suggested by readers" on Overview, Publications and Tables. "Add to report" approves the link and puts it in the report (its numbers are entered like any other row's); "Dismiss" deletes it, so the same link may be suggested again.
+- **Email**: the daily Impact job tells the project's maker (else the workspace owner), in their language, at most once a day per project and only about suggestions newer than the last email (`impact_projects.suggestions_mailed_at`). A send that fails gives the day back.
 
 ## Plans
 

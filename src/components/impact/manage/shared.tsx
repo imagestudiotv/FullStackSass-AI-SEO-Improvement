@@ -39,8 +39,11 @@ export type Desk = Words & {
   project: ManageProject;
   /** Every approved publication. Posts that wait and hidden ones are in no number. */
   rows: ManageRow[];
+  /** Network posts under the hashtag that wait for a yes or a no. */
   pending: ManageRow[];
   hidden: ManageRow[];
+  /** Links readers suggested on the public report (lib/impact/suggest.ts), waiting for "Add to report" or "Dismiss". */
+  suggestions: ManageRow[];
   /** `rows` under the filters. */
   shown: ManageRow[];
   filters: Filters;

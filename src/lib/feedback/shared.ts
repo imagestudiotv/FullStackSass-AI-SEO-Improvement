@@ -7,6 +7,9 @@
 export const FEEDBACK_KINDS = ["idea", "problem", "other"] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
 
+/** Where a message was sent from: the dashboard (a signed-in customer), the public site, or a public Impact report's "Send feedback". */
+export type FeedbackSource = "dashboard" | "website" | "impact";
+
 /**
  * new -> read | planned | done | wont_do, set by an administrator. "read"
  * (owner, 2026-11-27): looked at, nothing decided - it leaves New and the

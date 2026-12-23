@@ -7,7 +7,9 @@ import { ArticleClicks } from "@/components/impact/article-clicks";
 import { absoluteShareUrl } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
+import type { FeedbackCopy } from "@/lib/feedback/copy";
 import type { ImpactCopy } from "@/lib/i18n/impact";
+import type { SuggestCopy } from "@/lib/i18n/impact-suggest";
 import { articlesOf, externalOf, figuresOf, METRICS, networkOf, socialOf, unique, type Audited, type ReportRow } from "@/lib/impact/calc";
 import { REPORT_SECTIONS, type ImpactChannel, type ImpactRelationship, type ReportSection } from "@/lib/impact/config";
 import { csvText } from "@/lib/impact/csv";
@@ -16,6 +18,7 @@ import { impactHomePath, verifyPath } from "@/lib/impact/page-links";
 import type { PublicReport } from "@/lib/impact/report";
 
 import { ArticleSection } from "./article-section";
+import { ReportAsks } from "./report-asks";
 import { Overview } from "./overview";
 import { Paper, usePaper } from "./paper";
 import { channelName, NetworkSpot, PublicationTable, ReportHero, Select, Stats, type ReportWords, type Sheet } from "./parts";
@@ -117,7 +120,8 @@ function PostsSection({
   );
 }
 
-export function ImpactReport({ report, copy, words, locale, start, preview }: { report: PublicReport; copy: ImpactCopy; words: ReportWords; locale: Locale; start: ReportSection; preview: boolean }) {
+/** `asks`: the words of "Suggest a publication" and "Send feedback"; without them neither is shown. */
+export function ImpactReport({ report, copy, words, locale, start, preview, asks }: { report: PublicReport; copy: ImpactCopy; words: ReportWords; locale: Locale; start: ReportSection; preview: boolean; asks?: { words: SuggestCopy["report"]; feedback: FeedbackCopy } }) {
   const paper = usePaper();
   const tabs = useRef<HTMLElement>(null);
   const [section, setSection] = useState<ReportSection>(start);
@@ -185,6 +189,8 @@ export function ImpactReport({ report, copy, words, locale, start, preview }: { 
               {copy.sections[key]}
             </a>
           ))}
+          {/* Daniel, 23 Dec 2026. A preview before publishing takes no suggestions: nobody else can read it yet. */}
+          {asks ? <ReportAsks slug={report.slug} sample={report.sample || Boolean(report.ownerOnly)} words={asks.words} feedback={asks.feedback} locale={locale} /> : null}
         </nav>
         {section === "overview" ? (
           <Overview sheet={sheet} trend={report.trend} onAudit={audit} onExternal={() => open("external")} onPublications={(channel) => open("publications", { channel })} onNetwork={() => open("network")} />

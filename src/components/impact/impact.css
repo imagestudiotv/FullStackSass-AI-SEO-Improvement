@@ -217,6 +217,25 @@
   box-shadow: 0 2px #f55c19;
   color: var(--rgi-hot);
 }
+/* "Suggest a publication" and "Send feedback" (Daniel, 23 Dec 2026), on the right of the tabs. */
+.rgi .tabs .asks {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+}
+.rgi .tabs .ask {
+  white-space: nowrap;
+}
+.rgi .tabs .ask.hot {
+  background: #fa5316;
+  border-color: #fa5316;
+  color: #fff;
+}
+.rgi .tabs .ask.hot:hover {
+  background: #e14710;
+}
 .rgi .stats,
 .rgi .two {
   display: grid;
@@ -963,6 +982,7 @@
   .rgi .pathbar,
   .rgi .reportbar,
   .rgi .actions,
+  .rgi .tabs .asks,
   .rgi .footnav {
     display: none;
   }

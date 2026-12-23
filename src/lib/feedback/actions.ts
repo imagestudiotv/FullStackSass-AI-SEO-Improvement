@@ -14,7 +14,7 @@ import { FEEDBACK_LIMITS, type FeedbackResult } from "./shared";
  * linked to them) or the public site's (anyone; an address to reply to is
  * required). The checks and limits are lib/feedback/send.ts's.
  *
- * Fields: kind, message, email, name, page, locale, source ("dashboard" |
+ * Fields: kind, message, email, name, page, locale, source ("dashboard" | "impact" |
  * "website"), elapsed (milliseconds the form was open), company (the field
  * only a bot fills in), and up to five "screenshot" files - already shrunk
  * by the form (shrinkScreenshot), since an action takes 1 MB in all.
@@ -45,8 +45,8 @@ export async function sendFeedback(form: FormData): Promise<FeedbackResult> {
       elapsedMs: Number(field("elapsed")),
     },
     {
-      // "From the dashboard" only for someone signed in.
-      source: field("source") === "dashboard" && session ? "dashboard" : "website",
+      // "From the dashboard" only for someone signed in; "impact": a public Impact report's "Send feedback".
+      source: field("source") === "dashboard" && session ? "dashboard" : field("source") === "impact" ? "impact" : "website",
       visitor: visitorKey(await headers()),
       userId: session?.user.id ?? null,
       accountEmail: session?.user.email ?? null,

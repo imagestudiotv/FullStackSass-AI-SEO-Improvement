@@ -2,6 +2,7 @@ import { inngest } from "@/inngest/client";
 import { connectedConfigured, refreshConnectedBatch } from "@/lib/impact/connected";
 import { isMissingImpactSchema } from "@/lib/impact/schema-missing";
 import { snapshotBatch, type SnapshotBatch } from "@/lib/impact/snapshots";
+import { mailSuggestions } from "@/lib/impact/suggest";
 import { refreshVideoBatch, youtubeConfigured } from "@/lib/impact/youtube";
 
 /**
@@ -15,12 +16,17 @@ import { refreshVideoBatch, youtubeConfigured } from "@/lib/impact/youtube";
  * a key (lib/impact/youtube.ts), and the posts' numbers through the
  * workspace's connected accounts (lib/impact/connected.ts). Whatever
  * happens there, the totals are written: with the numbers that are known.
+ *
+ * Last, the owners of projects that readers suggested links to hear about
+ * them, at most once a day per project (lib/impact/suggest.ts).
  */
 const BATCHES_MAX = 200;
 /** 500 videos each: at most 100 of the 10,000 units a key has per day. */
 const VIDEO_BATCHES_MAX = 10;
 /** 20 workspaces each. */
 const CONNECTED_BATCHES_MAX = 25;
+/** 50 projects each. */
+const SUGGESTION_BATCHES_MAX = 10;
 
 export const impactSnapshotsDaily = inngest.createFunction(
   { id: "impact-snapshots-daily", retries: 3, concurrency: { limit: 1 }, triggers: [{ cron: "10 23 * * *" }] },
@@ -70,7 +76,21 @@ export const impactSnapshotsDaily = inngest.createFunction(
       after = result.next;
       if (!after) break;
     }
-    logger.info({ day, written, failed: failed.length }, "Impact daily totals");
-    return { day, written, failed };
+    let mailed = 0;
+    for (let batch = 0; batch < SUGGESTION_BATCHES_MAX; batch += 1) {
+      const result = await step.run(`suggestions-${batch}`, async () => {
+        try {
+          return await mailSuggestions();
+        } catch (error) {
+          // Before migration 0144 the columns are missing; the totals are written either way.
+          console.error("[impact] the suggestions emails were not sent", error);
+          return { mailed: 0, more: false };
+        }
+      });
+      mailed += result.mailed;
+      if (!result.more) break;
+    }
+    logger.info({ day, written, failed: failed.length, mailed }, "Impact daily totals");
+    return { day, written, failed, mailed };
   },
 );

@@ -9,13 +9,14 @@ import { counted } from "@/components/impact/parts";
 import { format } from "@/lib/i18n/format";
 import { figuresOf, profilesOf, socialOf, unique } from "@/lib/impact/calc";
 import type { ImpactChannel } from "@/lib/impact/config";
-import { isCounted, isPublicRow, type ManageCard, type ManageProject } from "@/lib/impact/manage-types";
+import { isCounted, isPublicRow, isSuggestion, type ManageCard, type ManageProject } from "@/lib/impact/manage-types";
 
 import { Backlinks } from "./backlinks";
 import { ExternalDesk, LinkTables, Visibility } from "./desk";
 import { DeskDialog } from "./dialogs";
 import { Amplification, Contributors, Delivery, Mentions } from "./engagement";
 import { Channels, Overview, PublicationList } from "./overview";
+import { Suggestions } from "./suggestions";
 import { day, DeskProvider, FilterBar, identity, NO_FILTERS, useDesk, type Desk, type Filters, type ConnectedLinks, type OpenDialog, type Words } from "./shared";
 import { TABS, type Tab } from "./tabs";
 
@@ -137,7 +138,8 @@ export function ImpactWorkspace({ project, projects, base, address, youtube, con
     project,
     rows,
     shown,
-    pending: project.rows.filter((row) => row.approval === "pending"),
+    pending: project.rows.filter((row) => row.approval === "pending" && !isSuggestion(row)),
+    suggestions: project.rows.filter(isSuggestion),
     hidden: project.rows.filter((row) => row.approval === "hidden"),
     filters,
     setFilters,
@@ -250,6 +252,7 @@ export function ImpactWorkspace({ project, projects, base, address, youtube, con
               </button>
             </div>
           ) : null}
+          {tab === "overview" || tab === "publications" || tab === "tables" ? <Suggestions /> : null}
           {UNFILTERED.includes(tab) ? null : <FilterBar />}
           {tab === "overview" && open < rows.length ? <p className="note">{format(own.overview.publicOf, { shown: open, total: rows.length })}</p> : null}
           {views[tab]()}

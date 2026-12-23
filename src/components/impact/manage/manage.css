@@ -433,6 +433,36 @@
     margin: 16px 0;
     font-size: 14px;
   }
+  /* "Suggested by readers" (Daniel, 23 Dec 2026): the waiting box, as a list. */
+  .waiting.suggestions {
+    display: block;
+  }
+  .suggestions .suggestionsHead small {
+    display: block;
+    margin-top: 4px;
+  }
+  .suggestions ul {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+  }
+  .suggestions .candidate {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--warm-line);
+  }
+  .suggestions .candidate .suggestionLink {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .suggestions .suggestionButtons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
 
   /* Overview */
   .pulse {

@@ -13,4 +13,4 @@ export const STATUS_LABEL: Record<FeedbackStatus, { label: string; tone: StatusT
 
 export const KIND_LABEL: Record<FeedbackKind, string> = { idea: "Idea", problem: "Problem", other: "Other" };
 
-export const SOURCE_LABEL: Record<string, string> = { dashboard: "Customer", website: "Visitor" };
+export const SOURCE_LABEL: Record<string, string> = { dashboard: "Customer", website: "Visitor", impact: "Impact report" };

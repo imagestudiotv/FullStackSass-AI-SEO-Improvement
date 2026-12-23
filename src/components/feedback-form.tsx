@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { sendFeedback } from "@/lib/feedback/actions";
 import type { FeedbackCopy } from "@/lib/feedback/copy";
-import { FEEDBACK_KINDS, FEEDBACK_LIMITS, SCREENSHOT_TYPES, type FeedbackErrorCode, type FeedbackKind } from "@/lib/feedback/shared";
+import { FEEDBACK_KINDS, FEEDBACK_LIMITS, SCREENSHOT_TYPES, type FeedbackErrorCode, type FeedbackKind, type FeedbackSource } from "@/lib/feedback/shared";
 import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 
@@ -96,7 +96,7 @@ export function FeedbackForm({
 }: {
   copy: FeedbackCopy;
   locale: Locale;
-  source: "dashboard" | "website";
+  source: FeedbackSource;
   /** A signed-in customer's address: used for the reply, so no address is asked for. */
   accountEmail?: string | null;
 }) {

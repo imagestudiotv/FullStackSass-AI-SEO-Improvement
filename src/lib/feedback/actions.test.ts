@@ -40,6 +40,15 @@ describe("sending feedback", () => {
     expect(core.submit.mock.calls[0][1]).toMatchObject({ source: "dashboard", userId: "user-1", accountEmail: "dana@shop.example", organizationId: "org-1" });
   });
 
+  it("from an Impact report is marked so, signed in or not", async () => {
+    await sendFeedback(form({ ...FIELDS, source: "impact", page: "/impact/alpine-bakery" }));
+    expect(core.submit.mock.calls[0][0]).toMatchObject({ pageUrl: "/impact/alpine-bakery" });
+    expect(core.submit.mock.calls[0][1]).toMatchObject({ source: "impact", userId: null });
+    session.value = { user: { id: "user-1", email: "dana@shop.example" }, session: { activeOrganizationId: "org-1" } };
+    await sendFeedback(form({ ...FIELDS, source: "impact" }));
+    expect(core.submit.mock.calls[1][1]).toMatchObject({ source: "impact", userId: "user-1" });
+  });
+
   it("passes the pictures on in order, and refuses too many or too much before reading them", async () => {
     await sendFeedback(form(FIELDS, [file(1000), file(2000, "image/webp")]));
     const sent = core.submit.mock.calls[0][0].screenshots as { data: Buffer; type: string }[];

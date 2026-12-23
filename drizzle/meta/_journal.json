@@ -995,6 +995,13 @@
       "when": 1796965703111,
       "tag": "0143_monthly_banners",
       "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1796965763111,
+      "tag": "0144_impact_suggestions",
+      "breakpoints": true
     }
   ]
 }
