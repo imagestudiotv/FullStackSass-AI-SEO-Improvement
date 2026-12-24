@@ -1,5 +1,7 @@
 # Cutover: migrations 0034–0042 and the audited code
 
+> **Record of past work.** It describes the state on its own date, not today. Current process: [agents/releases.md](agents/releases.md); index: [README.md](README.md).
+
 A runbook for moving a database and deployment from the committed code (HEAD) to the audited code. **Rehearse it on staging, on a restored copy of production data; never on a shared or production database first.** Nobody has applied any of it anywhere yet.
 
 ## What changes

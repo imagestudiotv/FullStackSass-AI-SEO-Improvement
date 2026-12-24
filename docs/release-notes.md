@@ -1,5 +1,7 @@
 # Release notes: billing integrity, quotas, admin verification, WordPress plugin 1.5.2
 
+> **Record of past work.** It describes the state on its own date, not today. Current process: [agents/releases.md](agents/releases.md); index: [README.md](README.md).
+
 For the team deploying this release. Readiness, evidence and blockers are in `docs/release-readiness.md`. The deployment procedure is in `docs/migration-cutover.md`, which must be followed: this release contains data migrations and a write freeze.
 
 ## What changes for customers
